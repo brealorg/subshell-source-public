@@ -40,7 +40,6 @@ import io.github.brealorg.subshell.auth.PostComposerViewModel
 import io.github.brealorg.subshell.auth.ReadingViewModel
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
-import io.github.brealorg.subshell.applock.ExternalIntentGate
 import io.github.brealorg.subshell.applock.externalIntentsMayRun
 import androidx.lifecycle.LifecycleOwner
 import androidx.compose.foundation.layout.Box
@@ -58,6 +57,7 @@ import io.github.brealorg.subshell.applock.LocalAppLocked
 import io.github.brealorg.subshell.applock.LocalAppLockedNow
 import io.github.brealorg.subshell.applock.startsAnExemptAppLockTrip
 import io.github.brealorg.subshell.ui.theme.SubshellTheme
+import io.github.brealorg.subshell.widget.storedThemeSettings
 import io.github.brealorg.subshell.ui.theme.SubshellThemeSettings
 import io.github.brealorg.subshell.ui.theme.UiScaleContext
 import io.github.brealorg.subshell.ui.theme.setScaledContent
@@ -180,7 +180,10 @@ class MainActivity : FragmentActivity(), LegacyStorageWritePermissionRequester {
         ViewModelProvider(this)[AppLockViewModel::class.java].controller(applicationContext)
     }
     private var deviceUnlockAvailable by mutableStateOf(false)
-    private var appThemeSettings by mutableStateOf(SubshellThemeSettings())
+    // THEMEAUDIT01_THE_LOCK_SCREEN_WEARS_THE_READERS_THEME_V1: the lock screen is drawn before
+    // SubshellApp reports the theme; until it does, the stored choices are used.
+    private val appTheme = AppThemeSource()
+    private val appThemeSettings: SubshellThemeSettings get() = appTheme.current
     private var uiScaleContext: UiScaleContext? = null
     private val appUnlockPromptGate = AppUnlockPromptGate()
     // MEDIA07_APP_LOCK_READ_LIVE_AT_START_V1 (#150): read when called, not when composed.
@@ -189,14 +192,14 @@ class MainActivity : FragmentActivity(), LegacyStorageWritePermissionRequester {
     private val appLockLifecycleObserver = object : DefaultLifecycleObserver {
         override fun onStart(owner: LifecycleOwner) {
             appLock.onStarted(SystemClock.elapsedRealtime())
-            externalIntents.release(externalIntentsMayRunNow())
+            releaseHeldIntents()
         }
 
         override fun onResume(owner: LifecycleOwner) {
             appLock.onResumed()
             deviceUnlockAvailable = canUseDeviceUnlock()
             promptAppUnlockIfLocked()
-            externalIntents.release(externalIntentsMayRunNow())
+            releaseHeldIntents()
         }
 
         override fun onStop(owner: LifecycleOwner) {
@@ -230,7 +233,7 @@ class MainActivity : FragmentActivity(), LegacyStorageWritePermissionRequester {
             val summary = jankTally.drain() ?: return
             val appContext = applicationContext
             lifecycleScope.launch(Dispatchers.IO) {
-                runCatching { DiagnosticEventStore(appContext).recordJankSummary(summary) }
+                bestEffort { DiagnosticEventStore(appContext).recordJankSummary(summary) }
             }
         }
     }
@@ -528,6 +531,20 @@ class MainActivity : FragmentActivity(), LegacyStorageWritePermissionRequester {
         // STRICTMODE02_PREFERENCES_LOAD_BEFORE_THE_FIRST_FRAME_V1 (#243)
         StartupPreferences.start(applicationContext)
         super.onCreate(savedInstanceState)
+        // SEC320REVIEW01_OLDER_CONVERSATION_SHORTCUTS_ARE_PUBLISHED_AGAIN_V1
+        if (savedInstanceState == null) {
+            io.github.brealorg.subshell.shortcuts.ConversationShortcutForwarders.runOnceInTheBackground(applicationContext)
+        }
+        // THEMEAUDIT01_THE_LOCK_SCREEN_WEARS_THE_READERS_THEME_V1
+        lifecycleScope.launch {
+            appTheme.fromStorage(
+                withContext(Dispatchers.IO) {
+                    storedThemeSettings(
+                        io.github.brealorg.subshell.data.privateprefs.SealedKeysPreferences.of(applicationContext),
+                    ).themeSettings()
+                },
+            )
+        }
         deviceUnlockPrompt = BiometricPrompt(
             this,
             ContextCompat.getMainExecutor(this),
@@ -592,17 +609,25 @@ class MainActivity : FragmentActivity(), LegacyStorageWritePermissionRequester {
     }
 
     private var authRuntimeReady = false
-    private val intentsBeforeAuthRuntime = mutableListOf<Intent>()
+    private val intentsBeforeAuthRuntime: MutableList<Intent> get() = pendingLaunches.intentsBeforeAuthRuntime
 
     // SEC320_NOTHING_FROM_OUTSIDE_RUNS_UNDER_THE_LOCK_V1 (#320): links, shares, shortcuts and
     // notification taps wait until the runtime is ready, the activity started and the lock off.
-    private class HeldIntent(val intent: Intent, val cold: Boolean)
-
-    private val externalIntents = ExternalIntentGate<HeldIntent> { held ->
+    // SEC320REVIEW01_WHAT_WAITS_UNDER_THE_LOCK_SURVIVES_A_RECREATION_V1: the queue is the
+    // ViewModel's, so a recreation before the unlock keeps it.
+    private val deliverHeldIntent: (HeldIntent) -> Unit = { held ->
         if (held.cold) handleLaunchIntent(held.intent) else handleNewIntent(held.intent)
     }
 
-    private val unlockedListener: () -> Unit = { externalIntents.release(externalIntentsMayRunNow()) }
+    private fun releaseHeldIntents() {
+        pendingLaunches.heldIntents.release(externalIntentsMayRunNow(), deliverHeldIntent)
+    }
+
+    private fun offerHeldIntent(held: HeldIntent) {
+        pendingLaunches.heldIntents.offer(held, externalIntentsMayRunNow(), deliverHeldIntent)
+    }
+
+    private val unlockedListener: () -> Unit = { releaseHeldIntents() }
 
     private fun externalIntentsMayRunNow(): Boolean = externalIntentsMayRun(
         runtimeReady = authRuntimeReady,
@@ -750,7 +775,7 @@ class MainActivity : FragmentActivity(), LegacyStorageWritePermissionRequester {
                 SubshellApp(
                     videoPlaybackCoordinator = videoPlaybackViewModel.coordinator,
                     onThemeSettingsChanged = { settings ->
-                        appThemeSettings = settings
+                        appTheme.fromApp(settings)
                         scaleContext.update(settings.uiScale, settings.textScale)
                     },
                     accountConnect = AccountConnectEntryPoints(
@@ -1121,15 +1146,27 @@ class MainActivity : FragmentActivity(), LegacyStorageWritePermissionRequester {
         // death the restored activity gets the original launch intent back, so
         // a notification, shortcut, share, link or auth token fired again on
         // top of the restored screen. A restored activity has handled it.
-        val launchIntentHandled = savedInstanceState != null
+        // SEC320REVIEW01_A_LAUNCH_HELD_UNDER_THE_LOCK_IS_NOT_HANDLED_V1: a launch intent still
+        // waiting for the unlock when the state was saved was never handled; after a process
+        // death it is offered again (a recreation keeps it in the ViewModel's queue).
+        val launchIntentHeldAtSave = savedInstanceState?.getBoolean(LAUNCH_INTENT_HELD_STATE_KEY, false) == true
+        val launchIntentHandled = savedInstanceState != null && !launchIntentHeldAtSave
+        val launchIntentStillQueued = pendingLaunches.heldIntents.holds { held -> held.cold }
         if (launchIntentHandled) {
             authConnectViewModel.resumeStoredCallbackIfPresent()
-        } else {
-            externalIntents.offer(HeldIntent(launchIntent, cold = true), externalIntentsMayRunNow())
+        } else if (!launchIntentStillQueued) {
+            offerHeldIntent(HeldIntent(launchIntent, cold = true))
         }
         val queued = intentsBeforeAuthRuntime.toList()
         intentsBeforeAuthRuntime.clear()
-        queued.forEach { intent -> externalIntents.offer(HeldIntent(intent, cold = false), externalIntentsMayRunNow()) }
+        queued.forEach { intent -> offerHeldIntent(HeldIntent(intent, cold = false)) }
+        releaseHeldIntents()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // SEC320REVIEW01_A_LAUNCH_HELD_UNDER_THE_LOCK_IS_NOT_HANDLED_V1
+        outState.putBoolean(LAUNCH_INTENT_HELD_STATE_KEY, pendingLaunches.heldIntents.holds { held -> held.cold })
     }
 
     private fun handleLaunchIntent(launchIntent: Intent) {
@@ -1206,7 +1243,7 @@ class MainActivity : FragmentActivity(), LegacyStorageWritePermissionRequester {
             intentsBeforeAuthRuntime += intent
             return
         }
-        externalIntents.offer(HeldIntent(intent, cold = false), externalIntentsMayRunNow())
+        offerHeldIntent(HeldIntent(intent, cold = false))
     }
 
     private fun handleNewIntent(intent: Intent) {
@@ -1760,3 +1797,5 @@ internal fun appLockHidesRecentsWithSecureFlag(
 ): Boolean = sdkInt < Build.VERSION_CODES.TIRAMISU && appLockEnabled && !inPictureInPicture
 
 private val APP_LOCK_SETTINGS_WRITES = Dispatchers.IO.limitedParallelism(1)
+
+private const val LAUNCH_INTENT_HELD_STATE_KEY = "subshell_launch_intent_held"

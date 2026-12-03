@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.ui.screens
 
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.offline.IMAGE_DISK_CACHE_MAX_BYTES
 import io.github.brealorg.subshell.offline.OfflineImageStore
 import io.github.brealorg.subshell.ui.UiText
@@ -384,7 +385,7 @@ fun SettingsScreen(
             // COMMIT01_NOTIFICATION_CLEANUP_OFF_MAIN_V1 (#243): the shown
             // notifications and their records are cleared on IO.
             cacheScope.launch(Dispatchers.IO) {
-                runCatching { InboxNotificationCenter.cancelPosted(appContext) }
+                bestEffort { InboxNotificationCenter.cancelPosted(appContext) }
             }
             return
         }
@@ -1992,7 +1993,6 @@ fun SettingsScreen(
                             voteColorPalette = state.voteColorPalette,
                             codeFont = state.codeFont,
                             reduceMotion = state.motionReduced,
-                            compact = true,
                             modifier = Modifier.padding(bottom = 9.dp),
                         )
                     }
@@ -2008,8 +2008,6 @@ fun SettingsScreen(
                     ) {
                         MediaSettingsPreview(
                             focus = if (destination == SettingsDestination.VIDEO) MediaPreviewFocus.VIDEO else MediaPreviewFocus.MEDIA,
-                            // The sensitive-preview choice is on Feeds & content, not here.
-                            sensitiveMediaPreviewMode = null,
                             videoAutoplay = state.videoAutoplay,
                             startVideosMuted = state.startVideosMuted,
                             videoTimelineSize = state.videoTimelineSize,
@@ -2041,8 +2039,8 @@ fun SettingsScreen(
                 )
             ) {
                 // SETTINGSAUDIT02_THE_APPEARANCE_PAGE_HAS_NO_EMPTY_HEADING_V1 (seen on the Pixel 2026-11-28):
-                // since #317 moved its rows to Theme & colours, "Theme & style" headed nothing on the
-                // page itself; a search across Settings still names the area.
+                // the Appearance page draws its own "Theme & style" heading over the theme block
+                // (APPEARANCE01), so this one shows only where Appearance rows are a search hit.
                 if (destination != SettingsDestination.APPEARANCE) {
                     item("appearance-title") { SettingsSection(stringResource(settingsSectionTitle(destination, R.string.all_appearance))) }
                 }
@@ -2108,12 +2106,16 @@ fun SettingsScreen(
                             value = stringResource(
                                 (if (wallpaperColours) io.github.brealorg.subshell.ui.theme.ThemeContrast.SYSTEM else state.themePalette.contrast).labelRes,
                             ),
-                            onClick = { if (!wallpaperColours) choiceDialogKey = "appearance-theme-contrast" },
+                            onClick = { choiceDialogKey = "appearance-theme-contrast" },
+                            // APPEARANCEREVIEW01_CONTRAST_IS_GREYED_WITH_WALLPAPER_COLOURS_V1: wallpaper
+                            // colours take Android's contrast; the row says so and cannot be tapped.
+                            enabled = !wallpaperColours,
                         )
                     }
                 }
-                // ISSUE317_APPEARANCE_IS_REGROUPED_V1 (#317): Size & text, Voting, then Theme &
-                // colours as its own page; the Colours & fonts section is gone.
+                // ISSUE317_APPEARANCE_IS_REGROUPED_V1 (#317): after the theme block, Size & text and
+                // Voting; the Colours & fonts section is gone. Theme & colours is no page of its own
+                // since APPEARANCE01, only a search row that opens Appearance.
                 if (listOf("ui-size", "text-size", "code-font", "subreddit-labels").any(searchResult::isItemVisible)) {
                     item("size-title") { SettingsSection(stringResource(R.string.set_section_size_text)) }
                 }
@@ -3318,6 +3320,7 @@ fun SettingsScreen(
                     searchResult.isItemVisible("notification-types") ||
                         searchResult.isItemVisible("notify-replies") ||
                         searchResult.isItemVisible("notify-mentions") ||
+                        searchResult.isItemVisible("notify-post-mentions") ||
                         searchResult.isItemVisible("notify-private-messages") ||
                         searchResult.isItemVisible("notify-reddit-notices") ||
                         searchResult.isItemVisible("notify-modmail")
@@ -3327,6 +3330,7 @@ fun SettingsScreen(
                 val notificationTypeCount = listOf(
                     state.notifyReplies,
                     state.notifyMentions,
+                    state.notifyPostMentions,
                     state.notifyPrivateMessages,
                     state.notifyRedditNotices,
                     state.notifyModmail,

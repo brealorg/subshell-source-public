@@ -171,6 +171,23 @@ print("PASS=RELEASETOOL02D_STAGE_ORDER_INIT_TO_COMPLETE")
 print("PASS=RELEASETOOL02D_EXACT_QUALIFICATION_COMMAND")
 print("PASS=RELEASETOOL02D_EXACT_SIGNED_PREVIEW_COMMAND")
 print("PASS=RELEASETOOL02D_EXACT_DEVICE_SMOKE_COMMAND")
+# RELEASETOOLREVIEW01_AN_APK_IS_SIGNED_ONCE_V1: an earlier signed-preview
+# attempt with a release record stops a second signing; one without lets it.
+with tempfile.TemporaryDirectory() as temp:
+    out = Path(temp)
+    failed = out / "signed-preview-attempt-001"
+    failed.mkdir()
+    (out / "signed-preview-attempt-001.log").write_text("build failed\n")
+    module.refuse_a_second_signing(out)
+    signed = out / "signed-preview-attempt-002"
+    signed.mkdir()
+    (signed / "release-record.env").write_text("STATE=SIGNED\n")
+    expect_error(
+        lambda: module.refuse_a_second_signing(out),
+        "SIGNED_PREVIEW_ALREADY_RECORDED_IN_signed-preview-attempt-002",
+    )
+
+print("PASS=RELEASETOOLREVIEW01_AN_APK_IS_SIGNED_ONCE")
 print("PASS=RELEASETOOL02D_SAME_RELEASE_RECORD_TO_SMOKE_AND_PUBLICATION")
 print("PASS=RELEASETOOL02D_IMMUTABLE_RESUME_INPUT_FENCE")
 print("PASS=RELEASETOOL02D_NONDESTRUCTIVE_ATTEMPT_DIRECTORIES")

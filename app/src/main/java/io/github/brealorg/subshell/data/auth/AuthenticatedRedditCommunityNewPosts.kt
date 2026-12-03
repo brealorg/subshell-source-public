@@ -16,6 +16,12 @@ internal interface AuthenticatedRedditCommunityNewPostsLoader {
      * (an HTTPS URL), or null when it has none, is NSFW, or the read failed.
      */
     suspend fun loadIconUrl(accountStableId: String, communityName: String): String? = null
+
+    /**
+     * POSTMENTION01_A_POST_THAT_NAMES_YOU_IS_FOUND_V1: Reddit's newest posts matching [username] in a
+     * search (title and text), newest first; null when this account cannot read now.
+     */
+    suspend fun loadPostMentions(accountStableId: String, username: String, after: String? = null): PostMentionSearchPage? = null
 }
 
 /** A comment from a community's comment stream, with what a notification needs. */
@@ -33,6 +39,12 @@ internal data class CommunityComment(
 
 /** One small New page per check: enough to notice what arrived in 15 minutes. */
 internal const val COMMUNITY_NEW_POSTS_PAGE_LIMIT = 10
+
+/** POSTMENTION02: one page of the search and the cursor of the next. */
+internal data class PostMentionSearchPage(val posts: List<Post>, val after: String?)
+
+/** POSTMENTION01: one New page of the search for the account's name per check. */
+internal const val POST_MENTION_SEARCH_LIMIT = 25
 
 /** Comments come faster than posts; one page of the community's comment stream. */
 internal const val COMMUNITY_NEW_COMMENTS_PAGE_LIMIT = 25

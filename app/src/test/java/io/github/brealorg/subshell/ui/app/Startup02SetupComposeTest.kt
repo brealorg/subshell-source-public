@@ -23,6 +23,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.core.app.ApplicationProvider
 import io.github.brealorg.subshell.backup.SettingsBackupRepository
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.harness.ensureWorkManagerInitialized
 import io.github.brealorg.subshell.ui.InteractionSide
 import io.github.brealorg.subshell.ui.RedditLinkHandlingState
@@ -69,7 +70,7 @@ class Startup02SetupComposeTest {
 
     private fun tap(text: String) {
         val node = composeRule.onNode(hasText(text) and hasClickAction())
-        runCatching { node.performScrollTo() }
+        bestEffort { node.performScrollTo() }
         node.performClick()
         composeRule.waitForIdle()
     }

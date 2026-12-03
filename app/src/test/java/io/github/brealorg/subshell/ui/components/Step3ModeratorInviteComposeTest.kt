@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.account.ModeratorInviteFailureKind
 import io.github.brealorg.subshell.data.account.ModeratorInviteUiState
 import io.github.brealorg.subshell.data.account.ModeratorPermissionUpdateUiState
@@ -122,7 +123,7 @@ class Step3ModeratorInviteComposeTest {
     private fun shown(text: String) = composeRule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().size
 
     private fun scrollTo(matcher: SemanticsMatcher) {
-        runCatching { composeRule.onNode(hasScrollAction()).performScrollToNode(matcher) }
+        bestEffort { composeRule.onNode(hasScrollAction()).performScrollToNode(matcher) }
         composeRule.waitForIdle()
     }
 

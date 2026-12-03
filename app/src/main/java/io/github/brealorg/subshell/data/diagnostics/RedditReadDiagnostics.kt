@@ -1,6 +1,7 @@
 package io.github.brealorg.subshell.data.diagnostics
 
 import android.content.Context
+import io.github.brealorg.subshell.bestEffort
 import java.io.File
 
 // ISSUE281_THREAD_READS_IN_THE_REPORT_V1 (#281: an inbox reply whose post
@@ -123,7 +124,7 @@ internal object RedditReadDiagnostics {
 
     fun report(kind: String, vararg fields: Pair<String, Any?>) {
         val record = recorder ?: return
-        runCatching { record(kind, fields.toList()) }
+        bestEffort { record(kind, fields.toList()) }
     }
 
     /** Called with every Reddit answer that carries the headers. */

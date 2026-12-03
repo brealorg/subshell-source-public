@@ -5,6 +5,7 @@ import android.app.ApplicationExitInfo
 import android.content.Context
 import android.os.Build
 import io.github.brealorg.subshell.BuildConfig
+import io.github.brealorg.subshell.bestEffort
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -107,7 +108,7 @@ internal class CrashRecordStore internal constructor(private val directory: File
         val records = readLocked()
         val fresh = records.filterNot { it.acknowledged }
         if (fresh.isNotEmpty()) {
-            runCatching { write(records.map { it.copy(acknowledged = true) }) }
+            bestEffort { write(records.map { it.copy(acknowledged = true) }) }
         }
         fresh
     }

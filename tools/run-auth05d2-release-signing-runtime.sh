@@ -215,7 +215,7 @@ printf 'EXACT_RELEASE_SIGNING_IDENTITY=PASS\n'
 printf '\n===== 4/10 SIGNED RELEASE BUILD WITH CANONICAL QUALITY GATE =====\n'
 ./gradlew :app:assembleRelease \
   --offline --no-daemon --no-configuration-cache --rerun-tasks \
-  > >(tee "$BUILD_LOG") 2>&1
+  2>&1 | tee "$BUILD_LOG"
 [[ -f "$RELEASE_APK" ]] || fail RELEASE_APK_MISSING
 grep -Fq 'RESULT=SUBSHELL_ALL_CONTRACTS_PASS' "$BUILD_LOG" ||
   fail ALL_CONTRACTS_RESULT_MISSING
@@ -229,7 +229,7 @@ printf 'SIGNED_RELEASE_BUILD=PASS\n'
 printf '\n===== 5/10 ANDROID TEST APK BUILD =====\n'
 ./gradlew :app:assembleDebugAndroidTest \
   --offline --no-daemon --no-configuration-cache \
-  > >(tee "$TEST_BUILD_LOG") 2>&1
+  2>&1 | tee "$TEST_BUILD_LOG"
 [[ -f "$DEBUG_APK" ]] || fail DEBUG_APK_MISSING
 [[ -f "$TEST_APK" ]] || fail TEST_APK_MISSING
 grep -Fq 'BUILD SUCCESSFUL' "$TEST_BUILD_LOG" || fail TEST_APK_BUILD_NOT_SUCCESSFUL
@@ -273,10 +273,10 @@ printf 'DEBUG_RELEASE_CERTIFICATE_ISOLATION=PASS\n'
 printf '\n===== 8/10 AUTH05 AND AUTH05C HOST REGRESSIONS =====\n'
 AUTH05_OUTPUT_DIR="$OUTPUT/auth05-runtime" \
   bash tools/run-auth05-production-identity-runtime.sh \
-  > >(tee "$AUTH05_LOG") 2>&1
+  2>&1 | tee "$AUTH05_LOG"
 AUTH05C_OUTPUT_DIR="$OUTPUT/auth05c-runtime" \
   bash tools/run-auth05c-application-id-runtime.sh \
-  > >(tee "$AUTH05C_LOG") 2>&1
+  2>&1 | tee "$AUTH05C_LOG"
 grep -Fq 'RESULT=SUBSHELL_AUTH05_PRODUCTION_IDENTITY_RUNTIME_PASS' "$AUTH05_LOG" ||
   fail AUTH05_RUNTIME_REGRESSION
 grep -Fq 'RESULT=SUBSHELL_AUTH05C_APPLICATION_ID_RUNTIME_PASS' "$AUTH05C_LOG" ||
@@ -306,7 +306,7 @@ fi
 adb -s "$SERIAL" shell am force-stop "$FINAL_APPLICATION_ID"
 adb -s "$SERIAL" shell am start -W \
   -n "${FINAL_APPLICATION_ID}/${MAIN_ACTIVITY}" \
-  > >(tee "$LAUNCH_LOG") 2>&1
+  2>&1 | tee "$LAUNCH_LOG"
 for attempt in $(seq 1 12); do
   activity="$(adb -s "$SERIAL" shell dumpsys activity activities 2>/dev/null |
     grep -m1 'topResumedActivity=' || true)"

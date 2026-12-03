@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.media.MediaMetadataRetriever
 import android.graphics.Bitmap
+import io.github.brealorg.subshell.bestEffort
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -293,7 +294,7 @@ internal class AndroidRedditMediaUploadSource(
             file.delete()
             RedditMediaStageResult.Unavailable
         } finally {
-            runCatching { retriever.release() }
+            bestEffort { retriever.release() }
         }
     }
 }

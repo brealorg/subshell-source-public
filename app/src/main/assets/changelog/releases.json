@@ -2,6 +2,26 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "versionCode": 270,
+      "versionName": "1.0.11",
+      "date": "2026-12-02",
+      "headline": "Subshell 1.0.11: posts that mention you, feeds that keep their place, and many fixes",
+      "highlights": [
+        "Mentions in posts: when someone names you as u/yourname in a post, it shows in Activity and you get a notification. Turn it off under Notifications › Notification types.",
+        "Feeds keep their place: going from All to Home and back, or picking a feed from the side menu, no longer jumps to the top. Only a tap on the Home tab does.",
+        "Back from All or Popular follows your gesture, like Back everywhere else.",
+        "Direct Chat reconnects by itself after a dropped connection, and a reaction is never sent twice.",
+        "Manage post: Reddit's refusals, unread flair lists and lost answers are explained properly, and flair can be removed in every community.",
+        "Spanish: wording corrected by a native speaker (Publicación, Reportar, vídeo, etiqueta).",
+        "Bug fixes: Reddit data export, spoilers in text, videos and headset buttons, polls, saved items, diagnostics and much more.",
+        "If something does not work for you, tell us on r/subshell or GitHub."
+      ],
+      "notes": [
+        "Thanks to Dr-Khal for fixing the Spanish wording."
+      ],
+      "releaseUrl": "https://github.com/brealorg/subshell/releases/tag/v1.0.11"
+    },
+    {
       "versionCode": 269,
       "versionName": "1.0.10",
       "date": "2026-11-30",

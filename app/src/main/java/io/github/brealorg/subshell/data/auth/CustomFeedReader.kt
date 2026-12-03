@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.data.auth
 
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.error.FailureDetails
 import io.github.brealorg.subshell.data.error.LocalFailureKind
 import io.github.brealorg.subshell.data.error.failureDetailsOrNull
@@ -126,7 +127,7 @@ internal class ConfiguredCustomFeedReader(
 
     private fun storePage(account: String, feedPath: String, after: String?, page: NetworkPage<Post>) {
         val store = postStore ?: return
-        runCatching {
+        bestEffort {
             store.writeNetworkPostPage(
                 request = RepositoryPageRequest(
                     cursor = after,

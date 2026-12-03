@@ -367,9 +367,8 @@ internal fun webSocketRequestOrNull(value: String): Request? {
     val trimmed = value.trim()
     val uri = runCatching { URI(trimmed) }.getOrNull() ?: return null
     if (!uri.scheme.equals("wss", ignoreCase = true)) return null
-    uri.host?.lowercase()?.takeIf { candidate ->
-        candidate == "redditmedia.com" || candidate.endsWith(".redditmedia.com")
-    } ?: return null
+    val host = uri.host?.lowercase() ?: return null
+    if (host != "redditmedia.com" && !host.endsWith(".redditmedia.com")) return null
     return runCatching { Request.Builder().url(trimmed).get().build() }.getOrNull()
 }
 

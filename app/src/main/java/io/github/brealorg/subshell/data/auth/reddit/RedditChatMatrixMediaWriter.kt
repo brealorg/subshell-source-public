@@ -147,8 +147,8 @@ internal class RedditChatMatrixMediaWriter(
                         return@withContext failed(MessageReplyFailureKind.TRANSPORT)
                 } ?: return@withContext failed(MessageReplyFailureKind.API)
 
+                // CHATAUDIT01_ANOTHER_ACCOUNTS_TOKEN_IS_LEFT_ALONE_V1
                 if (!matrixUserMatchesRedditProviderId(resolved, expectedProviderAccountId)) {
-                    invalidateAuthorization(webToken)
                     return@withContext failed(MessageReplyFailureKind.CHAT_SESSION_REQUIRED, step = CHAT_STEP_IDENTITY_MISMATCH)
                 }
                 sessionCache.rememberIdentity(

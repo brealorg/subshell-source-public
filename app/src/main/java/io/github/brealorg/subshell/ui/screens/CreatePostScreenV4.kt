@@ -1,6 +1,7 @@
 package io.github.brealorg.subshell.ui.screens
 
 import androidx.compose.ui.res.pluralStringResource
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.ui.UiText
 import io.github.brealorg.subshell.R
 import androidx.compose.ui.res.stringResource
@@ -416,7 +417,7 @@ fun CreatePostScreen(
     }
 
     fun persistUri(uri: Uri) {
-        runCatching {
+        bestEffort {
             context.contentResolver.takePersistableUriPermission(
                 uri,
                 Intent.FLAG_GRANT_READ_URI_PERMISSION,

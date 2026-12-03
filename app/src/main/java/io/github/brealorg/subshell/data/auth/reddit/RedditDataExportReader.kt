@@ -48,19 +48,34 @@ internal class RedditDataExportReader(
             AuthSessionResult.NoPendingCallback,
             -> return RedditDataExportAccess.Unavailable
         }
-        val client = SubshellHttpClient(
-            callFactory = callFactory,
-            endpoint = endpoint,
-            json = SubshellNetworkJson.providerJson,
-            userAgent = userAgent,
-            bearerTokenProvider = capability.bearerTokenProvider(session.tokens.accessToken),
-            maxJsonBodyBytes = EXPORT_MAX_PAGE_BYTES,
-        )
+        // EXPORTREVIEW01_EVERY_REQUEST_ASKS_FOR_A_CURRENT_TOKEN_V1: an export takes minutes and
+        // the token read at the start can run out on the way; each request asks again (a
+        // refresh happens only near the end of a token's life) and keeps the last token when
+        // the store cannot answer, so the request itself reports the failure.
+        var token = session.tokens.accessToken
+        var client = exportClient(token)
         return RedditDataExportAccess.Granted(
             grantedScopes = normalizedOAuthScopes(session.tokens.scope),
-            fetch = { request -> client.getJson(request, JsonElement.serializer()) },
+            fetch = { request ->
+                val current = (capability.ensureAuthorized(accountStableId) as? AuthSessionResult.Authenticated)
+                    ?.session?.tokens?.accessToken
+                if (current != null && current != token) {
+                    token = current
+                    client = exportClient(current)
+                }
+                client.getJson(request, JsonElement.serializer())
+            },
         )
     }
+
+    private fun exportClient(accessToken: String) = SubshellHttpClient(
+        callFactory = callFactory,
+        endpoint = endpoint,
+        json = SubshellNetworkJson.providerJson,
+        userAgent = userAgent,
+        bearerTokenProvider = capability.bearerTokenProvider(accessToken),
+        maxJsonBodyBytes = EXPORT_MAX_PAGE_BYTES,
+    )
 }
 
 private const val EXPORT_MAX_PAGE_BYTES = 8L * 1024L * 1024L

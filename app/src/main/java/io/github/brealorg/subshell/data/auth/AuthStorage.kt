@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
+import io.github.brealorg.subshell.bestEffort
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.security.KeyStore
@@ -354,7 +355,7 @@ internal class EncryptedAuthSessionStore(
     // the binding is written again bound, once, with the same content. A write
     // that came in between wins; a failed rewrite leaves the readable old file.
     private fun rebind(targetDirectory: File, name: String, stored: ByteArray, plaintext: ByteArray) {
-        runCatching {
+        bestEffort {
             val bound = cipher.encrypt(plaintext, placeOf(targetDirectory, name))
             synchronized(AUTH_FILE_WRITE_LOCK) {
                 val atomicFile = AtomicFile(File(targetDirectory, name))

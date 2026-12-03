@@ -10,13 +10,11 @@ import io.github.brealorg.subshell.data.account.PostManageTarget
 import io.github.brealorg.subshell.data.account.applyPostManageMutation
 import io.github.brealorg.subshell.data.network.reddit.redditPostManageMutationFormRequest
 import io.github.brealorg.subshell.model.MessageBubble
-import io.github.brealorg.subshell.ui.screens.appearanceThemeLabel
 import io.github.brealorg.subshell.ui.screens.conversationDayLabel
 import io.github.brealorg.subshell.ui.screens.conversationTimeLabel
 import io.github.brealorg.subshell.ui.screens.diagnosticEventTime
 import io.github.brealorg.subshell.ui.screens.restorePreviewAccountLabel
 import io.github.brealorg.subshell.ui.screens.settingsSearchResult
-import io.github.brealorg.subshell.ui.theme.ThemeMode
 import java.time.LocalDateTime
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
@@ -51,12 +49,6 @@ class LowUx3Test {
         assertEquals("u/alice", restorePreviewAccountLabel("reddit:native_production:1x2y3z", listOf(alice), "another account"))
         assertEquals("u/alice", restorePreviewAccountLabel("Alice", listOf(alice), "another account"))
         assertEquals("another account", restorePreviewAccountLabel("reddit:native_production:gone", listOf(alice), "another account"))
-    }
-
-    @Test
-    fun thePreviewBadgeNamesPureBlack() {
-        assertEquals("Pure black", appearanceThemeLabel(ThemeMode.DARK, pureBlack = true).s)
-        assertEquals("Dark", appearanceThemeLabel(ThemeMode.DARK).s)
     }
 
     @Test

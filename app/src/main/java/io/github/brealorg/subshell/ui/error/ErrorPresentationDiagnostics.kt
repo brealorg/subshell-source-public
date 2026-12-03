@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.diagnostics.DiagnosticEventStore
 import io.github.brealorg.subshell.data.diagnostics.DiagnosticPresentationKind
 import io.github.brealorg.subshell.data.error.FailureDetails
@@ -34,7 +35,7 @@ internal fun ReportErrorPresentationDiagnostic(
         presentation,
     ) {
         withContext(Dispatchers.IO) {
-            runCatching {
+            bestEffort {
                 store.recordPresentedFailure(
                     scopeKey = normalizedScope,
                     presentationKind = diagnosticKind,
@@ -62,7 +63,7 @@ internal fun ReportFailureDiagnostic(
     val store = remember(appContext) { DiagnosticEventStore(appContext) }
     LaunchedEffect(store, scopeKey, kind, failureDetails) {
         withContext(Dispatchers.IO) {
-            runCatching {
+            bestEffort {
                 store.recordPresentedFailure(
                     scopeKey = scopeKey,
                     presentationKind = kind,

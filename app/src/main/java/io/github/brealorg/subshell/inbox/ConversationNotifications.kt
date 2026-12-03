@@ -21,6 +21,7 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import io.github.brealorg.subshell.R
 import io.github.brealorg.subshell.auth.AuthApplicationRuntimeFactory
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.account.MessageReplyChannel
 import io.github.brealorg.subshell.data.account.MessageReplyRequest
 import io.github.brealorg.subshell.data.auth.reddit.AuthenticatedRedditMessageReplyResult
@@ -306,7 +307,7 @@ internal fun appendToShownConversationNotification(
         System.currentTimeMillis(),
         if (fromSubshell) Person.Builder().setName("subshell").build() else null,
     )
-    runCatching {
+    bestEffort {
         NotificationManagerCompat.from(appContext).notify(
             tag,
             notificationId,
@@ -322,14 +323,21 @@ internal fun appendToShownConversationNotification(
 class InboxReplyReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != INBOX_REPLY_ACTION) return
-        if (!NotificationLaunchKey.matches(context, intent.getStringExtra(NOTIFICATION_LAUNCH_KEY_EXTRA))) return
-        val eventKey = intent.getStringExtra(INBOX_REPLY_EVENT_EXTRA)?.trim()?.takeIf(String::isNotEmpty) ?: return
         val text = RemoteInput.getResultsFromIntent(intent)
             ?.getCharSequence(INBOX_REPLY_TEXT_KEY)
             ?.toString()
             ?.trim()
             ?.takeIf(String::isNotEmpty)
             ?: return
+        // SEC320REVIEW01_A_REPLY_FROM_BEFORE_THE_KEY_CHANGE_SAYS_NOT_SENT_V1 (review of #320,
+        // 2026-12-01): the receiver is not exported, so a key that does not match is an older
+        // Subshell notification (launch_key_v1 retired); the reply is not sent, and says so
+        // instead of leaving the system's spinner running.
+        if (!NotificationLaunchKey.matches(context, intent.getStringExtra(NOTIFICATION_LAUNCH_KEY_EXTRA))) {
+            sayReplyNotSent(context, intent, text)
+            return
+        }
+        val eventKey = intent.getStringExtra(INBOX_REPLY_EVENT_EXTRA)?.trim()?.takeIf(String::isNotEmpty) ?: return
         val target = ConversationReplyTargets.get(context, eventKey)
         // ISSUE305_A_LOST_REPLY_TARGET_SAYS_SO_V1 (#305): a reply whose target
         // is gone (more than 64 newer ones, or never stored without the seal)

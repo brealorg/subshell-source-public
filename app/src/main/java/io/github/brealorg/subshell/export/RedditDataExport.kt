@@ -83,6 +83,11 @@ internal data class RedditExportRun(
  * to [output]. Lists whose scope is not in [grantedScopes] are skipped as
  * `not_granted`; [pause] runs before each request after the first (Reddit
  * allows about 100 a minute).
+ *
+ * EXPORTREVIEW01_AN_EXPORT_ENDS_WITHIN_ITS_TIME_V1: Android stops background work
+ * after ten minutes and runs it again from the start, so a long account never
+ * finished. Once [timeLeft] says no, no more requests are made: the list being read
+ * and the lists after it stop as `time`, and the ZIP is written with what was read.
  */
 internal suspend fun runRedditDataExport(
     username: String,
@@ -93,6 +98,7 @@ internal suspend fun runRedditDataExport(
     exportedAtEpochSeconds: Long,
     appVersion: String,
     progress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    timeLeft: () -> Boolean = { true },
 ): RedditExportRun {
     val lists = RedditExportList.entries
     val results = mutableListOf<RedditExportListResult>()
@@ -111,6 +117,10 @@ internal suspend fun runRedditDataExport(
             } else {
                 var after: String? = null
                 while (true) {
+                    if (!timeLeft()) {
+                        stop = STOP_TIME
+                        break
+                    }
                     if (requests > 0) pause()
                     requests += 1
                     val page = when (val result = fetch(list.request(username, after))) {
@@ -277,6 +287,7 @@ private fun exportReadme(username: String, run: RedditExportRun): String = build
             STOP_END -> Unit
             STOP_CAP -> append(" (stopped at $REDDIT_EXPORT_MAX_PAGES pages; Reddit has more)")
             STOP_NOT_GRANTED -> append(" (not exported: subshell has no permission for it)")
+            STOP_TIME -> append(" (incomplete: the export stops after $REDDIT_EXPORT_TIME_LIMIT_MINUTES minutes; Reddit has more)")
             else -> append(" (incomplete: ${result.stop})")
         }
         appendLine()
@@ -298,6 +309,10 @@ private val FORMULA_STARTS = setOf('=', '+', '-', '@', '\t', '\r')
 internal const val STOP_END = "end"
 internal const val STOP_CAP = "cap"
 internal const val STOP_NOT_GRANTED = "not_granted"
+internal const val STOP_TIME = "time"
+
+// Under Android's ten minutes for background work, with room to write and save the file.
+internal const val REDDIT_EXPORT_TIME_LIMIT_MINUTES = 8
 internal const val REDDIT_EXPORT_PAGE_SIZE = 100
 
 // Reddit ends a listing by giving no next page (the owner's comments went past

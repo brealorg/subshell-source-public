@@ -2197,6 +2197,7 @@
     <string name="all_choose_post_flair">Velg innleggsflair</string>
     <string name="all_this_community_requires_flair_but_reddit_returned">Dette fellesskapet krever flair, men Reddit sendte ingen flair du kan velge.</string>
     <string name="all_no_post_flair_is_available_for_this">Ingen innleggsflair er tilgjengelig for dette fellesskapet.</string>
+    <string name="scr_post_flair_options_not_loaded">Kunne ikke laste innleggsflair for dette fellesskapet.</string>
     <string name="all_no_flairs_match_your_search">Ingen flair passer med søket.</string>
     <string name="all_link_attachment">Lenkevedlegg</string>
     <string name="all_finding_preview">Henter forhåndsvisning…</string>
@@ -2369,9 +2370,6 @@
     <string name="all_no_reddit_posts_found_for">Fant ingen Reddit-innlegg for «%1$s»</string>
     <string name="all_search_is_ready_for">Søket er klart for «%1$s»</string>
     <string name="all_live_preview">Direkte forhåndsvisning</string>
-    <string name="all_theme_voting_code_typeface_and_motion_tap">Tema, stemmer, kodeskrift og bevegelse. Trykk for å spille av forhåndsvisningen igjen.</string>
-    <string name="all_reduced_motion">Redusert bevegelse</string>
-    <string name="all_motion_on">Bevegelse på</string>
     <string name="all_reduced">Redusert</string>
     <string name="all_motion">Bevegelse</string>
     <string name="all_this_is_the_parent_comment_body">Dette er teksten i overordnet kommentar.</string>
@@ -2384,8 +2382,6 @@
     <string name="all_hidden_posts_are_removed_from_the_feed">Skjulte innlegg fjernes fra feeden.</string>
     <string name="all_controls_on">Kontroller · På</string>
     <string name="all_controls_off">Kontroller · Av</string>
-    <string name="all_tap_to_load">Trykk for å laste inn</string>
-    <string name="all_preview_hidden">Forhåndsvisning skjult</string>
     <string name="all_evening_light_over_the_fjord">Kveldslys over fjorden</string>
     <string name="all_scroll_this_page_or_tap_the_preview">Scroll denne siden eller trykk på forhåndsvisningen for å spille av endringen igjen.</string>
     <string name="all_switch_modes_to_compare_the_same_fixed">Bytt modus for å sammenligne det samme faste forhåndsvisningsbildet.</string>
@@ -2769,10 +2765,6 @@
         <item quantity="other">%1$d fellesskap</item>
     </plurals>
     <string name="points_comments_line">%1$s · %2$s</string>
-    <plurals name="comment_new_replies_hidden">
-        <item quantity="one">%1$d nytt svar · %2$d skjult</item>
-        <item quantity="other">%1$d nye svar · %2$d skjult</item>
-    </plurals>
     <plurals name="comment_collapsed_replies_hidden">
         <item quantity="one">Kommentar foldet sammen · %1$d svar skjult</item>
         <item quantity="other">Kommentar foldet sammen · %1$d svar skjult</item>
@@ -2993,6 +2985,7 @@ Videokilden sendte data som avspilleren ikke kunne tolke.</string>
     <string name="export_failed_nothing_read">Reddit svarte ikke for noen av listene. Prøv igjen senere.</string>
     <string name="export_failed_not_saved">Kunne ikke lagre filen i Nedlastinger.</string>
     <string name="export_failed_not_available">Eksport er ikke tilgjengelig med denne innloggingen.</string>
+    <string name="export_failed_stopped">Eksporten stoppet før den var ferdig. Prøv igjen.</string>
     <string name="comp_mod_permission_access">Tilgang</string>
     <string name="comp_mod_permission_config">Konfigurasjon</string>
     <string name="comp_mod_permission_flair">Flair</string>
@@ -4224,4 +4217,27 @@ Videokilden sendte data som avspilleren ikke kunne tolke.</string>
     <string name="feed_thumbnail_right">Miniatyrbilde til høyre</string>
     <string name="all_media_preview_media_description">Bildetekster, etiketter og automatisk avspilling. Trykk for å vise eller skjule kontrollene.</string>
     <string name="all_media_preview_video_description">Lyd av, tidslinje og bevegelser i fullskjerm. Trykk for å vise eller skjule kontrollene.</string>
+    <string name="comment_badge_op">OP</string>
+    <string name="comment_badge_new">NY</string>
+    <plurals name="comment_new_replies">
+        <item quantity="one">%1$d nytt svar</item>
+        <item quantity="other">%1$d nye svar</item>
+    </plurals>
+    <plurals name="comment_replies_hidden">
+        <item quantity="one">%1$d skjult</item>
+        <item quantity="other">%1$d skjult</item>
+    </plurals>
+    <string name="scr_unsent_reply_to_comment">Du har et usendt svar til en kommentar. Vil du forkaste det og starte dette?</string>
+    <string name="scr_unsent_reply_to_comment_other_account">Du har et usendt svar til en kommentar, skrevet med en annen konto. Vil du forkaste det og starte dette?</string>
+    <!-- POSTMENTION01: posts that name the account (Used in: NotificationTypesSettingsScreen, CommunityPostNotifications, CommunityActivityRows) -->
+    <string name="sw_post_mentions">Omtaler i innlegg</string>
+    <string name="sw_post_mentions_description">Innlegg som nevner deg som u/navn. Reddit gir apper bare beskjed om omtaler i kommentarer, så subshell søker etter disse mens Innboksvarsler er på. Slått av vises de fortsatt i Innboks › Aktivitet.</string>
+    <string name="notif_post_mentions">Omtaler i innlegg</string>
+    <string name="notif_channel_post_mentions_description">Innlegg som nevner deg som u/navn</string>
+    <string name="notif_post_mention_title">%1$s nevnte deg i %2$s</string>
+    <string name="activity_post_mention_by">%1$s: %2$s</string>
+    <plurals name="activity_post_mentions">
+        <item quantity="one">%3$s nevnte deg i et innlegg i %2$s</item>
+        <item quantity="other">%1$d innlegg i %2$s nevner deg</item>
+    </plurals>
 </resources>

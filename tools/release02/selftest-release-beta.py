@@ -150,6 +150,62 @@ with tempfile.TemporaryDirectory() as temp:
         "FINAL_RELEASE_BLOCKING_FAILURE",
     )
 
+# RELEASETOOLREVIEW01_EXISTING_ONLY_NEVER_PUBLISHES_V1: a full replay with
+# --existing-only stops before any stage while the site or the manifest is
+# still at its base, and Stage A is told never to upload.
+with tempfile.TemporaryDirectory() as temp:
+    root = Path(temp)
+    record = root / "release-record.env"
+    record.write_text("VERSION_NAME=0.80.0-beta.1\n")
+    notes = root / "notes.md"
+    notes.write_text("notes\n")
+    stages: list[list[str]] = []
+    remote = {"brealorg/subshell": "4" * 40, "brealorg/brealorg.github.io": "6" * 40}
+    module.existing_release = lambda repo, tag: tag == "v0.80.0-beta.1"
+    module.remote_main = lambda repo: remote[repo]
+    module.run_stage = lambda argv, log, name: stages.append(argv)
+    sys.argv = [
+        "release-beta.py",
+        "--release-record", str(record),
+        "--qualified-source-root", str(root),
+        "--public-repo", "brealorg/subshell",
+        "--public-main-before", "4" * 40,
+        "--pages-repo", "brealorg/brealorg.github.io",
+        "--pages-main-before", "5" * 40,
+        "--previous-version", "0.79.0-beta.9",
+        "--manifest-url", "https://brealorg.github.io/subshell-update-beta.json",
+        "--site-url", "https://brealorg.github.io/subshell/",
+        "--output", str(root / "out"),
+        "--public-target", "3" * 40,
+        "--title", "Subshell 0.80.0-beta.1",
+        "--notes-file", str(notes),
+        "--existing-only",
+    ]
+    expect_error(module.main, "EXISTING_ONLY_PUBLIC_SITE_NOT_ALREADY_PROMOTED")
+    assert stages == [], stages
+
+    stage_a = module.build_stage_a_command(
+        tool_root=Path("/tools/release02"),
+        args=SimpleNamespace(
+            release_record=str(record), qualified_source_root=str(root),
+            public_repo="brealorg/subshell", public_target="3" * 40,
+            title="t", notes_file=str(notes), existing_only=True,
+        ),
+        output=root / "a",
+    )
+    assert "--existing-only" in stage_a, stage_a
+    stage_a_full = module.build_stage_a_command(
+        tool_root=Path("/tools/release02"),
+        args=SimpleNamespace(
+            release_record=str(record), qualified_source_root=str(root),
+            public_repo="brealorg/subshell", public_target="3" * 40,
+            title="t", notes_file=str(notes), existing_only=False,
+        ),
+        output=root / "a",
+    )
+    assert "--existing-only" not in stage_a_full, stage_a_full
+
+print("PASS=RELEASETOOLREVIEW01_EXISTING_ONLY_FULL_REPLAY_NEVER_PUBLISHES")
 print("PASS=RELEASETOOL02C_FULL_OR_RESUME_INPUT_MODEL")
 print("PASS=RELEASETOOL02C_REMOTE_APK_VERIFIED_RESUME_FENCE")
 print("PASS=RELEASETOOL02C_EXISTING_ONLY_POLICY_SURFACE")

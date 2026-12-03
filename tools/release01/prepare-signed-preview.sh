@@ -211,7 +211,10 @@ rm -rf -- app/build/outputs/apk/release
     "-Psubshell.release.qualificationRecord=$QUALIFICATION_RECORD" \
     "-Psubshell.release.versionName=$VERSION_NAME" \
     "-Psubshell.release.versionCode=$VERSION_CODE" \
-    > >(tee "$BUILD_LOG") 2>&1
+    2>&1 | tee "$BUILD_LOG"
+# RELEASETOOLREVIEW01_THE_BUILD_LOG_IS_WHOLE_BEFORE_IT_IS_READ_V1: a pipe, not
+# a process substitution, so tee has written the last line before the greps
+# below read the log; pipefail (set above) keeps Gradle's exit status.
 
 [[ -f "$RELEASE_APK" ]] ||
     fail RELEASE_APK_MISSING

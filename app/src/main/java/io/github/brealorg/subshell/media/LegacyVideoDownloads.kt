@@ -3,6 +3,7 @@ package io.github.brealorg.subshell.media
 import android.content.Context
 import androidx.annotation.WorkerThread
 import androidx.work.WorkManager
+import io.github.brealorg.subshell.bestEffort
 import java.io.File
 
 // LOWUI4C_LEGACY_DOWNLOADS_CAN_ONLY_BE_DELETED_V1 (OCB-108): the per-post video
@@ -42,7 +43,7 @@ internal class LegacyVideoDownloads(context: Context) {
     /** Cancels any work an older build left queued and removes the folder. */
     @WorkerThread
     fun deleteAll(): LegacyVideoDownloadDeleteResult {
-        runCatching {
+        bestEffort {
             WorkManager.getInstance(appContext).cancelAllWorkByTag(LEGACY_VIDEO_DOWNLOAD_WORK_TAG)
         }
         val before = status()

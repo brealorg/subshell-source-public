@@ -26,7 +26,6 @@ class SettingsReview02PreviewComposeTest {
             SubshellTheme {
                 MediaSettingsPreview(
                     focus = focus,
-                    sensitiveMediaPreviewMode = null,
                     videoAutoplay = VideoAutoplay.ALWAYS,
                     startVideosMuted = true,
                     videoTimelineSize = VideoTimelineSize.entries.first(),

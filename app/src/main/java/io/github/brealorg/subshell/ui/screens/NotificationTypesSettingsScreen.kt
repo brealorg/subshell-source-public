@@ -107,6 +107,18 @@ fun NotificationTypesSettingsScreen(
 
                         NotificationTypeDivider()
 
+                        // POSTMENTION01_A_POST_THAT_NAMES_YOU_IS_FOUND_V1: Reddit gives apps only
+                        // mentions in comments; this one searches for posts.
+                        NotificationTypeRow(
+                            title = stringResource(R.string.sw_post_mentions),
+                            description = stringResource(R.string.sw_post_mentions_description),
+                            checked = state.notifyPostMentions,
+                            enabled = enabled,
+                            onCheckedChange = state::updateNotifyPostMentions,
+                        )
+
+                        NotificationTypeDivider()
+
                         NotificationTypeRow(
                             title = stringResource(R.string.sw_private_messages),
                             description = stringResource(R.string.sw_reddit_messages),

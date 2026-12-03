@@ -104,6 +104,7 @@ import io.github.brealorg.subshell.inbox.InboxTarget
 import io.github.brealorg.subshell.inbox.ModmailNotificationTarget
 import io.github.brealorg.subshell.inbox.canonicalInboxTarget
 import io.github.brealorg.subshell.inbox.hiddenByActivityLifecycle
+import io.github.brealorg.subshell.inbox.isCommunityActivity
 import io.github.brealorg.subshell.inbox.inboxActivitySection
 import io.github.brealorg.subshell.model.ActivityKind
 import io.github.brealorg.subshell.model.InboxItem
@@ -262,6 +263,8 @@ fun InboxScreen(
     val tabUnreadCounts = inboxTabUnreadCounts(
         items = sourceItems,
         locallySeenIds = locallySeenIds,
+        dismissedIds = state.dismissedInboxActivityIds(accountStableId),
+        clearBoundaryEpochSeconds = state.inboxActivityClearBoundary(accountStableId),
     )
     val moderationStateMatches =
         authenticated && redditModerationState.matchesAccount(accountStableId)
@@ -1738,14 +1741,24 @@ internal data class InboxTabUnreadCounts(
     val messages: Int,
 )
 
+/**
+ * SEC322REVIEW01_THE_ACTIVITY_TAB_COUNTS_WHAT_THE_BADGE_COUNTS_V1: a watched community's row that
+ * was dismissed or cleared is not counted, as the Inbox badge leaves it out (Mark all read never
+ * reaches a row that is not shown).
+ */
 internal fun inboxTabUnreadCounts(
     items: List<InboxItem>,
     locallySeenIds: Set<String>,
+    dismissedIds: Set<String> = emptySet(),
+    clearBoundaryEpochSeconds: Long = 0L,
 ): InboxTabUnreadCounts {
     var activity = 0
     var messages = 0
     items.forEach { item ->
         if (!item.unread || item.id in locallySeenIds) return@forEach
+        if (item.kind.isCommunityActivity && item.hiddenByActivityLifecycle(dismissedIds, clearBoundaryEpochSeconds)) {
+            return@forEach
+        }
         if (item.kind == ActivityKind.MESSAGE) {
             messages += 1
         } else {

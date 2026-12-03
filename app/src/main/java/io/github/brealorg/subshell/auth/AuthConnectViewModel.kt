@@ -115,6 +115,17 @@ internal class AuthConnectViewModel internal constructor(
                             runCatching { remover.removeAccount(removed) }
                         }
                     }
+                    // SAVEDAUDIT01_LOGOUT_TAKES_THE_SAVED_LIST_V1
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            io.github.brealorg.subshell.data.cache.RedditSavedHistoryCacheStore(
+                                java.io.File(
+                                    application.noBackupFilesDir,
+                                    io.github.brealorg.subshell.data.cache.SAVED_HISTORY_CACHE_DIRECTORY,
+                                ),
+                            ).removeAccount(removed)
+                        }
+                    }
                     // INBOX08_LOGOUT_FORGETS_ACCOUNT_NOTIFICATIONS_V1 (#147)
                     forgetInboxNotificationsForAccount(application, removed)
                     // NOTIFAUDIT01_LOGOUT_FORGETS_COMMUNITY_NOTIFICATIONS_V1

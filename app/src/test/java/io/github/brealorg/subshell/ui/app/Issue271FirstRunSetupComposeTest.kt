@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import io.github.brealorg.subshell.backup.SettingsBackupRepository
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.harness.ensureWorkManagerInitialized
 import io.github.brealorg.subshell.data.account.AccountSessionSource
 import io.github.brealorg.subshell.data.account.AccountSessionState
@@ -77,7 +78,7 @@ class Issue271FirstRunSetupComposeTest {
     private fun tap(text: String) {
         val node = composeRule.onNode(hasText(text) and hasClickAction())
         // The page scrolls; the top and bottom bars do not.
-        runCatching { node.performScrollTo() }
+        bestEffort { node.performScrollTo() }
         node.performClick()
         composeRule.waitForIdle()
     }

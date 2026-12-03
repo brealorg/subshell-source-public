@@ -133,11 +133,12 @@ class Issue322CommunityActivityTest {
         store.markAllRead(account, 2_000L)
         assertTrue(store.entries(account, 2_000L).all { it.read })
 
-        // Older than 30 days is gone; at most 200 are kept, newest first.
+        // Older than 30 days is gone; one community's stream keeps its newest
+        // (SEC322REVIEW01_ONE_BUSY_STREAM_NEVER_PUSHES_OUT_THE_OTHERS_V1), newest first.
         assertEquals(emptyList<CommunityActivityEntry>(), store.entries(account, 2_000L + CommunityActivityStore.MAX_AGE_MILLIS + 1))
         store.record(account, (1..250).map { entry("p$it", foundAt = 3_000L + it) }, nowEpochMillis = 4_000L)
         val bounded = store.entries(account, 4_000L)
-        assertEquals(CommunityActivityStore.MAX_ENTRIES, bounded.size)
+        assertEquals(CommunityActivityStore.MAX_ENTRIES_PER_COMMUNITY_STREAM, bounded.size)
         assertEquals("p250", bounded.first().thingId)
 
         store.forgetAccount(account)

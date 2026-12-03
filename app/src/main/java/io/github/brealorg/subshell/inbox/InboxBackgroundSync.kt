@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.inbox
 
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.diagnostics.INBOX_STATUS_BACKGROUND
 import io.github.brealorg.subshell.data.diagnostics.InboxCheckSummary
 import io.github.brealorg.subshell.data.diagnostics.InboxDiagnosticStatusStore
@@ -34,11 +35,25 @@ import io.github.brealorg.subshell.model.ActivityKind
 import io.github.brealorg.subshell.model.InboxItem
 import io.github.brealorg.subshell.ui.INBOX_NOTIFICATIONS_ON_BY_DEFAULT
 import io.github.brealorg.subshell.ui.SubshellSettings
+import io.github.brealorg.subshell.communityposts.CommunityActivityStore
+import io.github.brealorg.subshell.communityposts.CommunityPostNotificationCenter
+import io.github.brealorg.subshell.communityposts.PostMentionCheckRun
+import io.github.brealorg.subshell.communityposts.PostMentionSeenStore
+import io.github.brealorg.subshell.communityposts.activeMutedCommunityNames
+import io.github.brealorg.subshell.communityposts.communityWorkerAccount
+import io.github.brealorg.subshell.communityposts.runPostMentionCheck
+import io.github.brealorg.subshell.communityposts.mentionAuthorHidden
 import java.io.IOException
 import java.security.GeneralSecurityException
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.cancellation.CancellationException
+import io.github.brealorg.subshell.data.privateprefs.SealedKeysPreferences
+import io.github.brealorg.subshell.data.auth.reddit.AuthenticatedBlockedAccountsResult
+import io.github.brealorg.subshell.ui.CONTENT_FILTER_STORAGE_KEYS
+import io.github.brealorg.subshell.ui.ContentFilters
+import io.github.brealorg.subshell.model.Post
+import io.github.brealorg.subshell.ui.freeTextPreference
 import kotlinx.serialization.SerializationException
 
 internal data class InboxBackgroundEventDecision(
@@ -134,8 +149,8 @@ internal fun modmailBackgroundUnreadEventKeys(
 internal fun forgetInboxNotificationsForAccount(context: Context, accountStableId: String) {
     val account = accountStableId.trim()
     if (account.isEmpty()) return
-    runCatching { InboxNotificationCenter.cancelForAccount(context, account) }
-    runCatching { InboxBackgroundEventStore(context).reset(account) }
+    bestEffort { InboxNotificationCenter.cancelForAccount(context, account) }
+    bestEffort { InboxBackgroundEventStore(context).reset(account) }
 }
 
 internal class InboxBackgroundEventStore(
@@ -175,7 +190,7 @@ internal class InboxBackgroundEventStore(
         require(account.isNotEmpty()) { "Inbox background account stable ID cannot be blank" }
         val previous = preferences.getString(CHECKED_ACCOUNT_KEY, null)
         if (previous == account) return
-        if (previous != null) runCatching { reset(account) }
+        if (previous != null) bestEffort { reset(account) }
         preferences.edit().putString(CHECKED_ACCOUNT_KEY, account).apply()
     }
 
@@ -344,6 +359,8 @@ internal class InboxBackgroundSyncWorker(
             ?.trim()
             ?.takeIf(String::isNotEmpty)
             ?: return Result.success()
+        // SEC322REVIEW01_A_CHECK_DURING_A_LOGOUT_WRITES_NOTHING_BACK_V1: read before the account is.
+        val activityGeneration = CommunityActivityStore.accountGeneration(account)
 
         // ISSUE272_INBOX_STATUS_IN_THE_REPORT_V1: what this check found, for the report.
         val inboxStatus = InboxDiagnosticStatusStore(applicationContext)
@@ -363,7 +380,7 @@ internal class InboxBackgroundSyncWorker(
         Log.d(INBOX_BACKGROUND_LOG_TAG, "start account=$account")
         val diagnosticStore = DiagnosticEventStore(applicationContext)
         // INBOX07_PRUNE_RECORDS_ONCE_PER_RUN_V1: before this run posts anything.
-        runCatching { InboxNotificationCenter.pruneRecordsOfNotificationsNotShown(applicationContext) }
+        bestEffort { InboxNotificationCenter.pruneRecordsOfNotificationsNotShown(applicationContext) }
 
         val runtime = runCatching {
             AuthApplicationRuntimeFactory.create(applicationContext)
@@ -381,8 +398,10 @@ internal class InboxBackgroundSyncWorker(
         }
         // INBOX02_SYNC_ONLY_WITH_NOTIFICATIONS_V1: an account that was logged
         // out or removed is no longer synced.
-        val accountStillSignedIn = inboxWorkerAccountSignedIn(runtime.accountSessionDirectory, account)
-        if (accountStillSignedIn == false) {
+        // POSTMENTION02_THE_ACCOUNT_DIRECTORY_IS_READ_ONCE_V1 (NOTIFAUDIT01's rule): signed in and the
+        // name the mention check searches for come from one read.
+        val workerAccount = communityWorkerAccount(runtime.accountSessionDirectory, account)
+        if (workerAccount.signedIn == false) {
             Log.d(INBOX_BACKGROUND_LOG_TAG, "account-gone account=$account")
             recordCheck("account_gone")
             // NOTIFAUDIT01_A_STALE_CHECK_LEAVES_THE_NEW_ACCOUNTS_SCHEDULE_V1 (code review
@@ -436,7 +455,7 @@ internal class InboxBackgroundSyncWorker(
                     val freshItems = refreshed.snapshot.items.filter { item -> freshIds == null || item.id in freshIds }
                     // LOW_INBOX_WORKER_CLEARS_READ_NOTIFICATIONS_V1 (OCB-561):
                     // items read elsewhere leave the shade without the app open.
-                    runCatching {
+                    bestEffort {
                         InboxNotificationCenter.reconcileInboxReadState(
                             context = applicationContext,
                             accountStableId = account,
@@ -547,6 +566,29 @@ internal class InboxBackgroundSyncWorker(
         // ISSUE267_INBOX_AND_POSTS_WIDGETS_V1: the stored Inbox may have changed.
         io.github.brealorg.subshell.widget.SubshellWidgets.refresh(applicationContext)
 
+        // POSTMENTION01_A_POST_THAT_NAMES_YOU_IS_FOUND_V1: posts that name the account, which
+        // Reddit's inbox never lists. POSTMENTION02_ACTIVITY_KEEPS_MENTIONS_WITHOUT_NOTIFICATIONS_V1
+        // (as #322): always kept for Activity; the type's switch decides only the notification.
+        // POSTMENTION02_A_FAILED_MENTION_CHECK_LEAVES_THE_REST_V1: a failure here (a sealed store
+        // that cannot be written) is recorded and Modmail is still checked.
+        val username = workerAccount.username?.takeIf(String::isNotBlank)
+        if (username != null) {
+            val mentionRun = guardedPostMentionCheck(
+                check = { checkPostMentions(runtime, account, username, diagnosticStore, activityGeneration) },
+                onFailure = { failure ->
+                    Log.d(INBOX_BACKGROUND_LOG_TAG, "post-mentions-failed account=$account class=${failure.javaClass.simpleName}")
+                    diagnosticStore.recordBackgroundFailureSafely(
+                        scopeKey = POST_MENTIONS_SCOPE,
+                        details = backgroundSyncFailureDetails(failure),
+                    )
+                },
+            )
+            if (mentionRun != null) {
+                Log.d(INBOX_BACKGROUND_LOG_TAG, "post-mentions account=$account found=${mentionRun.found} posted=${mentionRun.posted}")
+                if (mentionRun.transientNetworkFailure) transientNetworkFailure = true
+            }
+        }
+
         // LOW_INBOX_WORKER_SKIPS_UNWANTED_MODMAIL_V1 (OCB-562): with Modmail
         // notifications off nothing is fetched.
         val modmailLoader = runtime.redditModmailLoader
@@ -581,7 +623,7 @@ internal class InboxBackgroundSyncWorker(
             }
             when (unreadResult) {
                 is AuthenticatedRedditModmailUnreadResult.Loaded -> {
-                    runCatching {
+                    bestEffort {
                         InboxNotificationCenter.reconcileModmailUnreadList(
                             context = applicationContext,
                             accountStableId = account,
@@ -665,6 +707,100 @@ internal class InboxBackgroundSyncWorker(
     }
 }
 
+private suspend fun InboxBackgroundSyncWorker.checkPostMentions(
+    runtime: io.github.brealorg.subshell.auth.AuthApplicationRuntime,
+    account: String,
+    username: String,
+    diagnosticStore: DiagnosticEventStore,
+    activityGeneration: Long,
+): PostMentionCheckRun {
+    val loader = runtime.redditCommunityNewPostsLoader ?: return PostMentionCheckRun(0, 0, false)
+    val now = System.currentTimeMillis()
+    val activity = CommunityActivityStore(applicationContext)
+    return runPostMentionCheck(
+        accountStableId = account,
+        username = username,
+        load = { after -> loader.loadPostMentions(account, username, after) },
+        notifyEnabled = postMentionsEnabled(applicationContext),
+        hiddenAuthor = { mentionHiddenAuthor(runtime, account) },
+        seenStore = PostMentionSeenStore(applicationContext),
+        mutedNames = activeMutedCommunityNames(applicationContext, account, now),
+        nowEpochMillis = now,
+        recordFailure = { details ->
+            diagnosticStore.recordBackgroundFailureSafely(scopeKey = POST_MENTIONS_SCOPE, details = details)
+        },
+        record = { found -> activity.record(account, found, now, startedAtGeneration = activityGeneration) },
+        notify = { posts -> CommunityPostNotificationCenter.postPostMentions(applicationContext, account, posts) },
+    )
+}
+
+/**
+ * POSTMENTION02_BLOCKED_AND_FILTERED_AUTHORS_NAME_NOBODY_V1: whether the reader blocked a post's
+ * author on Reddit (/prefs/blocked, read only when a check found something new) or filtered them
+ * out in Content filters › Users; POSTMENTION03_SCOPED_USER_FILTERS_COUNT_TOO_V1: a user filter
+ * for one community applies in that community, as in the feed. A blocked list that cannot be read
+ * leaves only the filters.
+ */
+private suspend fun InboxBackgroundSyncWorker.mentionHiddenAuthor(
+    runtime: io.github.brealorg.subshell.auth.AuthApplicationRuntime,
+    account: String,
+): (Post) -> Boolean {
+    val filters = runCatching {
+        val preferences = SealedKeysPreferences.of(applicationContext)
+        ContentFilters.fromStorageMap(
+            CONTENT_FILTER_STORAGE_KEYS.associateWith { key -> preferences.freeTextPreference(key) },
+        )
+    }.getOrDefault(ContentFilters())
+    return mentionAuthorHidden(filters, readBlockedUsernames(runtime, account))
+}
+
+private suspend fun readBlockedUsernames(
+    runtime: io.github.brealorg.subshell.auth.AuthApplicationRuntime,
+    account: String,
+): Set<String> {
+    val blocked = hashSetOf<String>()
+    val writer = runtime.contentSafetyWriter ?: return blocked
+    var cursor: String? = null
+    repeat(MENTION_BLOCKED_LIST_MAX_PAGES) {
+        val page = try {
+            writer.loadBlockedAccounts(account, cursor)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return blocked
+        }
+        if (page !is AuthenticatedBlockedAccountsResult.Loaded) return blocked
+        page.items.mapTo(blocked) { it.username.trim().removePrefix("u/").lowercase() }
+        cursor = page.nextCursor ?: return blocked
+    }
+    return blocked
+}
+
+private const val MENTION_BLOCKED_LIST_MAX_PAGES = 10
+
+/** POSTMENTION02_A_FAILED_MENTION_CHECK_LEAVES_THE_REST_V1: null after a failure, cancellation passes. */
+internal suspend fun guardedPostMentionCheck(
+    check: suspend () -> PostMentionCheckRun,
+    onFailure: (Exception) -> Unit,
+): PostMentionCheckRun? = try {
+    check()
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (failure: Exception) {
+    onFailure(failure)
+    null
+}
+
+/** POSTMENTION01: the type's switch; on by default (owner). */
+internal fun postMentionsEnabled(context: Context): Boolean =
+    runCatching {
+        context.getSharedPreferences(INBOX_SUBSHELL_PREFERENCES, Context.MODE_PRIVATE)
+            .getBoolean(SubshellSettings.NOTIFY_POST_MENTIONS, true)
+    }.getOrDefault(false)
+
+// The scope names the subsystem only (DIAG04 action token).
+internal const val POST_MENTIONS_SCOPE = "inbox_background_post_mentions"
+
 /**
  * BGSYNCDIAG01_EXCEPTIONS_ARE_CLASSIFIED_V1: an exception from a background
  * sync step is recorded by what it is (network, storage, security, decoding)
@@ -695,7 +831,7 @@ private fun DiagnosticEventStore.recordBackgroundFailureSafely(
     scopeKey: String,
     details: FailureDetails?,
 ) {
-    runCatching {
+    bestEffort {
         recordBackgroundFailure(
             scopeKey = scopeKey,
             details = details,
@@ -706,7 +842,7 @@ private fun DiagnosticEventStore.recordBackgroundFailureSafely(
 private fun DiagnosticEventStore.recordBackgroundAuthorizationRequiredSafely(
     scopeKey: String,
 ) {
-    runCatching {
+    bestEffort {
         recordBackgroundAuthorizationRequired(scopeKey = scopeKey)
     }
 }

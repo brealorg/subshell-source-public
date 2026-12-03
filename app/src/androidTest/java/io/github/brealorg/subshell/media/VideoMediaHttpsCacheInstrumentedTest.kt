@@ -7,6 +7,7 @@ import androidx.media3.datasource.DataSpec
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.brealorg.subshell.R
+import io.github.brealorg.subshell.bestEffort
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
@@ -255,7 +256,7 @@ internal class LocalHttpsFixtureServer(
 
     override fun close() {
         running.set(false)
-        runCatching(serverSocket::close)
+        bestEffort(serverSocket::close)
         executor.shutdownNow()
         executor.awaitTermination(5, TimeUnit.SECONDS)
     }

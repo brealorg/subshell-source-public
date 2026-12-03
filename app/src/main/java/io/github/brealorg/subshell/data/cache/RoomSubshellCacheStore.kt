@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.data.cache
 
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.RepositoryLoadOperation
 import io.github.brealorg.subshell.data.RepositoryPageRequest
 import io.github.brealorg.subshell.data.RepositoryQueryKey
@@ -466,7 +467,7 @@ internal class RoomSubshellCacheStore(
         val bare = postFullname.trim().removePrefix("t3_").takeIf(String::isNotEmpty) ?: return
         val now = clock.nowEpochMs()
         executor.execute {
-            runCatching {
+            bestEffort {
                 database.runInTransaction {
                     val keys = listOf("t3_$bare", bare).flatMap { postId ->
                         listOf(accountScopedPostRowKey(accountStableId, postId), postId)

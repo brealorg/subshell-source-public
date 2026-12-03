@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.data.auth
 
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.account.ConnectAccountFailureKind
 import io.github.brealorg.subshell.data.account.ConnectAccountPhase
 import io.github.brealorg.subshell.data.account.ConnectAccountUiState
@@ -395,11 +396,11 @@ internal class ConfiguredAuthConnectFlowController(
             ?.authorizationOwnerKey != null
         val callbackOwned = runCatching(store::callback).getOrNull()
             ?.authorizationOwnerKey != null
-        if (!pendingOwned) runCatching(store::deletePendingAuthorization)
-        if (!callbackOwned) runCatching(store::deleteCallback)
+        if (!pendingOwned) bestEffort(store::deletePendingAuthorization)
+        if (!callbackOwned) bestEffort(store::deleteCallback)
         // The unbound session is the in-progress sign-in's, unless a
         // capability's authorization is still running on it.
-        if (!pendingOwned && !callbackOwned) runCatching(store::deleteSession)
+        if (!pendingOwned && !callbackOwned) bestEffort(store::deleteSession)
     }
 
     private fun failure(

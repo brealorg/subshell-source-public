@@ -143,7 +143,11 @@ internal class RedditPostManageNetworkDataSource(
                 spoiler = post.spoiler,
                 sendReplies = post.sendReplies,
                 flairOptions = flairOptions,
-                flairOptionsLoaded = flairResponse is NetworkResult.Success,
+                // POSTMANAGEREVIEW01_UNREAD_FLAIR_OPTIONS_SAY_SO_V1: a 403/404 is Reddit's
+                // answer (no flair readers can pick there); a 429, 5xx, lost answer or odd
+                // body leaves the list unread, and the sheet says so instead of "none".
+                flairOptionsLoaded = flairResponse is NetworkResult.Success ||
+                    (flairResponse is NetworkResult.HttpFailure && flairResponse.statusCode in setOf(403, 404)),
                 flairAuthorizationRequired = !flairScopeGranted,
             ),
             metadata = infoSuccess.metadata,

@@ -32,7 +32,8 @@ class UiRequestStateCharacterisationTest {
         assertEquals(0, state.homeScrollToTopRequest)
         assertFalse(state.consumeHomeScrollToTopRequest())
 
-        state.navigate(MainDestination.HOME)
+        // HOMERESELECT01: only a tap on the Home tab is a reselect.
+        state.tapMainTab(MainDestination.HOME)
         assertEquals(1, state.homeScrollToTopRequest)
         assertTrue(state.consumeHomeScrollToTopRequest())
         assertFalse(state.consumeHomeScrollToTopRequest())
@@ -43,8 +44,8 @@ class UiRequestStateCharacterisationTest {
         assertEquals(1, state.homeScrollToTopRequest)
         assertFalse(state.consumeHomeScrollToTopRequest())
 
-        state.navigate(MainDestination.HOME)
-        state.navigate(MainDestination.HOME)
+        state.tapMainTab(MainDestination.HOME)
+        state.tapMainTab(MainDestination.HOME)
         assertEquals(3, state.homeScrollToTopRequest)
         assertTrue(state.consumeHomeScrollToTopRequest())
         assertFalse(state.consumeHomeScrollToTopRequest())

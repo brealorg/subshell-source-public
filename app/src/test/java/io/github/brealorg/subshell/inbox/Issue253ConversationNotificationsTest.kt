@@ -258,6 +258,29 @@ class Issue253ConversationNotificationsTest {
         assertTrue(enqueued.isEmpty())
     }
 
+    // SEC320REVIEW01_A_REPLY_FROM_BEFORE_THE_KEY_CHANGE_SAYS_NOT_SENT_V1 (review of #320,
+    // 2026-12-01): a reply from a notification posted before launch_key_v1 was retired was
+    // dropped with the system's spinner left running.
+    @Test
+    fun aReplyWithARetiredLaunchKeySaysItWasNotSent() {
+        post(message)
+        val action = requireNotNull(replyAction(shown()))
+        val sent = Intent()
+        action.actionIntent!!.let { pending ->
+            shadowOf(pending).savedIntent.let { saved -> sent.replaceExtras(saved) }
+        }
+
+        val intent = replyIntent(message.inboxBackgroundEventKey(), launchKey = "retired-v1-key", text = "Still there?")
+            .putExtra(INBOX_REPLY_NOTIFICATION_TAG_EXTRA, sent.getStringExtra(INBOX_REPLY_NOTIFICATION_TAG_EXTRA))
+            .putExtra(INBOX_REPLY_NOTIFICATION_ID_EXTRA, sent.getIntExtra(INBOX_REPLY_NOTIFICATION_ID_EXTRA, 0))
+        InboxReplyReceiver().onReceive(context, intent)
+
+        val messages = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(shown())!!.messages
+        assertTrue(messages.any { it.text.toString() == "Still there?" })
+        assertTrue(messages.any { it.text.toString() == context.getString(io.github.brealorg.subshell.R.string.notif_reply_not_sent) })
+        assertTrue(enqueued.isEmpty())
+    }
+
     @Test
     fun oneReplyIsSentOnceAndALostAnswerIsNotCalledSent() {
         assertTrue(InboxReplyAttempts.claim(context, "request-1"))

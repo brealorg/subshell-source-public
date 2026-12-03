@@ -84,6 +84,9 @@ data class DirectChatLiveUiState(
     val cachedReactionTargets: List<DirectChatReactionCachedTarget> = emptyList(),
     val reactingEventId: String? = null,
     val reactionFailureKind: DirectChatReactionFailureKind? = null,
+    // CHATAUDIT01_AN_UNCONFIRMED_REACTION_IS_NEVER_SENT_AGAIN_V1: "target|key" of reactions whose
+    // outcome is unknown; kept while this chat is open.
+    val unconfirmedReactions: Set<String> = emptySet(),
     val failureKind: DirectChatLiveFailureKind? = null,
     val contentRevision: Long = 0L,
 ) {

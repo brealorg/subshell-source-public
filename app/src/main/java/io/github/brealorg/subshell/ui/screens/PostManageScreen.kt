@@ -183,6 +183,9 @@ fun PostManageScreen(
                     options.singleOrNull { option ->
                         option.text == currentText
                     }
+                        // POSTMANAGEREVIEW01_A_FLAIR_CAN_BE_REMOVED_WITHOUT_TEMPLATES_V1: a flair a
+                        // moderator set where readers have no templates can still be removed.
+                        ?: ComposerFlair(templateId = snapshot.flairTemplateId.orEmpty(), text = currentText)
                 }
         PostFlairPickerSheet(
             required = false,
@@ -270,15 +273,30 @@ fun PostManageScreen(
                 }
                 snapshot != null -> {
                     val controlsEnabled = !scopedState.inProgress
+                    val flairOptionsUnread = !snapshot.flairAuthorizationRequired && !snapshot.flairOptionsLoaded
                     ListItem(
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         content = { Text(stringResource(R.string.scr_post_flair)) },
-                        supportingContent = { Text(snapshot.flairText ?: stringResource(R.string.all_no_flair)) },
+                        supportingContent = {
+                            Column {
+                                Text(snapshot.flairText ?: stringResource(R.string.all_no_flair))
+                                // POSTMANAGEREVIEW01_UNREAD_FLAIR_OPTIONS_SAY_SO_V1: a failed flair list
+                                // read said "No post flair is available" and hid "No flair".
+                                if (flairOptionsUnread) {
+                                    Text(
+                                        stringResource(R.string.scr_post_flair_options_not_loaded),
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                }
+                            }
+                        },
                         trailingContent = {
                             TextButton(
                                 enabled = controlsEnabled,
                                 onClick = {
-                                    if (snapshot.flairAuthorizationRequired) {
+                                    if (flairOptionsUnread) {
+                                        onLoad(target)
+                                    } else if (snapshot.flairAuthorizationRequired) {
                                         onMutate(
                                             PostManageMutationRequest(
                                                 target = target,
@@ -291,10 +309,10 @@ fun PostManageScreen(
                                 },
                             ) {
                                 Text(
-                                    if (snapshot.flairAuthorizationRequired) {
-                                        stringResource(R.string.all_grant_access)
-                                    } else {
-                                        stringResource(R.string.all_change)
+                                    when {
+                                        flairOptionsUnread -> stringResource(R.string.all_retry)
+                                        snapshot.flairAuthorizationRequired -> stringResource(R.string.all_grant_access)
+                                        else -> stringResource(R.string.all_change)
                                     },
                                 )
                             }

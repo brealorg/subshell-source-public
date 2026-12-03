@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.auth
 
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.auth.reddit.SUBMIT_READBACK_CLOCK_SKEW_SECONDS
 import io.github.brealorg.subshell.data.RedditCommentSort
 import io.github.brealorg.subshell.data.account.AccountSessionDirectory
@@ -76,7 +77,7 @@ internal class CommentWriteCoordinator(
 
     private fun persistUnknownOutcomes() {
         val store = unknownOutcomeStore ?: return
-        runCatching {
+        bestEffort {
             store.save(
                 unknownOutcomeAttempts.map { attempt ->
                     io.github.brealorg.subshell.data.drafts.UnknownCommentSubmit(attempt.request, attempt.attemptStartedEpochSeconds)

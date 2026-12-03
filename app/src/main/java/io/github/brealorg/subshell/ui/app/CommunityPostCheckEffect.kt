@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.communityposts.CommunityPostCheckScheduler
 import io.github.brealorg.subshell.ui.SubshellState
 
@@ -23,7 +24,7 @@ internal fun CommunityPostCheckEffect(state: SubshellState) {
 }
 
 internal fun keepCommunityPostCheckScheduled(context: Context, accountStableId: String, watching: Boolean) {
-    runCatching {
+    bestEffort {
         if (watching) {
             CommunityPostCheckScheduler.schedule(context, accountStableId)
         } else {

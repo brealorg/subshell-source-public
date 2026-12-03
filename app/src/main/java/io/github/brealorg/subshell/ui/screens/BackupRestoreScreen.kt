@@ -1,6 +1,7 @@
 package io.github.brealorg.subshell.ui.screens
 
 import io.github.brealorg.subshell.R
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.ui.UiText
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -340,7 +341,7 @@ fun BackupRestoreScreen(
             }
         } else if (uri != null) {
             // The picker made the file but nothing says what to write: remove it.
-            runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver, uri) }
+            bestEffort { android.provider.DocumentsContract.deleteDocument(context.contentResolver, uri) }
             reportFailure(
                 BackupFailureOperation.EXPORT,
                 IllegalStateException("The backup to export was lost; export it again."),

@@ -74,7 +74,9 @@ class Issue13CommentCollapseModePolicyTest {
 
         assertTrue(source.contains("state.commentCollapseMode.collapsesFromHeader"))
         assertTrue(source.contains("state.commentCollapseMode.collapsesFromComment"))
-        assertTrue(source.contains("Modifier.clickable { onToggleComment(comment.id) }"))
+        // COMMENTROWAUDIT01_TALKBACK_SAYS_WHAT_A_TAP_DOES_V1: the tap targets carry a label now.
+        assertTrue(source.contains(") { onToggleComment(comment.id) }"))
+        assertTrue(source.contains("onClickLabel = \"Collapse thread\""))
         // ISSUE295_MENU_OFFERS_ONLY_WHAT_THE_CARD_DOES_NOT_V1: the comment menu's
         // "Collapse thread" (onCollapse) is gone; the header's collapse button and
         // the mode-gated tap targets above still toggle the comment.

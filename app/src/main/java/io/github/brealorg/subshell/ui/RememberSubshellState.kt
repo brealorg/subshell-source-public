@@ -707,6 +707,10 @@ fun rememberSubshellState(
                 SubshellSettings.NOTIFY_NEW_COMMENTS,
                 DefaultSubshellSettings.notifyNewComments,
             ),
+            initialNotifyPostMentions = preferences.getBoolean(
+                SubshellSettings.NOTIFY_POST_MENTIONS,
+                DefaultSubshellSettings.notifyPostMentions,
+            ),
             initialCollapsiblePostText = preferences.getBoolean(
                 SubshellSettings.COLLAPSIBLE_POST_TEXT,
                 DefaultSubshellSettings.collapsiblePostText,

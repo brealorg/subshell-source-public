@@ -271,6 +271,7 @@ internal fun DiagnosticsScreen(
                                 io.github.brealorg.subshell.data.diagnostics.RedditRefusalStore(appContext).clear()
                                 io.github.brealorg.subshell.data.diagnostics.RedditReadEventStore(appContext).clear()
                                 accessCheckStore.clear()
+                                io.github.brealorg.subshell.data.diagnostics.clearStagedDiagnosticReports(appContext)
                                 store.snapshot()
                             }
                             accessCheck = null
@@ -1232,7 +1233,7 @@ private fun DiagnosticReportPreviewSheet(
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    "Preview · shared report contains the full event history",
+                    "Preview · the shared report holds the last 14 days of events",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1400,7 +1401,7 @@ private fun diagnosticReportPreview(text: String): String =
         text
     } else {
         text.take(MAX_REPORT_PREVIEW_CHARS) +
-            "\n\n… preview truncated; the shared report contains the full event history."
+            "\n\n… preview truncated; the shared report holds all of it."
     }
 
 private const val MAX_REPORT_PREVIEW_CHARS = 60_000

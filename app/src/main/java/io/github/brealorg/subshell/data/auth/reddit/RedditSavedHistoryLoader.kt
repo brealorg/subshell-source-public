@@ -84,6 +84,40 @@ internal class RedditSavedHistoryLoader(
         }
     }
 
+    /**
+     * SAVEDAUDIT01_A_GONE_CURSOR_DOES_NOT_END_THE_LIST_V1 (saved/history review 2026-12-01): the next
+     * page is asked for after the last loaded item; if that item was unsaved (or unhidden, or its
+     * vote removed) meanwhile, Reddit may answer with an empty last page and the rest of the list
+     * never loaded. Before taking that as the end, the page after each of the three items before
+     * it is asked for; the first that brings anything is used (the merge drops repeats).
+     */
+    private suspend fun pageAfterAGoneCursor(
+        accessToken: String,
+        username: String,
+        queryKey: io.github.brealorg.subshell.data.RepositoryQueryKey,
+        after: String,
+    ): io.github.brealorg.subshell.data.network.NetworkPage<io.github.brealorg.subshell.data.network.reddit.RedditSavedHistoryItem>? {
+        val earlier = (cacheStore.read(queryKey)?.items ?: return null)
+            .map { it.fullname }
+            .takeWhile { it != after }
+            .takeLast(SAVED_HISTORY_GONE_CURSOR_TRIES)
+            .reversed()
+        for (cursor in earlier) {
+            val retry = source(accessToken).saved(
+                username = username,
+                request = RepositoryPageRequest(
+                    cursor = cursor,
+                    limit = SAVED_HISTORY_PAGE_SIZE,
+                    queryKey = queryKey,
+                    operation = RepositoryLoadOperation.APPEND,
+                ),
+            )
+            val page = (retry as? NetworkResult.Success)?.value ?: return null
+            if (page.items.isNotEmpty() || page.nextCursor != null) return page
+        }
+        return null
+    }
+
     override suspend fun append(
         accountStableId: String,
         username: String,
@@ -162,17 +196,23 @@ internal class RedditSavedHistoryLoader(
             is NetworkResult.Success -> {
                 val stored = try {
                     if (after == null) {
-                        cacheStore.replace(
+                        cacheStore.refresh(
                             queryKey = queryKey,
                             items = result.value.items,
                             nextCursor = result.value.nextCursor,
                         )
                     } else {
+                        val page = if (result.value.items.isEmpty() && result.value.nextCursor == null) {
+                            pageAfterAGoneCursor(session.tokens.accessToken, normalizedUsername, queryKey, after)
+                                ?: result.value
+                        } else {
+                            result.value
+                        }
                         cacheStore.append(
                             queryKey = queryKey,
                             expectedCursor = after,
-                            items = result.value.items,
-                            nextCursor = result.value.nextCursor,
+                            items = page.items,
+                            nextCursor = page.nextCursor,
                         )
                     }
                 } catch (_: SavedHistoryAppendNeedsRefreshException) {
@@ -274,3 +314,5 @@ private fun OAuthEndpointResult<*>.savedHistoryRetryable(): Boolean = when (this
 }
 
 internal const val SAVED_HISTORY_PAGE_SIZE = 25
+
+private const val SAVED_HISTORY_GONE_CURSOR_TRIES = 3

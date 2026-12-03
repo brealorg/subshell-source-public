@@ -98,13 +98,20 @@ internal object UrlCleaner {
         // A link without query or fragment is only shortened when it is very long:
         // a plain path (Wikipedia) loses information for nothing.
         if ('?' !in shown && '#' !in shown && shown.length <= plainPathShortenAbove) return null
-        val withoutScheme = shown.substringAfter("://", shown)
-            .substringBefore('#')
-            .substringBefore('?')
-            .removePrefix("www.")
-            .trimEnd('/')
+        // MDAUDIT01_A_SHORT_LINK_SHOWS_THE_WHOLE_HOST_V1 (markdown review 2026-12-01): the label
+        // started with the first characters after the scheme, which cut a long host
+        // ("accounts.google.com.signin-verify…" opening evil.example) and kept userinfo
+        // ("paypal.com@…"). The host is the one the link opens, always whole; only the path is cut,
+        // and a host that leaves no room for it is not shortened at all.
+        val uri = runCatching { java.net.URI(shown) }.getOrNull() ?: return null
+        val host = uri.host?.removePrefix("www.")?.takeIf(String::isNotEmpty) ?: return null
+        if (host.length + 2 > maxLength) return null
+        val port = if (uri.port >= 0) ":${uri.port}" else ""
+        val path = (uri.rawPath ?: "").trimEnd('/')
+        val withoutScheme = host + port + path
         val label = if (withoutScheme.length > maxLength) {
-            withoutScheme.take(maxLength - 1).trimEnd('/', '-', '.', '_') + "…"
+            val room = maxLength - 1 - host.length - port.length
+            host + port + path.take(room.coerceAtLeast(0)).trimEnd('/', '-', '.', '_') + "…"
         } else {
             withoutScheme + "…"
         }

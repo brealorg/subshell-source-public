@@ -22,7 +22,7 @@ class ExternalLaunchActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         intent?.let { source ->
-            runCatching { startActivity(externalLaunchForward(this, source)) }
+            bestEffort { startActivity(externalLaunchForward(this, source)) }
         }
         finish()
     }

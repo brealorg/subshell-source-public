@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.data.auth
 
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.network.NetworkBearerTokenProvider
 
 internal enum class AuthCapabilityAuthorizationOwner(
@@ -238,10 +239,10 @@ internal class ConfiguredAuthCapabilityAuthorizer(
         val ownsPending = hasPendingAuthorization(owner, contextKey)
         val ownsCallback = hasStoredCallback(owner, contextKey)
         if (ownsPending) {
-            runCatching(store::deletePendingAuthorization)
+            bestEffort(store::deletePendingAuthorization)
         }
         if (ownsCallback) {
-            runCatching(store::deleteCallback)
+            bestEffort(store::deleteCallback)
         }
         if (ownsPending || ownsCallback) {
             cleanupUnboundSession()
@@ -460,7 +461,7 @@ internal class ConfiguredAuthCapabilityAuthorizer(
     )
 
     private fun cleanupUnboundSession() {
-        runCatching(store::deleteSession)
+        bestEffort(store::deleteSession)
     }
 
     // AUTHAUDIT01_A_FAILED_CAPABILITY_AUTHORIZATION_REVOKES_ITS_GRANT_V1: once

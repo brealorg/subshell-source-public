@@ -4,6 +4,7 @@ import android.net.Uri
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.RepositoryLoadOperation
 import io.github.brealorg.subshell.data.auth.reddit.RedditAccountIdentityClient
 import io.github.brealorg.subshell.data.auth.reddit.RedditOAuth
@@ -36,8 +37,8 @@ class Auth06cLiveReadOnlyInstrumentedTest {
 
     @After
     fun cleanup() {
-        runCatching { store.clearAll(deleteKey = true) }
-        runCatching { context.deleteDatabase(databaseName) }
+        bestEffort { store.clearAll(deleteKey = true) }
+        bestEffort { context.deleteDatabase(databaseName) }
     }
 
     @Test

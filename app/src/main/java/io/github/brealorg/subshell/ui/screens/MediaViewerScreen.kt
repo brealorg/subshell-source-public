@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.ui.screens
 
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.model.feedImageUri
 import io.github.brealorg.subshell.ui.components.rememberFeedImageTargetWidthPx
 import io.github.brealorg.subshell.R
@@ -645,7 +646,7 @@ private fun GalleryViewer(
                 }
             },
             onOpenLink = { url ->
-                runCatching { uriHandler.openUri(url) }
+                bestEffort { uriHandler.openUri(url) }
             },
         )
     }

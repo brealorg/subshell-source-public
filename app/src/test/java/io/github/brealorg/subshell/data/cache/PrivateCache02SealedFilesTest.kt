@@ -32,7 +32,7 @@ class PrivateCache02SealedFilesTest {
 
     private fun realSeal(keyByte: Int) = CipherCachePayloadSeal(SoftwareAesCipher(keyByte))
 
-    private fun savedFile(): File = directory.listFiles { file -> file.extension == "json" }!!.single()
+    private fun savedFile(): File = directory.walkTopDown().single { it.isFile && it.extension == "json" }
 
     @Test
     fun savedHistoryIsStoredSealedAndReadsAgain() {
@@ -53,7 +53,7 @@ class PrivateCache02SealedFilesTest {
         RedditSavedHistoryCacheStore(directory, seal = realSeal(1)).replace(key, items, nextCursor = null)
 
         assertNull(RedditSavedHistoryCacheStore(directory, seal = realSeal(2)).read(key))
-        assertTrue(directory.listFiles { file -> file.extension == "json" }!!.isEmpty())
+        assertTrue(directory.walkTopDown().none { file -> file.isFile && file.extension == "json" })
     }
 
     @Test

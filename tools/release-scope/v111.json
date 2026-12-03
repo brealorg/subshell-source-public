@@ -1,0 +1,88 @@
+{
+  "id": "v111",
+  "release": {
+    "versionCode": 270,
+    "versionName": "1.0.11",
+    "date": "2026-12-02",
+    "headline": "Subshell 1.0.11: posts that mention you, feeds that keep their place, and many fixes",
+    "highlights": [
+      "Mentions in posts: when someone names you as u/yourname in a post, it shows in Activity and you get a notification. Turn it off under Notifications › Notification types.",
+      "Feeds keep their place: going from All to Home and back, or picking a feed from the side menu, no longer jumps to the top. Only a tap on the Home tab does.",
+      "Back from All or Popular follows your gesture, like Back everywhere else.",
+      "Direct Chat reconnects by itself after a dropped connection, and a reaction is never sent twice.",
+      "Manage post: Reddit's refusals, unread flair lists and lost answers are explained properly, and flair can be removed in every community.",
+      "Spanish: wording corrected by a native speaker (Publicación, Reportar, vídeo, etiqueta).",
+      "Bug fixes: Reddit data export, spoilers in text, videos and headset buttons, polls, saved items, diagnostics and much more.",
+      "If something does not work for you, tell us on r/subshell or GitHub."
+    ],
+    "notes": [
+      "Thanks to Dr-Khal for fixing the Spanish wording."
+    ],
+    "releaseUrl": "https://github.com/brealorg/subshell/releases/tag/v1.0.11"
+  },
+  "credits": [
+    {
+      "who": "Dr-Khal",
+      "via": "github#299",
+      "kind": "fix",
+      "what": "the Spanish wording"
+    }
+  ],
+  "below": [
+    {
+      "versionCode": 269,
+      "versionName": "1.0.10",
+      "date": "2026-11-30"
+    },
+    {
+      "versionCode": 268,
+      "versionName": "1.0.9",
+      "date": "2026-11-28"
+    },
+    {
+      "versionCode": 267,
+      "versionName": "1.0.8",
+      "date": "2026-11-28"
+    },
+    {
+      "versionCode": 266,
+      "versionName": "1.0.7",
+      "date": "2026-11-27"
+    },
+    {
+      "versionCode": 265,
+      "versionName": "1.0.6",
+      "date": "2026-11-21"
+    },
+    {
+      "versionCode": 264,
+      "versionName": "1.0.5",
+      "date": "2026-11-20"
+    },
+    {
+      "versionCode": 263,
+      "versionName": "1.0.4",
+      "date": "2026-11-17"
+    },
+    {
+      "versionCode": 262,
+      "versionName": "1.0.3",
+      "date": "2026-11-15"
+    },
+    {
+      "versionCode": 261,
+      "versionName": "1.0.2",
+      "date": "2026-11-12"
+    },
+    {
+      "versionCode": 260,
+      "versionName": "1.0.1",
+      "date": "2026-11-11"
+    },
+    {
+      "versionCode": 259,
+      "versionName": "1.0.0",
+      "date": "2026-11-10"
+    }
+  ]
+}

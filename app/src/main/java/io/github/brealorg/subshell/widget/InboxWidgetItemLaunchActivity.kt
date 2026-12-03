@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import io.github.brealorg.subshell.MainActivity
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.inbox.INBOX_NOTIFICATION_ACCOUNT_EXTRA
 import io.github.brealorg.subshell.inbox.INBOX_NOTIFICATION_ACTION_OPEN
 import io.github.brealorg.subshell.inbox.INBOX_NOTIFICATION_EVENT_EXTRA
@@ -23,7 +24,7 @@ class InboxWidgetItemLaunchActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         intent?.let { source -> inboxWidgetItemForward(this, source) }?.let { forward ->
-            runCatching { startActivity(forward) }
+            bestEffort { startActivity(forward) }
         }
         finish()
     }

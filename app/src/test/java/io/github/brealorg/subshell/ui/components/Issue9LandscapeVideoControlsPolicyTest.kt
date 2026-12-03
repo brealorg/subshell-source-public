@@ -57,7 +57,8 @@ class Issue9LandscapeVideoControlsPolicyTest {
         assertTrue(mediaPreview.contains("FjordPreviewBackdrop("))
         assertTrue(mediaPreview.contains("GestureZoneHint("))
         assertFalse(mediaPreview.contains("ViewerControlsSample("))
-        assertTrue(mediaPreview.contains("sensitiveMediaPreviewMode = sensitiveMediaPreviewMode"))
+        // PRERELEASE02: sensitive previews moved to Feeds & content; the Media preview has none.
+        assertFalse(mediaPreview.contains("sensitiveMediaPreviewMode"))
         assertTrue(mediaPreview.contains("mediaCaptionMode = mediaCaptionMode"))
         assertTrue(mediaPreview.contains("mediaLabelsVisible = mediaLabelsVisible"))
         assertFalse(mediaPreview.contains("PreviewContextLabel(\"Feed\")"))

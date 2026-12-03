@@ -15,7 +15,7 @@ import kotlinx.serialization.json.Json
  * comment the community check found, per account, so Inbox › Activity can list it
  * after its notification is gone (or when notifications are off). One sealed value
  * per account beside what was seen (`activity.<account digest>`), device-local and
- * never in a backup; the newest [MAX_ENTRIES] within [MAX_AGE_MILLIS] are kept.
+ * never in a backup; entries within [MAX_AGE_MILLIS] are kept, bounded as [bounded] says.
  */
 internal class CommunityActivityStore(
     private val preferences: SharedPreferences,
@@ -24,10 +24,22 @@ internal class CommunityActivityStore(
         SealedKeysPreferences.named(context.applicationContext, COMMUNITY_POST_SEEN_PREFERENCES),
     )
 
-    /** Keeps what [found] lists, found at [nowEpochMillis]; an id already kept stays as it was. */
-    fun record(accountStableId: String, found: List<CommunityActivityEntry>, nowEpochMillis: Long) {
+    /**
+     * Keeps what [found] lists, found at [nowEpochMillis]; an id already kept stays as it was.
+     *
+     * SEC322REVIEW01_A_CHECK_DURING_A_LOGOUT_WRITES_NOTHING_BACK_V1: a check passes the
+     * [accountGeneration] it read when it started; once a logout has forgotten the account since,
+     * nothing is written (the check and the logout's forget take the same lock).
+     */
+    fun record(
+        accountStableId: String,
+        found: List<CommunityActivityEntry>,
+        nowEpochMillis: Long,
+        startedAtGeneration: Long? = null,
+    ) {
         if (found.isEmpty()) return
-        update(accountStableId, nowEpochMillis) { entries ->
+        val stillOurs = { startedAtGeneration == null || generationLocked(accountStableId) == startedAtGeneration }
+        update(accountStableId, nowEpochMillis, guard = stillOurs) { entries ->
             val known = entries.mapTo(hashSetOf()) { it.thingId }
             entries + found.filter { it.thingId !in known }
         }
@@ -45,6 +57,23 @@ internal class CommunityActivityStore(
         }
     }
 
+    /**
+     * POSTMENTION02_ONE_POST_IS_READ_EVERYWHERE_V1: the entries of the same posts in another post
+     * stream (a watched community's new post and a mention of it), so reading one reads both.
+     */
+    fun samePostEntries(
+        accountStableId: String,
+        entries: List<CommunityActivityEntry>,
+        nowEpochMillis: Long,
+    ): List<CommunityActivityEntry> {
+        val posts = entries.filter { it.stream != CommunityStream.COMMENTS }.mapTo(hashSetOf()) { it.postId.lowercase() }
+        if (posts.isEmpty()) return entries
+        val known = entries.mapTo(hashSetOf()) { it.thingId }
+        return entries + entries(accountStableId, nowEpochMillis).filter { entry ->
+            entry.stream != CommunityStream.COMMENTS && entry.postId.lowercase() in posts && entry.thingId !in known
+        }
+    }
+
     /** Mark all read in Inbox includes these. */
     fun markAllRead(accountStableId: String, nowEpochMillis: Long) {
         update(accountStableId, nowEpochMillis) { entries -> entries.map { it.copy(read = true) } }
@@ -52,16 +81,22 @@ internal class CommunityActivityStore(
 
     /** NOTIFAUDIT01_LOGOUT_FORGETS_COMMUNITY_NOTIFICATIONS_V1, for what was found too. */
     fun forgetAccount(accountStableId: String) {
-        preferences.edit().remove(accountKey(accountStableId)).apply()
+        synchronized(lock) {
+            val id = accountStableId.trim()
+            generations[id] = (generations[id] ?: 0L) + 1
+            preferences.edit().remove(accountKey(accountStableId)).apply()
+        }
         bump()
     }
 
     private fun update(
         accountStableId: String,
         nowEpochMillis: Long,
+        guard: () -> Boolean = { true },
         change: (List<CommunityActivityEntry>) -> List<CommunityActivityEntry>,
     ) {
         synchronized(lock) {
+            if (!guard()) return
             val before = read(accountStableId)
             val after = bounded(change(before), nowEpochMillis)
             if (after == before) return
@@ -81,23 +116,46 @@ internal class CommunityActivityStore(
         return runCatching { json.decodeFromString(SERIALIZER, text) }.getOrDefault(emptyList())
     }
 
-    private fun bounded(entries: List<CommunityActivityEntry>, nowEpochMillis: Long): List<CommunityActivityEntry> =
-        entries
+    /**
+     * SEC322REVIEW01_ONE_BUSY_STREAM_NEVER_PUSHES_OUT_THE_OTHERS_V1: at most
+     * [MAX_ENTRIES_PER_COMMUNITY_STREAM] per stream and community, so one busy comment stream
+     * cannot push a mention or another community's posts out; past [MAX_ENTRIES] in all, read
+     * entries go before unread ones, oldest first.
+     */
+    private fun bounded(entries: List<CommunityActivityEntry>, nowEpochMillis: Long): List<CommunityActivityEntry> {
+        val fresh = entries
             .filter { nowEpochMillis - it.foundAtEpochMillis <= MAX_AGE_MILLIS }
             .sortedByDescending { it.foundAtEpochMillis }
+        val perStream = fresh
+            .groupBy { it.stream to it.community.lowercase() }
+            .values
+            .flatMap { it.take(MAX_ENTRIES_PER_COMMUNITY_STREAM) }
+        if (perStream.size <= MAX_ENTRIES && perStream.size == fresh.size) return fresh
+        val kept = perStream
+            .sortedWith(compareBy<CommunityActivityEntry> { it.read }.thenByDescending { it.foundAtEpochMillis })
             .take(MAX_ENTRIES)
+            .mapTo(hashSetOf()) { it.thingId }
+        return fresh.filter { it.thingId in kept }
+    }
 
     private fun accountKey(accountStableId: String): String =
         ACTIVITY_KEY_PREFIX + communityAccountKey(accountStableId)
 
     companion object {
-        const val MAX_ENTRIES = 200
+        const val MAX_ENTRIES = 500
+        const val MAX_ENTRIES_PER_COMMUNITY_STREAM = 100
         const val MAX_AGE_MILLIS = 30L * 24 * 60 * 60 * 1000
 
         private val lock = Any()
         private val json = Json { ignoreUnknownKeys = true }
         private val SERIALIZER = ListSerializer(CommunityActivityEntry.serializer())
         private val mutableRevision = MutableStateFlow(0L)
+        private val generations = HashMap<String, Long>()
+
+        /** How many times this process forgot [accountStableId]: a check reads it when it starts. */
+        fun accountGeneration(accountStableId: String): Long = synchronized(lock) { generationLocked(accountStableId) }
+
+        private fun generationLocked(accountStableId: String): Long = generations[accountStableId.trim()] ?: 0L
 
         /** Bumped on every change in this process, so an open Inbox reads the store again. */
         val revision: StateFlow<Long> = mutableRevision.asStateFlow()

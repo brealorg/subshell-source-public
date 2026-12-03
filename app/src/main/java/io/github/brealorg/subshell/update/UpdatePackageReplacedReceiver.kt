@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import io.github.brealorg.subshell.BuildConfig
+import io.github.brealorg.subshell.bestEffort
 
 internal class UpdatePackageReplacedReceiver : BroadcastReceiver() {
     override fun onReceive(
@@ -37,8 +38,8 @@ internal class UpdatePackageReplacedReceiver : BroadcastReceiver() {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         val appContext = context.applicationContext
         // APPLOCKAUDIT01_A_FINISHED_UPDATE_LEAVES_NO_COPY_V1 (and its question, if one was shown).
-        runCatching { discardUpdateCopies(appContext) }
-        runCatching { UpdateNotificationCenter.cancelConfirmation(appContext) }
+        bestEffort { discardUpdateCopies(appContext) }
+        bestEffort { UpdateNotificationCenter.cancelConfirmation(appContext) }
         if (!runtimeEnabled) return
 
         UpdateStateStore(appContext).recordPackageReplaced(versionCode)

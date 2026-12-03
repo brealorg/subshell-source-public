@@ -225,10 +225,15 @@ private fun textTrackChoiceSummary(format: Format): String = listOfNotNull(
 ).ifEmpty { listOf("Text track") }.joinToString(" · ")
 
 @AndroidxOptIn(UnstableApi::class)
-private fun videoTrackSortOrder(format: Format, ordinal: Int): Long {
-    val pixels = format.width.takeIf { it > 0 }?.toLong()?.times(
-        format.height.takeIf { it > 0 }?.toLong() ?: 1L,
-    ) ?: 0L
+internal fun videoTrackSortOrder(format: Format, ordinal: Int): Long {
+    // VIDEOREVIEW01_A_TRACK_SORTS_BY_THE_SIZE_ITS_TITLE_NAMES_V1: with one side unknown the
+    // title names the known side ("1080p"), so the sort uses that side squared, not x 1.
+    val width = format.width.takeIf { it > 0 }?.toLong()
+    val height = format.height.takeIf { it > 0 }?.toLong()
+    val pixels = when {
+        width != null && height != null -> width * height
+        else -> (width ?: height ?: 0L).let { it * it }
+    }
     val bitrate = format.bitrate.takeIf { it > 0 }?.toLong() ?: 0L
     return pixels * 10_000_000L + bitrate + ordinal
 }

@@ -495,12 +495,14 @@ internal object SubshellCacheCodec {
         value.closesIn,
         value.resultsVisible.toString(),
         value.isClosed.toString(),
+        value.endEpochMillis?.toString().orEmpty(),
     )
 
     private fun decodePoll(payload: String): Poll {
         val fields = unpack(payload)
-        require(fields.size == 3 || fields.size == 5) {
-            "Expected 3 or 5 poll fields but found ${fields.size}"
+        // POLLAUDIT01_THE_TIME_LEFT_IS_COUNTED_WHEN_SHOWN_V1: a sixth field holds the end.
+        require(fields.size == 3 || fields.size == 5 || fields.size == 6) {
+            "Expected 3, 5 or 6 poll fields but found ${fields.size}"
         }
         return Poll(
             options = decodeList(fields.required(0), ::decodePollOption),
@@ -508,6 +510,7 @@ internal object SubshellCacheCodec {
             closesIn = fields.required(2),
             resultsVisible = fields.getOrNull(3)?.toBooleanStrictOrNull() ?: false,
             isClosed = fields.getOrNull(4)?.toBooleanStrictOrNull() ?: false,
+            endEpochMillis = fields.getOrNull(5)?.toLongOrNull()?.takeIf { it > 0L },
         )
     }
 

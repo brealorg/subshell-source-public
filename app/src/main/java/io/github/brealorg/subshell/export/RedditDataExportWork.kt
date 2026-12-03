@@ -13,6 +13,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Environment
+import android.os.SystemClock
 import android.provider.MediaStore
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -52,14 +53,21 @@ internal sealed interface RedditDataExportStatus {
 }
 
 internal object RedditDataExportScheduler {
+    /**
+     * EXPORTREVIEW01_EACH_ACCOUNT_EXPORTS_ON_ITS_OWN_V1: one unique work per account. With
+     * one name for all, account B's export was dropped by KEEP while A's ran or waited,
+     * and B's row said "Exporting…" for nothing.
+     */
+    fun workName(accountStableId: String): String = "$REDDIT_EXPORT_UNIQUE_WORK:$accountStableId"
+
     fun enqueue(context: Context, accountStableId: String) {
         val request = OneTimeWorkRequest.Builder(RedditDataExportWorker::class.java)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .setInputData(Data.Builder().putString(KEY_ACCOUNT, accountStableId).build())
             .build()
-        // A second tap while an export runs leaves that one running.
+        // A second tap while this account's export runs leaves that one running.
         WorkManager.getInstance(context.applicationContext)
-            .enqueueUniqueWork(REDDIT_EXPORT_UNIQUE_WORK, ExistingWorkPolicy.KEEP, request)
+            .enqueueUniqueWork(workName(accountStableId), ExistingWorkPolicy.KEEP, request)
     }
 
     /** The newest export of [accountStableId]; nothing while WorkManager is not there (tests). */
@@ -69,7 +77,7 @@ internal object RedditDataExportScheduler {
         } catch (_: IllegalStateException) {
             return flowOf(null)
         }
-        return workManager.getWorkInfosForUniqueWorkFlow(REDDIT_EXPORT_UNIQUE_WORK).map { infos ->
+        return workManager.getWorkInfosForUniqueWorkFlow(workName(accountStableId)).map { infos ->
             infos.lastOrNull()?.toExportStatus(accountStableId)
         }
     }
@@ -109,10 +117,10 @@ internal class RedditDataExportWorker(
     override suspend fun doWork(): Result {
         val account = inputData.getString(KEY_ACCOUNT)?.trim()?.takeIf(String::isNotEmpty)
             ?: return Result.success()
-        val notifications = RedditDataExportNotifications(applicationContext)
+        val notifications = RedditDataExportNotifications(applicationContext, account)
         fun failed(reason: RedditExportFailure): Result {
             notifications.failed(reason)
-            return Result.success(Data.Builder().putString(KEY_ACCOUNT, account).putString(KEY_MESSAGE, reason.key).build())
+            return Result.success(exportFailureData(account, reason))
         }
         val runtime = runCatching { AuthApplicationRuntimeFactory.create(applicationContext) }.getOrNull()
         val reader = runtime?.redditDataExportReader ?: return failed(RedditExportFailure.NOT_AVAILABLE)
@@ -130,48 +138,103 @@ internal class RedditDataExportWorker(
             RedditDataExportAccess.SignInRequired -> return failed(RedditExportFailure.SIGN_IN)
             RedditDataExportAccess.Unavailable -> return failed(RedditExportFailure.NO_TOKEN)
         }
-        val today = LocalDate.now(ZoneOffset.UTC)
-        val displayName = "subshell-reddit-export-u_$username-$today.zip"
-        val staged = File(File(applicationContext.cacheDir, "export").apply { mkdirs() }, "export.zip")
-        try {
-            val run = staged.outputStream().buffered().use { output ->
-                runRedditDataExport(
-                    username = username,
-                    grantedScopes = access.grantedScopes,
-                    fetch = access.fetch,
-                    pause = { delay(REDDIT_EXPORT_REQUEST_SPACING_MS) },
-                    output = output,
-                    exportedAtEpochSeconds = System.currentTimeMillis() / 1000L,
-                    appVersion = BuildConfig.VERSION_NAME,
-                    progress = { done, total ->
-                        notifications.progress(done, total)
-                        setProgressAsync(
-                            Data.Builder()
-                                .putString(KEY_ACCOUNT, account)
-                                .putInt(KEY_DONE, done)
-                                .putInt(KEY_TOTAL, total)
-                                .build(),
-                        )
-                    },
-                )
-            }
-            if (run.items == 0 && run.incomplete.isNotEmpty()) return failed(RedditExportFailure.NOTHING_READ)
-            val location = saveToDownloads(applicationContext, staged, displayName)
-                ?: return failed(RedditExportFailure.NOT_SAVED)
-            notifications.saved(location, run)
-            return Result.success(
-                Data.Builder()
-                    .putString(KEY_ACCOUNT, account)
-                    .putString(KEY_LOCATION, location)
-                    .putInt(KEY_ITEMS, run.items)
-                    .putInt(KEY_INCOMPLETE, run.incomplete.size)
-                    .build(),
-            )
-        } finally {
-            withContext(NonCancellable + Dispatchers.IO) { staged.delete() }
-        }
+        val startedAt = SystemClock.elapsedRealtime()
+        return Result.success(
+            runRedditExportJob(
+                account = account,
+                username = username,
+                access = access,
+                notifier = notifications,
+                staged = File(File(applicationContext.cacheDir, "export").apply { mkdirs() }, "export-${account.hashCode()}.zip"),
+                save = { staged, displayName -> saveToDownloads(applicationContext, staged, displayName) },
+                today = LocalDate.now(ZoneOffset.UTC),
+                timeLeft = {
+                    SystemClock.elapsedRealtime() - startedAt < REDDIT_EXPORT_TIME_LIMIT_MINUTES * 60_000L
+                },
+                pause = { delay(REDDIT_EXPORT_REQUEST_SPACING_MS) },
+                setProgress = { data -> setProgressAsync(data) },
+            ),
+        )
     }
 }
+
+/** What the export tells the reader while it runs and when it ends. */
+internal interface RedditExportNotifier {
+    fun progress(done: Int, total: Int)
+    fun saved(location: String, run: RedditExportRun)
+    fun failed(reason: RedditExportFailure)
+    fun cancel()
+}
+
+/**
+ * Reads, writes and saves one export and returns the work's output. EXPORTREVIEW01_
+ * A_STOPPED_EXPORT_LEAVES_NO_PROGRESS_BEHIND_V1: an export that throws (a full disk
+ * while the ZIP is written, anything unexpected) ends as a stored failure with a
+ * notification, and one that is stopped takes its ongoing progress notification away;
+ * before, both left "Exporting… 3 of 11" in the shade for good and the row idle.
+ */
+internal suspend fun runRedditExportJob(
+    account: String,
+    username: String,
+    access: RedditDataExportAccess.Granted,
+    notifier: RedditExportNotifier,
+    staged: File,
+    save: suspend (staged: File, displayName: String) -> String?,
+    today: LocalDate,
+    timeLeft: () -> Boolean,
+    pause: suspend () -> Unit,
+    setProgress: (Data) -> Unit,
+    exportedAtEpochSeconds: Long = System.currentTimeMillis() / 1000L,
+): Data {
+    fun failed(reason: RedditExportFailure): Data {
+        notifier.failed(reason)
+        return exportFailureData(account, reason)
+    }
+    val displayName = "subshell-reddit-export-u_$username-$today.zip"
+    try {
+        val run = staged.outputStream().buffered().use { output ->
+            runRedditDataExport(
+                username = username,
+                grantedScopes = access.grantedScopes,
+                fetch = access.fetch,
+                pause = pause,
+                output = output,
+                exportedAtEpochSeconds = exportedAtEpochSeconds,
+                appVersion = BuildConfig.VERSION_NAME,
+                progress = { done, total ->
+                    notifier.progress(done, total)
+                    setProgress(
+                        Data.Builder()
+                            .putString(KEY_ACCOUNT, account)
+                            .putInt(KEY_DONE, done)
+                            .putInt(KEY_TOTAL, total)
+                            .build(),
+                    )
+                },
+                timeLeft = timeLeft,
+            )
+        }
+        if (run.items == 0 && run.incomplete.isNotEmpty()) return failed(RedditExportFailure.NOTHING_READ)
+        val location = save(staged, displayName) ?: return failed(RedditExportFailure.NOT_SAVED)
+        notifier.saved(location, run)
+        return Data.Builder()
+            .putString(KEY_ACCOUNT, account)
+            .putString(KEY_LOCATION, location)
+            .putInt(KEY_ITEMS, run.items)
+            .putInt(KEY_INCOMPLETE, run.incomplete.size)
+            .build()
+    } catch (cancelled: CancellationException) {
+        notifier.cancel()
+        throw cancelled
+    } catch (_: Exception) {
+        return failed(RedditExportFailure.STOPPED)
+    } finally {
+        withContext(NonCancellable + Dispatchers.IO) { staged.delete() }
+    }
+}
+
+private fun exportFailureData(account: String, reason: RedditExportFailure): Data =
+    Data.Builder().putString(KEY_ACCOUNT, account).putString(KEY_MESSAGE, reason.key).build()
 
 /**
  * The ZIP goes to Downloads/subshell like a saved video; before Android 10 a
@@ -207,7 +270,14 @@ private suspend fun saveToDownloads(context: Context, staged: File, displayName:
                 values.clear()
                 values.put(MediaStore.MediaColumns.IS_PENDING, 0)
                 resolver.update(destination, values, null, null)
-                "Downloads/subshell/$displayName"
+                // EXPORTREVIEW01_THE_SAVED_NAME_IS_THE_STORED_ONE_V1: a second export the same
+                // day is stored as "… (1).zip"; the location names the file Android kept.
+                val stored = runCatching {
+                    resolver.query(destination, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                        if (cursor.moveToFirst()) cursor.getString(0) else null
+                    }
+                }.getOrNull()?.takeIf(String::isNotBlank) ?: displayName
+                "Downloads/subshell/$stored"
             } catch (cancelled: CancellationException) {
                 resolver.delete(destination, null, null)
                 throw cancelled
@@ -232,10 +302,14 @@ private suspend fun saveToDownloads(context: Context, staged: File, displayName:
     }
 
 /** Progress while the lists are read, then where the file is; silent without permission. */
-internal class RedditDataExportNotifications(context: Context) {
+internal class RedditDataExportNotifications(
+    context: Context,
+    // One notification per account (the tag), so two accounts' exports do not share one.
+    private val accountStableId: String,
+) : RedditExportNotifier {
     private val appContext = context.applicationContext
 
-    fun progress(done: Int, total: Int) {
+    override fun progress(done: Int, total: Int) {
         post(
             NotificationCompat.Builder(appContext, REDDIT_EXPORT_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification_subshell)
@@ -248,7 +322,7 @@ internal class RedditDataExportNotifications(context: Context) {
         )
     }
 
-    fun saved(location: String, run: RedditExportRun) {
+    override fun saved(location: String, run: RedditExportRun) {
         val text = exportSavedText(location, run.items, run.incomplete.size).resolve(appContext)
         post(
             NotificationCompat.Builder(appContext, REDDIT_EXPORT_CHANNEL_ID)
@@ -268,7 +342,7 @@ internal class RedditDataExportNotifications(context: Context) {
         )
     }
 
-    fun failed(reason: RedditExportFailure) {
+    override fun failed(reason: RedditExportFailure) {
         val message = appContext.getString(reason.textRes)
         post(
             NotificationCompat.Builder(appContext, REDDIT_EXPORT_CHANNEL_ID)
@@ -280,11 +354,15 @@ internal class RedditDataExportNotifications(context: Context) {
         )
     }
 
+    override fun cancel() {
+        NotificationManagerCompat.from(appContext).cancel(accountStableId, REDDIT_EXPORT_NOTIFICATION_ID)
+    }
+
     @SuppressLint("MissingPermission") // canPost checks it.
     private fun post(builder: NotificationCompat.Builder) {
         if (!canPost()) return
         ensureChannel()
-        NotificationManagerCompat.from(appContext).notify(REDDIT_EXPORT_NOTIFICATION_ID, builder.build())
+        NotificationManagerCompat.from(appContext).notify(accountStableId, REDDIT_EXPORT_NOTIFICATION_ID, builder.build())
     }
 
     private fun canPost(): Boolean {
@@ -333,11 +411,12 @@ internal enum class RedditExportFailure(val key: String, @androidx.annotation.St
     NOTHING_READ("nothing_read", R.string.export_failed_nothing_read, "Reddit didn't answer for any list. Try again later."),
     NOT_SAVED("not_saved", R.string.export_failed_not_saved, "Couldn't save the file to Downloads."),
     NOT_AVAILABLE("not_available", R.string.export_failed_not_available, "Export isn't available with this sign-in."),
+    STOPPED("stopped", R.string.export_failed_stopped, ""),
     ;
 
     companion object {
         fun fromStored(stored: String?): RedditExportFailure =
-            entries.firstOrNull { it.key == stored || it.legacyText == stored } ?: NOT_SAVED
+            entries.firstOrNull { it.key == stored || (it.legacyText.isNotEmpty() && it.legacyText == stored) } ?: NOT_SAVED
     }
 }
 internal const val REDDIT_EXPORT_CHANNEL_ID = "subshell_data_export"

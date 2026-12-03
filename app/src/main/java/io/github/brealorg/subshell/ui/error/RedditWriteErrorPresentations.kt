@@ -80,7 +80,7 @@ internal fun contentSafetyErrorPresentation(
             ContentSafetyFailureKind.VALIDATION ->
                 UiText.Resource(R.string.error_write_the_safety_action_contains_invalid_data)
             ContentSafetyFailureKind.HTTP ->
-                UiText.Resource(R.string.error_write_reddit_rejected_the_safety_request)
+                redditWriteHttpReason(state.failureDetails, UiText.Resource(R.string.error_write_reddit_rejected_the_safety_request))
             ContentSafetyFailureKind.TRANSPORT ->
                 UiText.Resource(R.string.error_write_subshell_couldn_t_reach_reddit_for_this)
             ContentSafetyFailureKind.PROTOCOL ->
@@ -188,7 +188,7 @@ internal fun commentWriteErrorPresentation(
             CommentWriteFailureKind.API -> redditReasonText
                 ?: UiText.Resource(R.string.error_write_reddit_rejected_the_comment)
             CommentWriteFailureKind.HTTP ->
-                UiText.Resource(R.string.error_write_reddit_rejected_the_comment_request)
+                redditWriteHttpReason(state.failureDetails, UiText.Resource(R.string.error_write_reddit_rejected_the_comment_request))
             CommentWriteFailureKind.TRANSPORT ->
                 UiText.Resource(R.string.error_write_subshell_couldn_t_reach_reddit_to_post)
             CommentWriteFailureKind.ALREADY_SUBMITTING ->
@@ -323,7 +323,7 @@ internal fun messageReplyErrorPresentation(
             MessageReplyFailureKind.API ->
                 pick(R.string.error_write_rejected_message, R.string.error_write_rejected_reply)
             MessageReplyFailureKind.HTTP ->
-                pick(R.string.error_write_rejected_message_request, R.string.error_write_rejected_reply_request)
+                redditWriteHttpReason(state.failureDetails, pick(R.string.error_write_rejected_message_request, R.string.error_write_rejected_reply_request))
             MessageReplyFailureKind.TRANSPORT ->
                 pick(R.string.error_write_could_not_reach_message, R.string.error_write_could_not_reach_reply)
             MessageReplyFailureKind.SESSION ->
@@ -397,7 +397,7 @@ internal fun textPostWriteErrorPresentation(
                 ?.let { reason -> UiText.Resource(R.string.error_write_reddit_rejected_the_post_saying, reason) }
                 ?: UiText.Resource(R.string.error_write_reddit_rejected_the_post)
             TextPostWriteFailureKind.HTTP ->
-                UiText.Resource(R.string.error_write_reddit_rejected_the_publish_request)
+                redditWriteHttpReason(state.failureDetails, UiText.Resource(R.string.error_write_reddit_rejected_the_publish_request))
             TextPostWriteFailureKind.TRANSPORT ->
                 UiText.Resource(R.string.error_write_subshell_couldn_t_reach_reddit_to_publish)
             TextPostWriteFailureKind.ALREADY_SUBMITTING ->
@@ -460,7 +460,7 @@ internal fun commentEditErrorPresentation(
         CommentEditFailureKind.API ->
             UiText.Resource(R.string.error_write_reddit_rejected_the_comment_edit)
         CommentEditFailureKind.HTTP ->
-            UiText.Resource(R.string.error_write_reddit_rejected_the_edit_request)
+            redditWriteHttpReason(state.failureDetails, UiText.Resource(R.string.error_write_reddit_rejected_the_edit_request))
         CommentEditFailureKind.TRANSPORT ->
             UiText.Resource(R.string.error_write_subshell_couldn_t_reach_reddit_the_comment)
         CommentEditFailureKind.ALREADY_EDITING ->
@@ -512,7 +512,7 @@ internal fun postEditErrorPresentation(
         PostEditFailureKind.API ->
             UiText.Resource(R.string.error_write_reddit_rejected_the_post_edit)
         PostEditFailureKind.HTTP ->
-            UiText.Resource(R.string.error_write_reddit_rejected_the_edit_request)
+            redditWriteHttpReason(state.failureDetails, UiText.Resource(R.string.error_write_reddit_rejected_the_edit_request))
         PostEditFailureKind.TRANSPORT ->
             UiText.Resource(R.string.error_write_subshell_couldn_t_reach_reddit_the_post)
         PostEditFailureKind.ALREADY_EDITING ->
@@ -560,7 +560,7 @@ internal fun commentDeleteErrorPresentation(
             CommentDeleteFailureKind.RATE_LIMIT ->
                 UiText.Resource(R.string.error_write_reddit_rate_limited_the_delete_request_try)
             CommentDeleteFailureKind.HTTP ->
-                UiText.Resource(R.string.error_write_reddit_rejected_the_delete_request)
+                redditWriteHttpReason(state.failureDetails, UiText.Resource(R.string.error_write_reddit_rejected_the_delete_request))
             CommentDeleteFailureKind.TRANSPORT ->
                 UiText.Resource(R.string.error_write_subshell_couldn_t_reach_reddit_the_comment_2)
             CommentDeleteFailureKind.PROTOCOL ->
@@ -608,7 +608,7 @@ internal fun postDeleteErrorPresentation(
         PostDeleteFailureKind.RATE_LIMIT ->
             UiText.Resource(R.string.error_write_reddit_rate_limited_the_delete_request_try)
         PostDeleteFailureKind.HTTP ->
-            UiText.Resource(R.string.error_write_reddit_rejected_the_delete_request)
+            redditWriteHttpReason(state.failureDetails, UiText.Resource(R.string.error_write_reddit_rejected_the_delete_request))
         PostDeleteFailureKind.TRANSPORT ->
             UiText.Resource(R.string.error_write_subshell_couldn_t_reach_reddit_the_post_2)
         PostDeleteFailureKind.PROTOCOL ->
@@ -655,7 +655,7 @@ internal fun postManageErrorPresentation(
         PostManageFailureKind.RATE_LIMIT ->
             UiText.Resource(R.string.error_write_reddit_rate_limited_the_request_try_again)
         PostManageFailureKind.HTTP ->
-            UiText.Resource(R.string.error_write_reddit_rejected_the_post_management_request)
+            redditWriteHttpReason(state.failureDetails, UiText.Resource(R.string.error_write_reddit_rejected_the_post_management_request))
         PostManageFailureKind.TRANSPORT ->
             UiText.Resource(R.string.error_write_subshell_couldn_t_reach_reddit_for_this_2)
         PostManageFailureKind.PROTOCOL ->
@@ -743,7 +743,7 @@ internal fun customFeedCreateErrorPresentation(
             CustomFeedCreateFailureKind.NAME_CONFLICT ->
                 UiText.Resource(R.string.error_write_a_custom_feed_with_that_name_already)
             CustomFeedCreateFailureKind.HTTP ->
-                UiText.Resource(R.string.error_write_reddit_rejected_the_create_request)
+                redditWriteHttpReason(state.createFailureDetails, UiText.Resource(R.string.error_write_reddit_rejected_the_create_request))
             CustomFeedCreateFailureKind.OUTCOME_UNKNOWN ->
                 UiText.Resource(R.string.error_write_reddit_may_have_received_this_request_subshell)
             CustomFeedCreateFailureKind.PROTOCOL ->
@@ -783,7 +783,7 @@ internal fun customFeedManageErrorPresentation(
             CustomFeedManageFailureKind.SESSION ->
                 UiText.Resource(R.string.error_write_the_reddit_sign_in_for_this_account)
             CustomFeedManageFailureKind.HTTP ->
-                UiText.Resource(R.string.error_write_reddit_rejected_the_custom_feed_request)
+                redditWriteHttpReason(state.manageFailureDetails, UiText.Resource(R.string.error_write_reddit_rejected_the_custom_feed_request))
             CustomFeedManageFailureKind.OUTCOME_UNKNOWN ->
                 UiText.Resource(R.string.error_write_reddit_may_have_received_this_request_subshell_2)
             CustomFeedManageFailureKind.PROTOCOL ->
@@ -820,7 +820,7 @@ internal fun postFollowErrorPresentation(
         PostFollowFailureKind.VALIDATION ->
             UiText.Resource(R.string.error_write_this_post_can_t_be_followed)
         PostFollowFailureKind.HTTP ->
-            UiText.Resource(R.string.error_write_reddit_rejected_the_post_follow_request)
+            redditWriteHttpReason(state.failureDetails, UiText.Resource(R.string.error_write_reddit_rejected_the_post_follow_request))
         PostFollowFailureKind.TRANSPORT ->
             UiText.Resource(R.string.error_write_subshell_couldn_t_reach_reddit_to_update)
         PostFollowFailureKind.PROTOCOL ->
@@ -879,7 +879,7 @@ internal fun postSaveErrorPresentation(
                     UiText.Resource(R.string.error_write_this_post_can_t_be_saved)
                 }
             PostSaveFailureKind.HTTP ->
-                UiText.Resource(R.string.error_write_reddit_rejected_the_save_request)
+                redditWriteHttpReason(state.failureDetails, UiText.Resource(R.string.error_write_reddit_rejected_the_save_request))
             PostSaveFailureKind.TRANSPORT ->
                 UiText.Resource(R.string.error_write_subshell_couldn_t_reach_reddit_to_update_2)
             PostSaveFailureKind.PROTOCOL ->
@@ -916,7 +916,7 @@ internal fun postVoteErrorPresentation(
         PostVoteFailureKind.VALIDATION ->
             UiText.Resource(R.string.error_write_this_item_can_t_be_voted_on)
         PostVoteFailureKind.HTTP ->
-            UiText.Resource(R.string.error_write_reddit_rejected_the_vote_request)
+            redditWriteHttpReason(state.failureDetails, UiText.Resource(R.string.error_write_reddit_rejected_the_vote_request))
         PostVoteFailureKind.TRANSPORT ->
             UiText.Resource(R.string.error_write_subshell_couldn_t_reach_reddit_to_update_3)
         PostVoteFailureKind.PROTOCOL ->
@@ -953,3 +953,11 @@ private fun writeErrorPresentation(
         null
     },
 ).withFailureDetails(details)
+
+/**
+ * NETAUDIT01_A_WRITE_SAYS_RATE_LIMIT_OR_SERVER_PROBLEM_NOT_REJECTED_V1 (network review 2026-12-01):
+ * every write's HTTP branch said Reddit "rejected" the request, also for 429 and 5xx; reads tell
+ * them apart since ISSUE208. A refusal stays a refusal.
+ */
+internal fun redditWriteHttpReason(details: FailureDetails?, rejected: UiText): UiText =
+    redditReadHttpReason(details?.httpStatusCode, rejected)

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.account.ModeratorReportConfirmation
 import io.github.brealorg.subshell.data.account.ModeratorReportTarget
 import io.github.brealorg.subshell.data.account.ModeratorReportsUiState
@@ -106,7 +107,7 @@ class Step3ModeratorReportsComposeTest {
     }
 
     private fun scrollTo(matcher: SemanticsMatcher) {
-        runCatching { composeRule.onNode(hasScrollAction()).performScrollToNode(matcher) }
+        bestEffort { composeRule.onNode(hasScrollAction()).performScrollToNode(matcher) }
         composeRule.waitForIdle()
     }
 

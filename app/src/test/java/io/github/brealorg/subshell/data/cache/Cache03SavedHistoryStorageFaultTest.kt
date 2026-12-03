@@ -40,7 +40,8 @@ class Cache03SavedHistoryStorageFaultTest {
         try {
             val store = RedditSavedHistoryCacheStore(directory)
             store.replace(queryKey = key, items = emptyList(), nextCursor = "t3_after")
-            val file = directory.listFiles()!!.single()
+            // SAVEDAUDIT01: the file sits in its account's folder.
+            val file = directory.walkTopDown().single { it.isFile }
             file.writeText("{ not json")
 
             assertNull(store.read(key))

@@ -64,7 +64,7 @@ class Crosspost01A1AWriteIdentityPolicyTest {
             { original.copy(accountStableId = "") },
         )
         invalidChanges.forEach { change ->
-            assertThrows(IllegalArgumentException::class.java) { change() }
+            assertThrows(IllegalArgumentException::class.java) { val _ = change() }
         }
     }
 

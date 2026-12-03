@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.ui
 
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.media.resolvedRemoteVideoUri
 import android.content.ClipData
 import android.content.ContentValues
@@ -486,7 +487,7 @@ private suspend fun exportRemoteVideoToMp4(
                 .build()
             continuation.invokeOnCancellation {
                 val cancel = Runnable {
-                    runCatching(transformer::cancel)
+                    bestEffort(transformer::cancel)
                     outputFile.delete()
                 }
                 if (Looper.myLooper() == Looper.getMainLooper()) {

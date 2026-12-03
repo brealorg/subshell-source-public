@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.communityposts
 
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.auth.CommunityReadFailure
 import android.content.Context
 import android.graphics.Bitmap
@@ -22,6 +23,8 @@ import io.github.brealorg.subshell.data.privateprefs.SealedKeysPreferences
 import io.github.brealorg.subshell.inbox.INBOX_BACKGROUND_RETRY_BACKOFF_SECONDS
 import io.github.brealorg.subshell.inbox.INBOX_BACKGROUND_SYNC_INTERVAL_MINUTES
 import io.github.brealorg.subshell.inbox.backgroundSyncFailureDetails
+import io.github.brealorg.subshell.inbox.inboxNotificationsEnabled
+import io.github.brealorg.subshell.inbox.postMentionsEnabled
 import io.github.brealorg.subshell.inbox.backgroundSyncRetries
 import io.github.brealorg.subshell.inbox.inboxBackgroundSyncConstraints
 import io.github.brealorg.subshell.data.account.AccountSessionSource
@@ -151,6 +154,8 @@ internal class CommunityPostCheckWorker(
         val account = inputData.getString(COMMUNITY_POST_CHECK_ACCOUNT_INPUT)
             ?.trim()?.takeIf(String::isNotEmpty)
             ?: return Result.success()
+        // SEC322REVIEW01_A_CHECK_DURING_A_LOGOUT_WRITES_NOTHING_BACK_V1: read before the account is.
+        val activityGeneration = CommunityActivityStore.accountGeneration(account)
         // NOTIFAUDIT01_AN_UNREADABLE_WATCH_LIST_IS_NOT_AN_EMPTY_ONE_V1: an unreadable list keeps
         // the schedule; the next run reads it again.
         val watched = readWatchedCommunityNames(applicationContext, account) ?: return Result.success()
@@ -189,21 +194,24 @@ internal class CommunityPostCheckWorker(
             }
         }
         val activity = CommunityActivityStore(applicationContext)
+        val mentionCheckNotifies = inboxNotificationsEnabled(applicationContext) && postMentionsEnabled(applicationContext)
         val run = runCommunityPostCheck(
             accountStableId = account,
             watched = watched,
-            mutedNames = mutedCommunityNames(account, now),
+            mutedNames = activeMutedCommunityNames(applicationContext, account, now),
             loader = loader,
             seen = CommunityPostSeenStore(applicationContext),
             nowEpochMillis = now,
             recordFailure = { details -> diagnostics.recordSafely(details) },
-            notify = { community, posts ->
+            notify = { community, found ->
+                // POSTMENTION03_A_MENTION_IS_ANNOUNCED_BY_THE_MENTION_CHECK_V1
+                val posts = communityCheckLeavesMentions(found, ownUsername, mentionCheckNotifies)
                 val icon = iconFor(community, posts.any { !it.nsfw })
                 CommunityPostNotificationCenter.postNewPosts(applicationContext, account, community, posts, icon)
             },
             ownUsername = ownUsername,
             includeComments = newCommentNotificationsEnabled(applicationContext),
-            record = { found -> activity.record(account, found, now) },
+            record = { found -> activity.record(account, found, now, startedAtGeneration = activityGeneration) },
             notifyComments = { community, comments ->
                 val icon = iconFor(community, comments.any { !it.nsfw })
                 CommunityPostNotificationCenter.postNewComments(applicationContext, account, community, comments, icon)
@@ -213,17 +221,18 @@ internal class CommunityPostCheckWorker(
         return if (backgroundSyncRetries(run.transientNetworkFailure, runAttemptCount)) Result.retry() else Result.success()
     }
 
-    private fun mutedCommunityNames(account: String, now: Long): Set<String> = runCatching {
-        val stored = SealedKeysPreferences.of(applicationContext)
-            .getStringSet(communityMutesPreferenceKey(account), emptySet())
-            .orEmpty()
-        activeMutedCommunityNamesAt(decodeCommunityMutes(stored), now)
-    }.getOrDefault(emptySet())
-
     private fun DiagnosticEventStore.recordSafely(details: FailureDetails) {
-        runCatching { recordBackgroundFailure(scopeKey = COMMUNITY_POST_CHECK_SCOPE, details = details) }
+        bestEffort { recordBackgroundFailure(scopeKey = COMMUNITY_POST_CHECK_SCOPE, details = details) }
     }
 }
+
+/** The communities [account] has muted right now (the community and the mention checks skip them). */
+internal fun activeMutedCommunityNames(context: Context, account: String, now: Long): Set<String> = runCatching {
+    val stored = SealedKeysPreferences.of(context.applicationContext)
+        .getStringSet(communityMutesPreferenceKey(account), emptySet())
+        .orEmpty()
+    activeMutedCommunityNamesAt(decodeCommunityMutes(stored), now)
+}.getOrDefault(emptySet())
 
 /**
  * ISSUE316_THE_COMMUNITY_ICON_IS_THE_LARGE_ICON_V1: the community's icon as a

@@ -45,7 +45,7 @@ grep -Fq 'Subshell-{version_name}.apk.sha256' "$DRIVER" &&
 grep -Fq '"release-record.txt"' "$DRIVER" ||
     fail CANONICAL_PUBLIC_ASSET_NAMES
 
-grep -Fq 'allow_missing_assets=True' "$DRIVER" &&
+grep -Fq 'allow_missing_assets=not existing_only' "$DRIVER" &&
 grep -Fq 'release_upload_missing' "$DRIVER" &&
 grep -Fq 'REMOTE_UNEXPECTED_ASSETS_' "$DRIVER" &&
 grep -Fq 'REMOTE_ASSET_DIGEST_MISMATCH_' "$DRIVER" ||

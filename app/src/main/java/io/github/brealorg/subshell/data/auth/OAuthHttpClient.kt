@@ -36,13 +36,26 @@ private data class OAuthTokenResponseDto(
 )
 
 internal class OAuthTokenEndpointClient(
-    private val callFactory: Call.Factory,
+    callFactory: Call.Factory,
     private val configuration: OAuthProviderConfiguration,
     private val userAgent: String,
     private val clock: AuthClock = SystemAuthClock,
     private val json: Json = OAUTH_JSON,
     private val maxBodyBytes: Long = DEFAULT_MAX_OAUTH_BODY_BYTES,
 ) {
+    /**
+     * NETAUDIT01_TOKEN_CALLS_ARE_NEVER_SENT_TWICE_V1 (network review 2026-12-01): the code exchange
+     * is single-use, a refresh may rotate the refresh token and a revoke is a write; OkHttp's retry
+     * on a connection failure resends a request Reddit may already have answered (a used code then
+     * fails as invalid_grant and the first grant is left behind). The shared client keeps its pool
+     * and timeouts here, without that retry.
+     */
+    private val callFactory: Call.Factory = (callFactory as? okhttp3.OkHttpClient)
+        ?.newBuilder()
+        ?.retryOnConnectionFailure(false)
+        ?.build()
+        ?: callFactory
+
     init {
         require(userAgent.isNotBlank()) { "OAuth User-Agent cannot be blank" }
         require(userAgent.length <= MAX_OAUTH_USER_AGENT_LENGTH) { "OAuth User-Agent is too long" }

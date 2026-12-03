@@ -24,12 +24,13 @@ import kotlinx.coroutines.delay
  * (a later-composed handler wins, so the drawer and the route hosts,
  * composed after this call, keep Back first):
  * 1. the route stack, with the predictive gesture (ISSUE27);
- * 2. at the root, back to the landing feed source (ROOTBACK01);
+ * 2. at the root, back to the landing feed source (ROOTBACK01), with the same
+ *    predictive gesture on the shared state (ROOTBACK02);
  * 3. at the true root, the optional back-twice-to-exit prompt (ISSUE26);
  * 4. a custom feed shown at Home leaves for the main feed (ISSUE25).
  * Their enables are mutually exclusive.
  *
- * Moved out of SubshellApp verbatim. The two states the scaffold reads
+ * Moved out of SubshellApp. The two states the scaffold reads
  * (the predictive gesture and the exit prompt's tray) and the active
  * custom feed stay owned by SubshellApp and are passed in.
  */
@@ -67,10 +68,15 @@ internal fun RootBackHandlers(
             startFeed = state.startFeed,
         ),
     )
-    BackHandler(
+    // ROOTBACK02_LEAVING_A_FEED_FOLLOWS_THE_GESTURE_V1 (owner 2026-11-30): an edge swipe meant
+    // as a vote swipe in All or Popular took the reader to Home at once; Back from a feed now
+    // shows the same preview as a route (the screen shrinks with the gesture) and can be
+    // cancelled by sliding back.
+    PredictiveRouteBackHandler(
         enabled = !state.canNavigateBack &&
             activeCustomFeed == null &&
             rootBackSource != null,
+        state = predictiveRouteBackState,
     ) {
         rootBackSource?.let { source ->
             pendingAuthenticatedLandingAccountId = null

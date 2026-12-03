@@ -11,6 +11,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
+import io.github.brealorg.subshell.bestEffort
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -87,7 +88,7 @@ internal fun openRedditPageInBrowser(context: Context, url: String): Boolean {
 internal const val REDDIT_LINKS_BACKSTOP_WORK = "reddit_links_backstop"
 
 private fun scheduleRedditLinksBackstop(app: Context) {
-    runCatching {
+    bestEffort {
         WorkManager.getInstance(app).enqueueUniqueWork(
             REDDIT_LINKS_BACKSTOP_WORK,
             ExistingWorkPolicy.REPLACE,
@@ -133,7 +134,7 @@ private fun setRedditLinkHandling(context: Context, handled: Boolean) {
     } else {
         PackageManager.COMPONENT_ENABLED_STATE_DISABLED
     }
-    runCatching {
+    bestEffort {
         val packageManager = context.packageManager
         val component = redditLinkComponent(context)
         if (packageManager.getComponentEnabledSetting(component) != state) {

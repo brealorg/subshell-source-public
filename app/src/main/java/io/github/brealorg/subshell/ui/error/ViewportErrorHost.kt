@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.ui.error
 
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.ui.UiText
 import io.github.brealorg.subshell.R
 import androidx.compose.runtime.Composable
@@ -236,7 +237,7 @@ internal fun ReportViewportError(
                 },
             )
             withContext(Dispatchers.IO) {
-                runCatching {
+                bestEffort {
                     diagnosticEventStore.recordViewportFailure(
                         scopeKey = scopeKey,
                         details = failureDetails,

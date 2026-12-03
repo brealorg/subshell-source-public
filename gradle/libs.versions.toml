@@ -1,14 +1,14 @@
 [versions]
 agp = "9.5.3"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 activityCompose = "1.13.0"
 # LIFECYCLECOLLECT01: collectAsStateWithLifecycle.
 lifecycleRuntimeCompose = "2.11.1"
 fragment = "1.9.1"
 coreKtx = "1.19.1"
-composeBom = "2026.11.01"
+composeBom = "2026.12.00"
 # #232 (owner, 2026-10-16): material3 1.5 for the M3 Expressive toolbar; pinned since the BOM gave 1.4.0
-# (BOM 2026.11.01 gives 1.5.0 too; the pin stays explicit).
+# (BOM 2026.12.00 gives 1.5.0 too; the pin stays explicit).
 material3 = "1.5.0"
 media3 = "1.11.1"
 # VIDEO11: already on the runtime classpath through material3-adaptive; tabletop posture needs it at compile time.

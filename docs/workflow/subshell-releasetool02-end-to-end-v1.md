@@ -86,8 +86,12 @@ RELEASETOOL02B then applies its stronger one-child/content-equivalence resume
 fences. Therefore an existing-only replay can validate an already completed
 release but cannot create the site or manifest commits.
 
-Full-mode existing-only is also conservative: the release must already exist
-before RELEASETOOL02A is invoked.
+Full-mode existing-only makes the same three checks before RELEASETOOL02A is
+invoked (RELEASETOOLREVIEW01, 2026-12-02; before that it checked only the
+release, so a full replay with a site or manifest still at its base pushed
+them). RELEASETOOL02A gets `--existing-only` too: it verifies the release that
+is there and stops on a missing asset instead of creating the release or
+uploading the asset.
 
 ## Beta.3 replay
 

@@ -191,15 +191,18 @@ internal class PostManageCoordinator(
             }
             when (result) {
                 AuthenticatedPostManageMutationResult.Updated -> {
+                    // POSTMANAGEREVIEW01_A_SAVED_CHANGE_SHOWS_WHAT_REDDIT_STORED_V1: one read after
+                    // the write (nothing is sent again); Reddit's values are shown when they
+                    // carry the change, else the local copy (a read that is not caught up yet).
+                    val local = previousSnapshot?.let { snapshot -> applyPostManageMutation(snapshot, request) }
+                    val stored = readBack(request)?.takeIf { current -> current.carries(request) }
                     completionRevision += 1L
                     pendingMutation = null
                     mutableUiState.value = PostManageUiState(
                         phase = PostManagePhase.SUCCEEDED,
                         target = request.target,
                         operation = request.operation,
-                        snapshot = previousSnapshot?.let { snapshot ->
-                            applyPostManageMutation(snapshot, request)
-                        },
+                        snapshot = stored ?: local,
                         completionRevision = completionRevision,
                     )
                 }
@@ -209,17 +212,15 @@ internal class PostManageCoordinator(
                     // (nothing is sent). If it shows the requested value the write
                     // counts as done, otherwise the sheet shows Reddit's values
                     // (the writes are absolute sets, so Retry is safe).
-                    if (result.kind == AuthenticatedPostManageFailureKind.TRANSPORT) {
-                        val reloaded = try {
-                            configuredManager.load(request.target)
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (_: Exception) {
-                            null
-                        }
-                        if (reloaded is AuthenticatedPostManageLoadResult.Loaded) {
-                            val current = reloaded.snapshot
-                            if (applyPostManageMutation(current, request) == current) {
+                    // POSTMANAGEREVIEW01_AN_UNCLEAR_ANSWER_IS_READ_BACK_V1: a 5xx, 408, 421 or 425
+                    // may have been stored too, so it is read back like a lost answer.
+                    if (
+                        result.kind == AuthenticatedPostManageFailureKind.TRANSPORT ||
+                        (result.kind == AuthenticatedPostManageFailureKind.HTTP && postManageOutcomeUnknown(result.httpStatusCode))
+                    ) {
+                        val current = readBack(request)
+                        if (current != null) {
+                            if (current.carries(request)) {
                                 completionRevision += 1L
                                 pendingMutation = null
                                 mutableUiState.value = PostManageUiState(
@@ -600,6 +601,22 @@ internal class PostManageCoordinator(
         return AuthBrowserLaunchResult.NotStarted
     }
 
+    /**
+     * Reddit's current values for the post, or null when they cannot be read or the
+     * account changed meanwhile (POSTMANAGEREVIEW01_THE_ACCOUNT_IS_CHECKED_AT_DISPATCH_V1).
+     */
+    private suspend fun readBack(request: PostManageMutationRequest): PostManageSnapshot? {
+        if (activeAuthenticatedAccount(request.target.accountStableId) == null) return null
+        val reloaded = try {
+            manager?.load(request.target)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+        return (reloaded as? AuthenticatedPostManageLoadResult.Loaded)?.snapshot
+    }
+
     private fun activeAuthenticatedAccount(accountStableId: String) =
         accountDirectory?.snapshot()?.let { snapshot ->
             snapshot.accounts.firstOrNull { account ->
@@ -671,4 +688,20 @@ private fun AuthenticatedPostManageFailureKind.toFailureKind() =
             PostManageFailureKind.TRANSPORT
         AuthenticatedPostManageFailureKind.PROTOCOL ->
             PostManageFailureKind.PROTOCOL
+        AuthenticatedPostManageFailureKind.ACCOUNT_CHANGED ->
+            PostManageFailureKind.ACCOUNT_CHANGED
     }
+
+internal fun postManageOutcomeUnknown(statusCode: Int?): Boolean =
+    statusCode != null && (statusCode in 500..599 || statusCode == 408 || statusCode == 421 || statusCode == 425)
+
+/**
+ * Whether Reddit's [PostManageSnapshot] carries the change: the same switch value, or
+ * for flair the same template (Reddit's own text wins) or no flair.
+ */
+internal fun PostManageSnapshot.carries(request: PostManageMutationRequest): Boolean = when (request.operation) {
+    PostManageOperation.SET_FLAIR ->
+        if (request.flairTemplateId == null) flairTemplateId == null && flairText == null
+        else flairTemplateId == request.flairTemplateId
+    else -> applyPostManageMutation(this, request) == this
+}

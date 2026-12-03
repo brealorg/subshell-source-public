@@ -1,6 +1,7 @@
 package io.github.brealorg.subshell.data.diagnostics
 
 import android.content.Context
+import io.github.brealorg.subshell.bestEffort
 import java.io.File
 import java.io.IOException
 import java.io.FileOutputStream
@@ -287,7 +288,7 @@ internal class DiagnosticEventStore private constructor(
     }
 
     fun clear() = synchronized(PROCESS_LOCK) {
-        runCatching { dataFile.delete() }
+        bestEffort { dataFile.delete() }
         runCatching { temporaryFile.delete() }
     }
 

@@ -789,6 +789,7 @@ class SubshellState(
     initialSensitiveMediaPreviewMode: SensitiveMediaPreviewMode = SensitiveMediaPreviewMode.BLUR_AND_PRELOAD,
     initialShowNsfwMedia: Boolean = false,
     initialNotifyNewComments: Boolean = false,
+    initialNotifyPostMentions: Boolean = true,
     initialCollapsiblePostText: Boolean = false,
     initialContentFilters: ContentFilters = ContentFilters(),
     initialCommunitySortPreferences: Map<String, CommunitySort> = emptyMap(),
@@ -1358,6 +1359,8 @@ class SubshellState(
     var showNsfwMedia by mutableStateOf(initialShowNsfwMedia)
         private set
     var notifyNewComments by mutableStateOf(initialNotifyNewComments)
+        private set
+    var notifyPostMentions by mutableStateOf(initialNotifyPostMentions)
         private set
     var collapsiblePostText by mutableStateOf(initialCollapsiblePostText)
         private set
@@ -2793,8 +2796,25 @@ class SubshellState(
             else -> SearchScope.entries
         }
 
-    fun navigate(destination: MainDestination) {
-        val homeReselected = destination == MainDestination.HOME &&
+    /**
+     * HOMERESELECT01_ONLY_THE_HOME_TAB_GOES_TO_THE_TOP_V1 (owner 2026-11-30, review of the review):
+     * going to a main destination never asks Home to scroll to the top by itself; every path
+     * that did (custom feeds from links and shortcuts, account changes, leaving a custom feed)
+     * left a request that sent Home's feed to the top later. Only [tapMainTab] does.
+     */
+    fun navigate(destination: MainDestination) = navigate(destination, reselectScrollsToTop = false)
+
+    /**
+     * A tap on a main tab (bottom bar or rail). On Home with the main feed shown it is the
+     * reselect that scrolls the feed to the top; leaving a custom feed ([mainFeedShown] false)
+     * is not.
+     */
+    fun tapMainTab(destination: MainDestination, mainFeedShown: Boolean = true) =
+        navigate(destination, reselectScrollsToTop = mainFeedShown)
+
+    private fun navigate(destination: MainDestination, reselectScrollsToTop: Boolean) {
+        val homeReselected = reselectScrollsToTop &&
+            destination == MainDestination.HOME &&
             routeStack.depth == 1 &&
             (routeStack.current as? SubshellRoute.Main)?.destination == MainDestination.HOME
         routeStack = SubshellRouteStack.forDestination(
@@ -2825,13 +2845,24 @@ class SubshellState(
         // ISSUE300_DEFAULT_FEED_SORT_V1: the default sort (Best before #300, so
         // Home on Best and Popular on Hot as before).
         feedSort = startFeedSort(source, defaultFeedSort)
-        navigate(MainDestination.HOME)
+        // FEEDSWITCH02_THE_SIGN_IN_LANDING_KEEPS_THE_PLACE_V1: a landing is not a Home-tab tap;
+        // it scrolled the landed feed to the top over a resumed place (ISSUE290).
+        navigate(MainDestination.HOME, reselectScrollsToTop = false)
     }
 
-    fun selectFeedSource(source: FeedSource) {
+    fun selectFeedSource(
+        source: FeedSource,
+        // FEEDSWITCH02_A_CUSTOM_FEED_IS_ANOTHER_FEED_V1: false while a custom feed is shown at
+        // Home (feedSource stays HOME under it), so picking Home is a feed change, not a reselect.
+        mainFeedShown: Boolean = true,
+    ) {
+        // FEEDSWITCH01_ANOTHER_FEED_KEEPS_ITS_PLACE_V1 (owner 2026-11-30: All lost its place
+        // after Back took the reader to Home): changing feeds counted as a second tap on Home
+        // and scrolled the feed shown to the top. Only picking the feed already shown does.
+        val sameFeed = mainFeedShown && feedSource == source
         feedSource = source
         feedSort = normalizedFeedSort(source, feedSort)
-        navigate(MainDestination.HOME)
+        navigate(MainDestination.HOME, reselectScrollsToTop = sameFeed)
     }
 
     fun updateFeedSort(sort: FeedSort) {
@@ -5605,7 +5636,7 @@ class SubshellState(
             .forEach { account ->
                 val stableId = account.stableId.trim().takeIf(String::isNotEmpty)
                     ?: return@forEach
-                raw.getOrPut(stableId) { mutableListOf() }
+                if (stableId !in raw) raw[stableId] = mutableListOf()
             }
         postComposerDrafts
             .sortedByDescending(PostComposerDraft::updatedAtEpochMs)
@@ -6274,6 +6305,13 @@ class SubshellState(
         persistPreference(SubshellSettings.NOTIFY_NEW_COMMENTS, enabled.toString())
     }
 
+    // POSTMENTION01_A_POST_THAT_NAMES_YOU_IS_FOUND_V1: read by the Inbox background check.
+    fun updateNotifyPostMentions(enabled: Boolean) {
+        if (notifyPostMentions == enabled) return
+        notifyPostMentions = enabled
+        persistPreference(SubshellSettings.NOTIFY_POST_MENTIONS, enabled.toString())
+    }
+
     // ISSUE284_POST_TEXT_COLLAPSES_LIKE_A_COMMENT_V1
     fun updateCollapsiblePostText(enabled: Boolean) {
         if (collapsiblePostText == enabled) return
@@ -6461,12 +6499,17 @@ class SubshellState(
     var randomCommunityVisit by mutableStateOf<io.github.brealorg.subshell.model.RandomCommunityVisit?>(null)
         private set
 
+    // SEC319REVIEW01_ANOTHER_ONE_BELONGS_TO_THE_PAGE_RANDOM_OPENED_V1: the route instance Random
+    // opened; the same community opened later from search or a link is the reader's own choice.
+    private var randomCommunityRoute: SubshellRoute.Community? = null
+
     /** The kind "Another one" draws on the community route now shown, if Random opened it. */
     fun randomKindOfCurrentCommunity(): io.github.brealorg.subshell.model.RandomCommunityKind? {
         val visit = randomCommunityVisit ?: return null
         val current = routeStack.current as? SubshellRoute.Community ?: return null
         return visit.kind.takeIf {
-            current.communityName.equals(visit.communityName, ignoreCase = true) &&
+            current === randomCommunityRoute &&
+                current.communityName.equals(visit.communityName, ignoreCase = true) &&
                 visit.accountId == activeAccountId
         }
     }
@@ -6486,6 +6529,7 @@ class SubshellState(
         } else {
             openSubreddit(normalizedName)
         }
+        randomCommunityRoute = routeStack.current as? SubshellRoute.Community
         randomCommunityVisit = io.github.brealorg.subshell.model.RandomCommunityVisit(normalizedName, kind, activeAccountId)
     }
 
@@ -6673,6 +6717,7 @@ class SubshellState(
         sensitiveMediaPreviewMode = sensitiveMediaPreviewMode,
         showNsfwMedia = showNsfwMedia,
         notifyNewComments = notifyNewComments,
+        notifyPostMentions = notifyPostMentions,
         collapsiblePostText = collapsiblePostText,
         contentFilters = contentFilters,
         communitySortPreferences = communitySortPreferences,
@@ -6775,6 +6820,7 @@ class SubshellState(
         sensitiveMediaPreviewMode = settings.sensitiveMediaPreviewMode
         showNsfwMedia = settings.showNsfwMedia
         notifyNewComments = settings.notifyNewComments
+        notifyPostMentions = settings.notifyPostMentions
         collapsiblePostText = settings.collapsiblePostText
         revealedMediaIds.clear()
         revealedNsfwMediaIds.clear()

@@ -3,6 +3,7 @@ package io.github.brealorg.subshell.communityposts
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Base64
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.privateprefs.SealedKeysPreferences
 import java.security.MessageDigest
 
@@ -101,7 +102,7 @@ internal class CommunityPostSeenStore(context: Context) {
         SEEN_KEY_PREFIX + communityAccountKey(accountStableId)
 
     private fun dropPlainTextKeys() {
-        runCatching {
+        bestEffort {
             if (preferences.getInt(KEY_FORMAT_KEY, 1) >= KEY_FORMAT) return
             val plain = preferences.all.keys.filter { it.startsWith(PLAIN_SEEN_KEY_PREFIX) }
             preferences.edit()
@@ -127,6 +128,9 @@ internal enum class CommunityStream {
     POSTS,
     // ISSUE239_NEW_COMMENTS_IN_A_WATCHED_COMMUNITY_V1
     COMMENTS,
+    // POSTMENTION01_A_POST_THAT_NAMES_YOU_IS_FOUND_V1: posts anywhere that name the account (Activity
+    // only; what was seen is PostMentionSeenStore's, not a watermark here).
+    MENTIONS,
 }
 
 internal const val COMMUNITY_POST_SEEN_PREFERENCES = SealedKeysPreferences.COMMUNITY_POST_SEEN_PREFERENCES_NAME

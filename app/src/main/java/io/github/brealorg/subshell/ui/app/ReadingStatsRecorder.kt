@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.reading.ReadingStats
 import io.github.brealorg.subshell.data.reading.ReadingStatsStore
 import io.github.brealorg.subshell.ui.SubshellState
@@ -113,7 +114,7 @@ internal fun resetReadingStatsRecorder(store: ReadingStatsStore) {
 }
 
 internal fun ReadingStatsStore.onDisk(block: ReadingStatsStore.() -> Unit) {
-    readingStatsExecutor.execute { runCatching { block() } }
+    readingStatsExecutor.execute { bestEffort { block() } }
 }
 
 // One recorder per process and store, so a configuration change (the

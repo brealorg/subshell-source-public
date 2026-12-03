@@ -1,6 +1,7 @@
 package io.github.brealorg.subshell.data.account
 
 import android.content.Context
+import io.github.brealorg.subshell.bestEffort
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -98,7 +99,7 @@ internal object RedditAccessRefusal {
 
     private fun write(refusal: RedditAccessRefusalState?) {
         val target = file ?: return
-        runCatching {
+        bestEffort {
             if (refusal == null) {
                 target.delete()
             } else {

@@ -39,7 +39,8 @@ internal class UserFlairCoordinator(
             return
         }
         val current = mutableUiState.value
-        if (!force && current.matches(account, community) && (current.loading || current.loaded)) return
+        val readBack = current.matches(account, community) && current.outcomeUnknown
+        if (!force && !readBack && current.matches(account, community) && (current.loading || current.loaded)) return
         target = account to community
         mutableUiState.value = UserFlairUiState(
             accountStableId = account,
@@ -49,6 +50,8 @@ internal class UserFlairCoordinator(
             loaded = current.matches(account, community) && current.loaded,
             contentRevision = current.contentRevision,
             completionRevision = current.completionRevision,
+            outcomeUnknown = readBack,
+            failureKind = UserFlairFailureKind.OUTCOME_UNKNOWN.takeIf { readBack },
         )
         val configured = manager ?: run {
             mutableUiState.value = mutableUiState.value.copy(
@@ -70,6 +73,8 @@ internal class UserFlairCoordinator(
                     authorizationRequired = false,
                     failureKind = null,
                     failureHttpStatusCode = null,
+                    failureDetails = null,
+                    outcomeUnknown = false,
                     contentRevision = mutableUiState.value.contentRevision + 1L,
                 )
             AuthenticatedRedditUserFlairLoadResult.AuthorizationRequired ->
@@ -81,7 +86,11 @@ internal class UserFlairCoordinator(
             is AuthenticatedRedditUserFlairLoadResult.Failed ->
                 mutableUiState.value = mutableUiState.value.copy(
                     loading = false,
-                    failureKind = result.kind,
+                    failureKind = if (mutableUiState.value.outcomeUnknown) {
+                        UserFlairFailureKind.OUTCOME_UNKNOWN
+                    } else {
+                        result.kind
+                    },
                     failureHttpStatusCode = result.httpStatusCode,
                     failureDetails = result.details,
                 )
@@ -90,19 +99,32 @@ internal class UserFlairCoordinator(
 
     suspend fun mutate(request: UserFlairMutationRequest) {
         mutationMutex.withLock {
+            val account = request.accountStableId.trim()
+            val community = request.communityName
+            // FLAIRAUDIT01_A_LATE_FLAIR_ANSWER_STAYS_WITH_ITS_COMMUNITY_V1: the sheet may
+            // have moved to another community or account while the write was out; its
+            // answer then changes nothing there and starts no load for the old target.
+            fun stillShown(): Boolean =
+                target == account to runCatching { normalizeUserFlairCommunity(community) }.getOrNull() &&
+                    mutableUiState.value.matches(account, community)
             val configured = manager ?: run {
-                mutableUiState.value = mutableUiState.value.copy(
-                    failureKind = UserFlairFailureKind.CONFIGURATION,
-                )
+                if (stillShown()) {
+                    mutableUiState.value = mutableUiState.value.copy(
+                        failureKind = UserFlairFailureKind.CONFIGURATION,
+                    )
+                }
                 return@withLock
             }
+            if (!stillShown()) return@withLock
             // No pending mutation is stored. Authorization never replays a flair write.
             mutableUiState.value = mutableUiState.value.copy(
                 mutating = true,
                 authorizationRequired = false,
                 failureKind = null,
             )
-            when (val result = configured.mutate(request)) {
+            val result = configured.mutate(request)
+            if (!stillShown()) return@withLock
+            when (result) {
                 AuthenticatedRedditUserFlairMutationResult.Acknowledged -> {
                     val revision = mutableUiState.value.completionRevision + 1L
                     mutableUiState.value = mutableUiState.value.copy(
@@ -116,13 +138,18 @@ internal class UserFlairCoordinator(
                         mutating = false,
                         authorizationRequired = true,
                     )
-                is AuthenticatedRedditUserFlairMutationResult.Failed ->
+                is AuthenticatedRedditUserFlairMutationResult.Failed -> {
+                    val unknown = result.kind == UserFlairFailureKind.OUTCOME_UNKNOWN
                     mutableUiState.value = mutableUiState.value.copy(
                         mutating = false,
                         failureKind = result.kind,
                         failureHttpStatusCode = result.httpStatusCode,
                         failureDetails = result.details,
+                        outcomeUnknown = unknown,
                     )
+                    // FLAIRAUDIT01_AN_UNKNOWN_FLAIR_WRITE_IS_READ_BACK_V1: read, never resend.
+                    if (unknown) load(request.accountStableId, request.communityName, force = true)
+                }
             }
         }
     }

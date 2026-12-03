@@ -194,8 +194,9 @@ internal class RedditChatMatrixLiveReader(
                     ?.primitiveOrNull
                     ?.contentOrNull
                     ?: return@withContext failed(DirectChatLiveFailureKind.PROTOCOL)
+                // CHATAUDIT01_ANOTHER_ACCOUNTS_TOKEN_IS_LEFT_ALONE_V1: the web session belongs to
+                // another account; its token and cache stay for that account.
                 if (!matrixUserMatchesRedditProviderId(resolved, redditIdentity.providerAccountId)) {
-                    invalidateAuthorization(token)
                     return@withContext failed(DirectChatLiveFailureKind.SESSION)
                 }
                 sessionCache.rememberIdentity(
@@ -333,6 +334,18 @@ internal class RedditChatMatrixLiveReader(
                 )
             ) {
                 is MatrixSyncResult.Projected -> {
+                    // CHATAUDIT01_AN_OPEN_CHAT_KEEPS_ITS_ROOM_V1 (Direct Chat review 2026-12-01): the
+                    // reaction, delete and typing writers read the room from the cache, which
+                    // drops it after 30 minutes; while the chat stays open it is stored again.
+                    if (!sync.projection.roomLeft) {
+                        sessionCache.rememberRoom(
+                            token = token,
+                            providerAccountId = redditIdentity.providerAccountId,
+                            participantUsername = participant,
+                            roomId = roomId,
+                            tokenExpiresAtEpochMs = webTokenResult.expiresAtEpochMs,
+                        )
+                    }
                     if (sync.projection.roomLeft) {
                         sessionCache.invalidateRoom(
                             token = token,

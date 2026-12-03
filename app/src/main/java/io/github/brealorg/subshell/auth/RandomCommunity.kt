@@ -5,8 +5,11 @@ import io.github.brealorg.subshell.data.network.reddit.RandomCommunityRead
 import io.github.brealorg.subshell.model.CommunityDiscoverySort
 import io.github.brealorg.subshell.model.RandomCommunityKind
 import io.github.brealorg.subshell.model.RandomCommunityPick
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.CoroutineContext
 import kotlin.random.Random
 
 // ISSUE319_A_RANDOM_COMMUNITY_IS_REALLY_RANDOM_V1 (#319, owner): one picker
@@ -71,6 +74,8 @@ internal class RandomCommunityPicker(
     private val history: RandomCommunityHistory,
     private val random: Random = Random.Default,
     private val nowEpochSeconds: () -> Long = { System.currentTimeMillis() / 1000L },
+    /** SEC319REVIEW01_THE_PICK_HISTORY_IS_READ_OFF_THE_MAIN_THREAD_V1: the sealed history's thread. */
+    private val historyContext: CoroutineContext = Dispatchers.IO,
 ) {
     private data class PoolKey(val account: String, val kind: RandomCommunityKind)
 
@@ -78,14 +83,28 @@ internal class RandomCommunityPicker(
     private val pools = HashMap<PoolKey, MutableList<String>>()
     private val lastSource = HashMap<PoolKey, RandomCommunitySourceKind>()
 
-    /** What one refill found; the counts say why a pick came back empty. */
-    private data class Refill(val answered: Boolean, val read: Int, val hiddenByLanguage: Int)
+    /**
+     * What one refill found; the counts say why a pick came back empty.
+     * SEC319REVIEW01_A_RATE_LIMIT_IS_NOT_NONE_OFFERED_V1: [rateLimited] when Reddit said 429 to
+     * the listing or a check; a refill whose every check failed is not an answer either.
+     */
+    private data class Refill(
+        val answered: Boolean,
+        val read: Int,
+        val hiddenByLanguage: Int,
+        val rateLimited: Boolean = false,
+    )
+
+    private suspend fun recentOf(account: String): Set<String> =
+        withContext(historyContext) { history.recent(account) }.mapTo(hashSetOf(), String::lowercase)
 
     /** Fills the pool of [kind] for [account] ahead of a tap, when it runs low. */
     suspend fun prefill(account: String, kind: RandomCommunityKind, isExcluded: (String) -> Boolean, hidesLanguage: (String) -> Boolean) {
         lock.withLock {
             val key = PoolKey(account, kind)
-            if (pools[key].orEmpty().size < RANDOM_COMMUNITY_LOW_POOL) refill(key, isExcluded, hidesLanguage)
+            if (pools[key].orEmpty().size < RANDOM_COMMUNITY_LOW_POOL) {
+                refill(key, recentOf(account), isExcluded, hidesLanguage)
+            }
         }
     }
 
@@ -105,17 +124,20 @@ internal class RandomCommunityPicker(
         var read = 0
         var hiddenByLanguage = 0
         var refills = 0
-        while (usable(key, isExcluded, hidesLanguage).isEmpty() && refills < RANDOM_COMMUNITY_MAX_REFILLS_PER_TAP) {
+        var rateLimited = false
+        val recent = recentOf(account)
+        while (!rateLimited && usable(key, recent, isExcluded, hidesLanguage).isEmpty() && refills < RANDOM_COMMUNITY_MAX_REFILLS_PER_TAP) {
             refills += 1
-            val refill = refill(key, isExcluded, hidesLanguage)
+            val refill = refill(key, recent, isExcluded, hidesLanguage)
             if (refill.answered) answered += 1 else failed += 1
             read += refill.read
             hiddenByLanguage += refill.hiddenByLanguage
+            rateLimited = refill.rateLimited
         }
-        val choices = usable(key, isExcluded, hidesLanguage)
+        val choices = usable(key, recent, isExcluded, hidesLanguage)
         if (choices.isEmpty()) {
             return@withLock when {
-                answered == 0 -> RandomCommunityPick.Failed
+                rateLimited || answered == 0 -> RandomCommunityPick.Failed
                 hiddenByLanguage > 0 && read == hiddenByLanguage -> RandomCommunityPick.NoneInShownLanguages
                 failed > 0 -> RandomCommunityPick.Failed
                 else -> RandomCommunityPick.NoneOffered(communitiesRead = read)
@@ -123,7 +145,7 @@ internal class RandomCommunityPicker(
         }
         val picked = choices[random.nextInt(choices.size)]
         pools[key]?.removeAll { it.equals(picked, ignoreCase = true) }
-        history.add(account, picked)
+        withContext(historyContext) { history.add(account, picked) }
         RandomCommunityPick.Found(picked)
     }
 
@@ -135,14 +157,23 @@ internal class RandomCommunityPicker(
         }
     }
 
-    private fun usable(key: PoolKey, isExcluded: (String) -> Boolean, hidesLanguage: (String) -> Boolean): List<String> {
-        val recent = history.recent(key.account).map(String::lowercase).toSet()
+    private fun usable(
+        key: PoolKey,
+        recent: Set<String>,
+        isExcluded: (String) -> Boolean,
+        hidesLanguage: (String) -> Boolean,
+    ): List<String> {
         val pool = pools.getOrPut(key) { mutableListOf() }
         pool.removeAll { name -> name.lowercase() in recent || isExcluded(name) || hidesLanguage(name) }
         return pool.toList()
     }
 
-    private suspend fun refill(key: PoolKey, isExcluded: (String) -> Boolean, hidesLanguage: (String) -> Boolean): Refill {
+    private suspend fun refill(
+        key: PoolKey,
+        recent: Set<String>,
+        isExcluded: (String) -> Boolean,
+        hidesLanguage: (String) -> Boolean,
+    ): Refill {
         val sourceKind = RandomCommunitySourceKind.entries.filter { it != lastSource[key] }.let { it[random.nextInt(it.size)] }
         lastSource[key] = sourceKind
         val nsfw = key.kind == RandomCommunityKind.NSFW
@@ -157,8 +188,10 @@ internal class RandomCommunityPicker(
             RandomCommunitySourceKind.RECENT_POSTS -> source.recentPostCommunities(key.account)
             RandomCommunitySourceKind.NEW_COMMUNITIES -> source.newCommunities(key.account, includeOver18 = nsfw)
         }
-        val candidates = (read as? RandomCommunityRead.Read)?.candidates ?: return Refill(false, 0, 0)
-        val recent = history.recent(key.account).map(String::lowercase).toSet()
+        val candidates = when (read) {
+            is RandomCommunityRead.Read -> read.candidates
+            is RandomCommunityRead.Failed -> return Refill(false, 0, 0, rateLimited = read.rateLimited)
+        }
         val pool = pools.getOrPut(key) { mutableListOf() }
         val inPool = pool.map(String::lowercase).toSet()
         val ofKind = candidates
@@ -170,6 +203,8 @@ internal class RandomCommunityPicker(
         val hiddenByLanguage = ofKind.count { hidesLanguage(it.name) }
         val wanted = ofKind.filterNot { hidesLanguage(it.name) }.shuffled(random)
         var checks = 0
+        var checksFailed = 0
+        var rateLimited = false
         var added = 0
         for (candidate in wanted) {
             if (added >= RANDOM_COMMUNITY_ADDED_PER_REFILL) break
@@ -179,13 +214,21 @@ internal class RandomCommunityPicker(
                 when (val newest = source.newestPost(key.account, candidate.name)) {
                     is NewestPost.At -> if (!isRecent(newest)) continue
                     NewestPost.None, NewestPost.Unavailable -> continue
-                    is NewestPost.Failed -> if (newest.rateLimited) break else continue
+                    is NewestPost.Failed -> {
+                        checksFailed += 1
+                        if (newest.rateLimited) {
+                            rateLimited = true
+                            break
+                        }
+                        continue
+                    }
                 }
             }
             pool += candidate.name
             added += 1
         }
-        return Refill(true, ofKind.size, hiddenByLanguage)
+        val everyCheckFailed = added == 0 && checks > 0 && checksFailed == checks
+        return Refill(!everyCheckFailed, ofKind.size, hiddenByLanguage, rateLimited)
     }
 
     private fun isRecent(newest: NewestPost.At): Boolean =

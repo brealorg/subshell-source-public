@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.auth
 
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.account.RedditCommunityWikiUiFailureKind
 import io.github.brealorg.subshell.data.account.RedditCommunityWikiUiState
 import io.github.brealorg.subshell.data.auth.AuthBrowserLaunchResult
@@ -350,7 +351,7 @@ internal class CommunityWikiCoordinator(
         } catch (cancelled: CancellationException) {
             // WIKIAUDIT01_A_CANCELLED_AUTHORIZATION_START_IS_RETHROWN_V1: nothing is left waiting and
             // no session failure is shown.
-            runCatching {
+            bestEffort {
                 authorizer.cancelPendingAuthorization(
                     owner = AuthCapabilityAuthorizationOwner.COMMUNITY_WIKI_READ,
                     contextKey = contextKey,
@@ -360,7 +361,7 @@ internal class CommunityWikiCoordinator(
                 _redditCommunityWikiUiState.value.copy(authorizing = false, authorizationRequired = true)
             throw cancelled
         } catch (_: Exception) {
-            runCatching {
+            bestEffort {
                 authorizer.cancelPendingAuthorization(
                     owner = AuthCapabilityAuthorizationOwner.COMMUNITY_WIKI_READ,
                     contextKey = contextKey,

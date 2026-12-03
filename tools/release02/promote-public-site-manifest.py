@@ -628,7 +628,7 @@ def reconcile_public_site(
 
         run(["git", "-C", str(clone), "diff", "--check"])
         run(["git", "-C", str(clone), "add", "--", *sorted(dirty)])
-        commit = commit_as_brealorg(clone, f"Publish {current_version} beta download")
+        commit = commit_as_brealorg(clone, f"Publish {current_version} download")
         run(["git", "-C", str(clone), "push", "origin", "main"])
         if remote_main(repo) != commit:
             fail("PUBLIC_SITE_REMOTE_MAIN_MISMATCH_AFTER_PUSH")
@@ -682,7 +682,7 @@ def reconcile_pages_manifest(
 
         run(["git", "-C", str(clone), "diff", "--check"])
         run(["git", "-C", str(clone), "add", "--", MANIFEST_PATH])
-        commit = commit_as_brealorg(clone, f"Publish Subshell beta update manifest for {version_name}")
+        commit = commit_as_brealorg(clone, f"Publish Subshell update manifest for {version_name}")
         run(["git", "-C", str(clone), "push", "origin", "main"])
         if remote_main(repo) != commit:
             fail("PAGES_REMOTE_MAIN_MISMATCH_AFTER_PUSH")

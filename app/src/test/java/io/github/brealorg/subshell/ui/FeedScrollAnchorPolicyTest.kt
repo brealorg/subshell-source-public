@@ -129,7 +129,7 @@ class FeedScrollAnchorPolicyTest {
 
         assertFalse(state.consumeHomeScrollToTopRequest())
 
-        state.navigate(MainDestination.HOME)
+        state.tapMainTab(MainDestination.HOME)
         assertEquals(1, state.homeScrollToTopRequest)
         assertTrue(state.consumeHomeScrollToTopRequest())
         assertFalse(state.consumeHomeScrollToTopRequest())
@@ -138,7 +138,7 @@ class FeedScrollAnchorPolicyTest {
         state.closePost()
         assertFalse(state.consumeHomeScrollToTopRequest())
 
-        state.navigate(MainDestination.HOME)
+        state.tapMainTab(MainDestination.HOME)
         assertEquals(2, state.homeScrollToTopRequest)
         assertTrue(state.consumeHomeScrollToTopRequest())
         assertFalse(state.consumeHomeScrollToTopRequest())

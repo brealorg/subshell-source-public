@@ -12,6 +12,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import io.github.brealorg.subshell.bestEffort
 import java.io.ByteArrayInputStream
 import java.security.MessageDigest
 import java.util.UUID
@@ -211,7 +212,7 @@ internal class RedditChatWebSessionTokenProvider(
                 finished = true
                 handler.removeCallbacksAndMessages(null)
                 webView?.let { view ->
-                    runCatching {
+                    bestEffort {
                         view.removeJavascriptInterface(BRIDGE_NAME)
                         view.stopLoading()
                         view.loadUrl("about:blank")

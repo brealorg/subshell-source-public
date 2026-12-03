@@ -19,6 +19,7 @@ import io.github.brealorg.subshell.MainActivity
 import io.github.brealorg.subshell.R
 import io.github.brealorg.subshell.applock.AppLockSettingsStore
 import io.github.brealorg.subshell.applock.hidesNotificationContent
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.auth.CommunityComment
 import io.github.brealorg.subshell.data.privateprefs.SealedKeysPreferences
 import io.github.brealorg.subshell.model.Post
@@ -26,6 +27,7 @@ import io.github.brealorg.subshell.ui.hiddenCommunityNamesPreferenceKey
 
 internal const val COMMUNITY_POSTS_NOTIFICATION_CHANNEL_ID = "subshell_community_posts"
 internal const val COMMUNITY_COMMENTS_NOTIFICATION_CHANNEL_ID = "subshell_community_comments"
+internal const val POST_MENTIONS_NOTIFICATION_CHANNEL_ID = "subshell_post_mentions"
 
 /** What one new-post notification says; NSFW posts and hidden content say less. */
 internal data class CommunityPostNotificationText(val title: String, val text: String)
@@ -91,6 +93,37 @@ internal fun communityCommentNotificationText(
     )
 }
 
+/**
+ * POSTMENTION01_A_POST_THAT_NAMES_YOU_IS_FOUND_V1: "u/x mentioned you in r/y" and the post's title;
+ * an NSFW post says neither its title nor (under hidden content) anything.
+ */
+internal fun postMentionNotificationText(
+    resources: Resources,
+    post: Post,
+    hideContent: Boolean,
+): CommunityPostNotificationText {
+    if (hideContent) {
+        return CommunityPostNotificationText(title = APP_NAME, text = resources.getString(R.string.notif_post_mentions))
+    }
+    val title = resources.getString(R.string.notif_post_mention_title, "u/${post.author}", postPlaceLabel(post.community))
+    return when {
+        post.nsfw -> CommunityPostNotificationText(title, resources.getString(R.string.notif_community_nsfw_post_title_hidden))
+        else -> CommunityPostNotificationText(
+            title,
+            post.title.trim().ifBlank { resources.getString(R.string.notif_community_post_without_title) },
+        )
+    }
+}
+
+/**
+ * POSTMENTION02_A_PROFILE_POST_IS_ON_A_PROFILE_V1: where a post was made as people read it: a
+ * profile's own community u_name is "u/name", any other "r/name".
+ */
+internal fun postPlaceLabel(community: String): String {
+    val name = community.trim().removePrefix("/").removePrefix("r/")
+    return if (name.startsWith("u_", ignoreCase = true) && name.length > 2) "u/" + name.drop(2) else "r/$name"
+}
+
 /** The comment's Reddit link, opened in Subshell like any shared Reddit link. */
 internal fun communityCommentLink(communityName: String, comment: CommunityComment): String {
     val permalink = comment.permalink?.trim()?.takeIf { it.startsWith("/r/", ignoreCase = true) }
@@ -110,6 +143,13 @@ internal object CommunityPostNotificationCenter {
         COMMUNITY_COMMENTS_NOTIFICATION_CHANNEL_ID,
         R.string.notif_community_new_comments,
         R.string.notif_channel_community_comments_description,
+    )
+
+    fun ensureMentionChannel(context: Context) = ensureChannel(
+        context,
+        POST_MENTIONS_NOTIFICATION_CHANNEL_ID,
+        R.string.notif_post_mentions,
+        R.string.notif_channel_post_mentions_description,
     )
 
     /** NOTIFAUDIT01_ONE_ACCOUNT_KEY_FOR_THE_STORE_AND_THE_SHADE_V1: one channel builder for both. */
@@ -137,17 +177,18 @@ internal object CommunityPostNotificationCenter {
         val (channel, keyKind, prefix) = when (entry.stream) {
             CommunityStream.POSTS -> Triple(COMMUNITY_POSTS_NOTIFICATION_CHANNEL_ID, "community_post", "t3_")
             CommunityStream.COMMENTS -> Triple(COMMUNITY_COMMENTS_NOTIFICATION_CHANNEL_ID, "community_comment", "t1_")
+            CommunityStream.MENTIONS -> Triple(POST_MENTIONS_NOTIFICATION_CHANNEL_ID, "post_mention", "t3_")
         }
-        val bare = entry.thingId.removePrefix(prefix)
+        val bare = entry.thingId.removePrefix(POST_MENTION_THING_PREFIX).removePrefix(prefix)
         val tag = groupKey(channel, accountStableId, entry.community)
         listOf(bare, prefix + bare).forEach { id ->
-            runCatching { manager.cancel(tag, "$keyKind:$accountStableId:$id".hashCode()) }
+            bestEffort { manager.cancel(tag, "$keyKind:$accountStableId:$id".hashCode()) }
         }
     }
 
     fun cancelForAccount(context: Context, accountStableId: String) {
         val manager = context.applicationContext.getSystemService(NotificationManager::class.java) ?: return
-        val prefixes = listOf(COMMUNITY_POSTS_NOTIFICATION_CHANNEL_ID, COMMUNITY_COMMENTS_NOTIFICATION_CHANNEL_ID)
+        val prefixes = ALL_CHANNELS
             .map { channel -> "$channel:${communityAccountKey(accountStableId)}:" }
         manager.activeNotifications
             .filter { shown -> shown.tag != null && prefixes.any { prefix -> shown.tag.startsWith(prefix) } }
@@ -170,13 +211,13 @@ internal object CommunityPostNotificationCenter {
         var redacted = 0
         system.activeNotifications.forEach { shown ->
             val tag = shown.tag ?: return@forEach
-            val channelId = listOf(COMMUNITY_POSTS_NOTIFICATION_CHANNEL_ID, COMMUNITY_COMMENTS_NOTIFICATION_CHANNEL_ID)
+            val channelId = ALL_CHANNELS
                 .firstOrNull { channel -> tag.startsWith("$channel:") } ?: return@forEach
             val text = resources.getString(
-                if (channelId == COMMUNITY_POSTS_NOTIFICATION_CHANNEL_ID) {
-                    R.string.notif_community_new_posts
-                } else {
-                    R.string.notif_community_new_comments
+                when (channelId) {
+                    COMMUNITY_POSTS_NOTIFICATION_CHANNEL_ID -> R.string.notif_community_new_posts
+                    COMMUNITY_COMMENTS_NOTIFICATION_CHANNEL_ID -> R.string.notif_community_new_comments
+                    else -> R.string.notif_post_mentions
                 },
             )
             val before = shown.notification
@@ -286,6 +327,41 @@ internal object CommunityPostNotificationCenter {
         )
     }
 
+    /**
+     * POSTMENTION01_A_POST_THAT_NAMES_YOU_IS_FOUND_V1: one notification per post naming the account,
+     * grouped per community like new posts, on its own channel. Returns how many were posted.
+     */
+    fun postPostMentions(context: Context, accountStableId: String, posts: List<Post>): Int {
+        if (posts.isEmpty()) return 0
+        val resources = context.applicationContext.resources
+        ensureMentionChannel(context.applicationContext)
+        return posts.groupBy { it.community.removePrefix("r/").lowercase() }.values.sumOf { inCommunity ->
+            val communityName = inCommunity.first().community.removePrefix("r/")
+            postGroup(
+                context = context,
+                accountStableId = accountStableId,
+                communityName = communityName,
+                channelId = POST_MENTIONS_NOTIFICATION_CHANNEL_ID,
+                publicText = resources.getString(R.string.notif_post_mentions),
+                communityIcon = null,
+                items = inCommunity.map { post ->
+                    GroupItem(
+                        key = "post_mention:$accountStableId:${post.id}",
+                        text = { hide -> postMentionNotificationText(resources, post, hide) },
+                        link = communityPostLink(communityName, post),
+                        nsfw = post.nsfw,
+                    )
+                },
+            )
+        }
+    }
+
+    private val ALL_CHANNELS = listOf(
+        COMMUNITY_POSTS_NOTIFICATION_CHANNEL_ID,
+        COMMUNITY_COMMENTS_NOTIFICATION_CHANNEL_ID,
+        POST_MENTIONS_NOTIFICATION_CHANNEL_ID,
+    )
+
     private class GroupItem(
         val key: String,
         val text: (hideContent: Boolean) -> CommunityPostNotificationText,
@@ -351,7 +427,7 @@ internal object CommunityPostNotificationCenter {
             val summaryText = items.first().text(hideContent)
             val summary = NotificationCompat.Builder(appContext, channelId)
                 .setSmallIcon(R.drawable.ic_notification_subshell)
-                .setContentTitle(if (hideContent) summaryText.title else "r/$communityName")
+                .setContentTitle(if (hideContent) summaryText.title else postPlaceLabel(communityName))
                 .setContentText(publicText)
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setPublicVersion(publicVersion)
@@ -359,7 +435,7 @@ internal object CommunityPostNotificationCenter {
                 .setGroupSummary(true)
                 .setAutoCancel(true)
                 .build()
-            runCatching { manager.notify(group, SUMMARY_NOTIFICATION_ID, summary) }
+            bestEffort { manager.notify(group, SUMMARY_NOTIFICATION_ID, summary) }
         }
         return posted
     }
@@ -389,7 +465,8 @@ private const val SUMMARY_NOTIFICATION_ID = 0
 internal fun forgetCommunityPostNotificationsForAccount(context: Context, accountStableId: String) {
     val account = accountStableId.trim()
     if (account.isEmpty()) return
-    runCatching { CommunityPostNotificationCenter.cancelForAccount(context, account) }
-    runCatching { CommunityPostSeenStore(context).forgetAccount(account) }
-    runCatching { CommunityActivityStore(context).forgetAccount(account) }
+    bestEffort { CommunityPostNotificationCenter.cancelForAccount(context, account) }
+    bestEffort { CommunityPostSeenStore(context).forgetAccount(account) }
+    bestEffort { CommunityActivityStore(context).forgetAccount(account) }
+    bestEffort { PostMentionSeenStore(context).forgetAccount(account) }
 }

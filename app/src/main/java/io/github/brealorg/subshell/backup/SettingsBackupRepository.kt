@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.backup
 
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.ui.SavedSearch
 import android.content.Context
 import android.content.Intent
@@ -284,7 +285,7 @@ class SettingsBackupRepository internal constructor(
         // LOW_BACKUP_CHANGED_FOLDER_RELEASES_THE_OLD_GRANT_V1 (OCB-452): Change
         // kept the old folder's persisted grant (the platform caps them).
         if (previous != null && previous != uri) {
-            runCatching {
+            bestEffort {
                 resolver.releasePersistableUriPermission(
                     previous,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
@@ -313,7 +314,7 @@ class SettingsBackupRepository internal constructor(
     fun disconnectFolder() {
         lastVaultSignature = null
         selectedTreeUri()?.let { uri ->
-            runCatching {
+            bestEffort {
                 resolver.releasePersistableUriPermission(
                     uri,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,

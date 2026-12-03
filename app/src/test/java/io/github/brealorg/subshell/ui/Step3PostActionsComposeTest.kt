@@ -356,12 +356,12 @@ class Step3PostActionsComposeTest {
 
         click(hasClickAction() and hasText("Something else"))
         val field = composeRule.onAllNodes(hasSetTextAction()).onFirst()
-        field.performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString("x".repeat(101))) }
+        field.performSemanticsAction(SemanticsActions.SetText) { val _ = it(AnnotatedString("x".repeat(101))) }
         composeRule.waitForIdle()
         assertEquals("", field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
         reportButton().assertIsNotEnabled()
 
-        field.performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString("y".repeat(100))) }
+        field.performSemanticsAction(SemanticsActions.SetText) { val _ = it(AnnotatedString("y".repeat(100))) }
         composeRule.waitForIdle()
         click(hasClickAction() and hasText("Report"))
 

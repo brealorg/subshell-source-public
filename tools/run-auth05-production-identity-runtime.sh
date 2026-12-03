@@ -97,7 +97,7 @@ printf '\n===== AUTH05 FAIL-CLOSED GRADLE POLICY =====\n'
   '-Psubshell.auth.redditClientId=' \
   '-Psubshell.auth.redirectUri=' \
   --offline --no-daemon --no-configuration-cache --rerun-tasks \
-  > >(tee "$POLICY_LOG") 2>&1
+  2>&1 | tee "$POLICY_LOG"
 
 grep -Fq 'PASS=AUTH05_UNCONFIGURED_IDENTITY_NOT_APPLIED' "$POLICY_LOG" ||
   fail UNCONFIGURED_POLICY_MARKER_MISSING
@@ -118,7 +118,7 @@ printf '\n===== AUTH05 EXTERNAL FIXTURE VALIDATION ONLY =====\n'
   '-Psubshell.auth.redditClientId=' \
   '-Psubshell.auth.redirectUri=' \
   --offline --no-daemon --no-configuration-cache --rerun-tasks \
-  > >(tee "$CONFIGURED_POLICY_LOG") 2>&1
+  2>&1 | tee "$CONFIGURED_POLICY_LOG"
 
 grep -Fq 'AUTH05_EXTERNAL_PRODUCTION_IDENTITY_CONFIGURED=true' "$CONFIGURED_POLICY_LOG" ||
   fail CONFIGURED_FIXTURE_STATE_MISMATCH

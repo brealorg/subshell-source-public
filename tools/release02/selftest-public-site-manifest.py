@@ -513,7 +513,7 @@ with tempfile.TemporaryDirectory() as temp:
     module.run(["git", "config", "user.email", "someone@example.invalid"], cwd=repo)
     (repo / "README.md").write_text("x\n")
     module.run(["git", "add", "-A"], cwd=repo)
-    commit = module.commit_as_brealorg(repo, "Publish 0.85-beta beta download")
+    commit = module.commit_as_brealorg(repo, "Publish 0.85-beta download")
     assert module.git(repo, "log", "-1", "--format=%an|%ae|%cn|%ce", commit) == "|".join(
         [module.PUBLIC_COMMIT_AUTHOR_NAME, module.PUBLIC_COMMIT_AUTHOR_EMAIL] * 2
     )
@@ -529,7 +529,7 @@ with tempfile.TemporaryDirectory() as temp:
     module.run = run_without_env
     try:
         expect_error(
-            lambda: module.commit_as_brealorg(repo, "Publish 0.86-beta beta download"),
+            lambda: module.commit_as_brealorg(repo, "Publish 0.86-beta download"),
             "PUBLIC_COMMIT_AUTHOR_NOT_BREALORG",
         )
     finally:

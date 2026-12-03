@@ -1,6 +1,7 @@
 package io.github.brealorg.subshell.data.diagnostics
 
 import android.content.Context
+import io.github.brealorg.subshell.bestEffort
 import java.io.File
 
 // ISSUE32_REDDIT_REFUSALS_IN_THE_REPORT_V1 (#32): Reddit starts removing API
@@ -118,7 +119,7 @@ internal object RedditRefusals {
 
     fun report(source: String, statusCode: Int, reason: String?) {
         val record = recorder ?: return
-        runCatching { record(source, statusCode, reason) }
+        bestEffort { record(source, statusCode, reason) }
     }
 
     internal fun installForTest(record: ((String, Int, String?) -> Unit)?) {

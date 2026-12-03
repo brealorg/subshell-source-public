@@ -116,10 +116,11 @@ internal fun AppBottomBar(
                         if (isYou && suppressYouClick) {
                             suppressYouClick = false
                         } else {
+                            val mainFeedShown = activeCustomFeedPath == null
                             if (item.destination == MainDestination.HOME) {
                                 activeCustomFeedPath = null
                             }
-                            state.navigate(item.destination)
+                            state.tapMainTab(item.destination, mainFeedShown = mainFeedShown)
                         }
                     },
                     icon = {

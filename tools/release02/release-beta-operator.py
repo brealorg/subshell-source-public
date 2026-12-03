@@ -174,6 +174,17 @@ def next_attempt_dir(output: Path, prefix: str) -> Path:
     fail(f"ATTEMPT_SPACE_EXHAUSTED_{prefix}")
 
 
+def refuse_a_second_signing(output: Path) -> None:
+    # RELEASETOOLREVIEW01_AN_APK_IS_SIGNED_ONCE_V1: an earlier signed-preview
+    # attempt that wrote its release record signed an APK, even when the
+    # operator stopped before the state file said SIGNED. Signing again would
+    # make a second APK for the same version (hard rule 4); resume from that
+    # attempt's record instead.
+    for attempt in sorted(output.glob("signed-preview-attempt-*")):
+        if attempt.is_dir() and (attempt / "release-record.env").exists():
+            fail(f"SIGNED_PREVIEW_ALREADY_RECORDED_IN_{attempt.name}")
+
+
 def next_attempt_log(output: Path, prefix: str) -> Path:
     for index in range(1, 1000):
         candidate = output / f"{prefix}-attempt-{index:03d}.log"
@@ -692,6 +703,7 @@ def main() -> int:
     qualification_record = Path(dynamic["QUALIFICATION_RECORD"])
 
     if STATE_RANK[state] < STATE_RANK["SIGNED"]:
+        refuse_a_second_signing(output)
         attempt = next_attempt_dir(output, "signed-preview")
         log = output / (attempt.name + ".log")
         command = build_signed_command(

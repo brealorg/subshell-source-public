@@ -10,6 +10,7 @@ import io.github.brealorg.subshell.model.CrosspostPreview
 import io.github.brealorg.subshell.model.GalleryItem
 import io.github.brealorg.subshell.model.MediaFormat
 import io.github.brealorg.subshell.model.Poll
+import io.github.brealorg.subshell.model.redditPollTimingLabel
 import io.github.brealorg.subshell.model.PollOption
 import io.github.brealorg.subshell.model.Post
 import io.github.brealorg.subshell.model.ScaledImage
@@ -722,29 +723,18 @@ private fun RedditPollDataDto.toPoll(nowEpochSeconds: Long): Poll? {
         closesIn = redditPollTimingLabel(nowEpochMillis, endEpochMillis),
         resultsVisible = validOptions.all { (source, _) -> source.voteCount != null },
         isClosed = endEpochMillis != null && endEpochMillis <= nowEpochMillis,
+        endEpochMillis = endEpochMillis,
     )
 }
 
-private fun Long.normalizeRedditPollEpochMillis(): Long? = when {
+// POLLAUDIT01_A_POLL_END_IS_A_REAL_DATE_V1: an end past 2200 is no date Reddit sets.
+private const val LATEST_REDDIT_POLL_END_MILLIS = 7_258_118_400_000L
+
+internal fun Long.normalizeRedditPollEpochMillis(): Long? = when {
     this <= 0L -> null
     this < 100_000_000_000L -> this * 1_000L
-    else -> this
-}
-
-private fun redditPollTimingLabel(nowEpochMillis: Long, endEpochMillis: Long?): String {
-    if (endEpochMillis == null) return "Voting end unavailable"
-    val remainingMillis = endEpochMillis - nowEpochMillis
-    if (remainingMillis <= 0L) return "Closed"
-
-    val remainingSeconds = (remainingMillis + 999L) / 1_000L
-    return when {
-        remainingSeconds < 3_600L ->
-            "${((remainingSeconds + 59L) / 60L).coerceAtLeast(1L)}m left"
-        remainingSeconds < 86_400L ->
-            "${(remainingSeconds + 3_599L) / 3_600L}h left"
-        else ->
-            "${(remainingSeconds + 86_399L) / 86_400L}d left"
-    }
+    this <= LATEST_REDDIT_POLL_END_MILLIS -> this
+    else -> null
 }
 
 private fun String.withoutRedundantRedditPollLink(postId: String): String {

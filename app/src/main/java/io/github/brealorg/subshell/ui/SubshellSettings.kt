@@ -266,6 +266,9 @@ data class SubshellSettings(
     // ISSUE239_NEW_COMMENTS_IN_A_WATCHED_COMMUNITY_V1 (owner 2026-10-29): off by
     // default; watched communities also notify about new comments.
     val notifyNewComments: Boolean = false,
+    // POSTMENTION01_A_POST_THAT_NAMES_YOU_IS_FOUND_V1 (owner 2026-11-30: on by default): the
+    // background check searches for posts that name the reader and notifies them.
+    val notifyPostMentions: Boolean = true,
     // ISSUE284_POST_TEXT_COLLAPSES_LIKE_A_COMMENT_V1 (owner, #284): off by
     // default; on the post screen a tap on the title hides the post's text.
     val collapsiblePostText: Boolean = false,
@@ -377,6 +380,7 @@ data class SubshellSettings(
         SENSITIVE_MEDIA_PREVIEW_MODE to sensitiveMediaPreviewMode.name,
         SHOW_NSFW_MEDIA to showNsfwMedia.toString(),
         NOTIFY_NEW_COMMENTS to notifyNewComments.toString(),
+        NOTIFY_POST_MENTIONS to notifyPostMentions.toString(),
         COLLAPSIBLE_POST_TEXT to collapsiblePostText.toString(),
         RESUME_FEED_POSITION to resumeFeedPosition.toString(),
         RESUME_FEED_POSITION_AGE to resumeFeedPositionAge.name,
@@ -475,6 +479,7 @@ data class SubshellSettings(
         const val SENSITIVE_MEDIA_PREVIEW_MODE = "sensitive_media_preview_mode"
         const val SHOW_NSFW_MEDIA = "show_nsfw_media"
         const val NOTIFY_NEW_COMMENTS = "notify_new_comments"
+        const val NOTIFY_POST_MENTIONS = "notify_post_mentions"
         const val COLLAPSIBLE_POST_TEXT = "collapsible_post_text"
         const val RESUME_FEED_POSITION = "resume_feed_position"
         const val RESUME_FEED_POSITION_AGE = "resume_feed_position_age"
@@ -598,6 +603,7 @@ data class SubshellSettings(
             SENSITIVE_MEDIA_PREVIEW_MODE,
             SHOW_NSFW_MEDIA,
             NOTIFY_NEW_COMMENTS,
+            NOTIFY_POST_MENTIONS,
             COLLAPSIBLE_POST_TEXT,
             RESUME_FEED_POSITION,
             RESUME_FEED_POSITION_AGE,
@@ -840,6 +846,7 @@ data class SubshellSettings(
                 ),
                 showNsfwMedia = booleanValue(SHOW_NSFW_MEDIA, compatibleValues),
                 notifyNewComments = booleanValue(NOTIFY_NEW_COMMENTS, compatibleValues),
+                notifyPostMentions = booleanValue(NOTIFY_POST_MENTIONS, compatibleValues),
                 collapsiblePostText = booleanValue(COLLAPSIBLE_POST_TEXT, compatibleValues),
                 resumeFeedPosition = booleanValue(RESUME_FEED_POSITION, compatibleValues),
                 resumeFeedPositionAge = enumValue(

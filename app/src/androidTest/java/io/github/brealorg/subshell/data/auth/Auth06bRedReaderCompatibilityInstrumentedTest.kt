@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.core.net.toUri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.auth.reddit.RedditAccountIdentityClient
 import io.github.brealorg.subshell.data.auth.reddit.RedditOAuth
 import io.github.brealorg.subshell.data.network.FixtureResponse
@@ -33,7 +34,7 @@ class Auth06bRedReaderCompatibilityInstrumentedTest {
 
     @After
     fun cleanup() {
-        runCatching { store.clearAll(deleteKey = true) }
+        bestEffort { store.clearAll(deleteKey = true) }
     }
 
     @Test

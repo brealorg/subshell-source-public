@@ -3,6 +3,7 @@ package io.github.brealorg.subshell.ui.app
 import android.content.Context
 import io.github.brealorg.subshell.BuildConfig
 import io.github.brealorg.subshell.backup.processSettingsBackupRepository
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.privateprefs.SealedKeysPreferences
 import io.github.brealorg.subshell.data.privateprefs.SealedStartup
 import io.github.brealorg.subshell.inbox.NotificationLaunchKey
@@ -43,15 +44,15 @@ internal object StartupPreferences {
                 NUDGE_PREFERENCES,
                 NotificationLaunchKey.PREFERENCES,
             ).forEach { name ->
-                runCatching { application.getSharedPreferences(name, Context.MODE_PRIVATE).all }
+                bestEffort { application.getSharedPreferences(name, Context.MODE_PRIVATE).all }
             }
             // PRIVATEPREFS01 / PRIVATEPREFS05_START_DOES_NOT_WAIT_FOR_THE_KEYSTORE_V1: open the sealed
             // values (waiting at most two seconds) so the first reads on Main find them in memory; the
             // plain values an older build left are sealed afterwards, in the background.
-            runCatching {
+            bestEffort {
                 SealedStartup.openThenSealInBackground(SealedKeysPreferences.allInstances(application), scope)
             }
-            runCatching { processSettingsBackupRepository(application) }
+            bestEffort { processSettingsBackupRepository(application) }
             if (BuildConfig.DEBUG) {
                 android.util.Log.i(
                     SealedStartup.LOG_TAG,

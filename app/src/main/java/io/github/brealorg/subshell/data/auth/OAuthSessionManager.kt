@@ -2,6 +2,7 @@ package io.github.brealorg.subshell.data.auth
 
 import android.net.Uri
 import androidx.core.net.toUri
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.account.RedditAccessRefusal
 import io.github.brealorg.subshell.data.network.NetworkBearerTokenProvider
 import kotlinx.coroutines.CancellationException
@@ -25,7 +26,7 @@ internal class OAuthCallbackProcessor(
         )
 
         if (clock.epochMillis() - pending.createdAtEpochMs > pendingLifetimeMs) {
-            runCatching(store::deletePendingAuthorization)
+            bestEffort(store::deletePendingAuthorization)
             return AuthCallbackResult.Rejected(
                 AuthCallbackFailureKind.PENDING_AUTHORIZATION_EXPIRED,
             )
@@ -49,7 +50,7 @@ internal class OAuthCallbackProcessor(
         val code = uri.getQueryParameter("code")?.trim()?.takeIf(String::isNotEmpty)
         val error = uri.getQueryParameter("error")?.trim()?.takeIf(String::isNotEmpty)
         if ((code == null) == (error == null)) {
-            runCatching(store::deletePendingAuthorization)
+            bestEffort(store::deletePendingAuthorization)
             return AuthCallbackResult.Rejected(AuthCallbackFailureKind.MALFORMED_CALLBACK)
         }
 
@@ -185,7 +186,7 @@ internal class OAuthSessionManager(
         ) {
             return@withLock AuthSessionResult.ClientConfigurationMismatch
         }
-        runCatching { store.deleteCallback() }
+        bestEffort { store.deleteCallback() }
         if (
             callback.provider != configuration.provider ||
             callback.clientMode != configuration.clientMode ||
@@ -306,7 +307,7 @@ internal class OAuthSessionManager(
                     cachedSession = null
                     AuthSessionResult.EndpointFailure(CLIENT_ACCESS_REFUSED_RESULT)
                 } else if (isTerminalRefreshRejection(refreshed)) {
-                    runCatching {
+                    bestEffort {
                         if (sessionKey == null) {
                             store.deleteSession()
                         } else {
@@ -346,7 +347,7 @@ internal class OAuthSessionManager(
                     tokenTypeHint = if (refresh != null) "refresh_token" else "access_token",
                 )
             }
-        runCatching {
+        bestEffort {
             if (sessionKey == null) store.clearAll() else store.deleteSession(sessionKey)
         }
         cachedSession = null

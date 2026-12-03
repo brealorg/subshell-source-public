@@ -116,7 +116,7 @@ internal fun readLoaderRuntimeParts(
                     cacheStore = RedditSavedHistoryCacheStore(
                         directory = java.io.File(
                             appContext.noBackupFilesDir,
-                            "reddit-saved-history-v1",
+                            "reddit-saved-history-v1", // = SAVED_HISTORY_CACHE_DIRECTORY (logout removes from it)
                         ),
                         seal = CachePayloadSeal.production(appContext),
                     ),

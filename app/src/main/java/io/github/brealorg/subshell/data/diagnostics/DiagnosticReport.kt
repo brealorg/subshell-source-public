@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.core.content.FileProvider
 import io.github.brealorg.subshell.BuildConfig
+import io.github.brealorg.subshell.bestEffort
 import java.io.File
 import java.io.FileOutputStream
 import java.net.URLEncoder
@@ -159,40 +160,59 @@ internal fun buildDiagnosticReport(
     }
     appendLine()
     appendLine("[events]")
-    snapshot.events.forEach { event ->
-        append(formatUtcTimestamp(event.timestampEpochMs))
-        append(" level=${event.level.name.lowercase(Locale.ROOT)}")
-        append(" subsystem=${event.subsystem.name.lowercase(Locale.ROOT)}")
-        append(" operation=${event.operation.name.lowercase(Locale.ROOT)}")
-        append(" outcome=${event.outcome.name.lowercase(Locale.ROOT)}")
-        event.scopeFingerprint?.let { append(" scope=$it") }
-        // DIAG04_EVENT_FIELDS_APPENDED_V1
-        event.action?.let { append(" action=$it") }
-        event.appVersionFrom?.let { append(" from_version_code=$it") }
-        event.appVersionTo?.let { append(" to_version_code=$it") }
-        event.frames?.let { append(" frames=$it") }
-        event.jankFrames?.let { append(" jank_frames=$it") }
-        event.worstFrameMs?.let { append(" worst_frame_ms=$it") }
-        event.popularCommunities?.let { append(" popular_communities=$it") }
-        event.searchedCommunities?.let { append(" searched_communities=$it") }
-        event.accountOver18?.let { append(" account_over_18=$it") }
-        event.accountSearchOver18?.let { append(" account_search_include_over_18=$it") }
-        event.failure?.let { failure ->
-            failure.httpStatusCode?.let { append(" http=$it") }
-            failure.retryable?.let { append(" retryable=$it") }
-            failure.retryAfterMs?.let { append(" retry_after_ms=$it") }
-            failure.transportKind?.let { append(" transport=$it") }
-            failure.protocolKind?.let { append(" protocol=$it") }
-            failure.jsonPath?.let { append(" json_path=$it") }
-            failure.localKind?.let { append(" local=$it") }
-            failure.exceptionClass?.let { append(" exception=$it") }
-            failure.providerCode?.let { append(" provider_code=${reportToken(it)}") }
-            failure.mediaCode?.let { append(" media_code=${reportToken(it)}") }
-            failure.networkValidated?.let { append(" network_validated=$it") }
-            failure.networkMetered?.let { append(" network_metered=$it") }
-            failure.deviceIdle?.let { append(" device_idle=$it") }
-        }
-        appendLine()
+    // DIAGAUDIT01_A_REPORT_HOLDS_TWO_WEEKS_V1: only the last 14 days go into a
+    // report (a public issue would otherwise show months of when the app was used).
+    // DIAGAUDIT01_A_REPORT_FITS_A_GITHUB_ISSUE_V1: the newest events that keep the
+    // whole report within MAX_DIAGNOSTIC_REPORT_CHARS (GitHub refuses a longer body).
+    val windowStart = generatedAtEpochMs - DIAGNOSTIC_REPORT_EVENT_WINDOW_MS
+    val recent = snapshot.events.filter { event -> event.timestampEpochMs >= windowStart }
+    val lines = recent.map(::diagnosticEventLine)
+    val room = MAX_DIAGNOSTIC_REPORT_CHARS - length - EVENT_SECTION_HEADER_ROOM
+    var used = 0
+    var kept = 0
+    for (line in lines.asReversed()) {
+        if (used + line.length + 1 > room) break
+        used += line.length + 1
+        kept++
+    }
+    appendLine("window_days=$DIAGNOSTIC_REPORT_EVENT_WINDOW_DAYS")
+    appendLine("older_events_left_out=${snapshot.events.size - recent.size}")
+    appendLine("events_left_out_for_length=${lines.size - kept}")
+    lines.takeLast(kept).forEach(::appendLine)
+}
+
+private fun diagnosticEventLine(event: DiagnosticEvent): String = buildString {
+    append(formatUtcTimestamp(event.timestampEpochMs))
+    append(" level=${event.level.name.lowercase(Locale.ROOT)}")
+    append(" subsystem=${event.subsystem.name.lowercase(Locale.ROOT)}")
+    append(" operation=${event.operation.name.lowercase(Locale.ROOT)}")
+    append(" outcome=${event.outcome.name.lowercase(Locale.ROOT)}")
+    event.scopeFingerprint?.let { append(" scope=$it") }
+    // DIAG04_EVENT_FIELDS_APPENDED_V1
+    event.action?.let { append(" action=$it") }
+    event.appVersionFrom?.let { append(" from_version_code=$it") }
+    event.appVersionTo?.let { append(" to_version_code=$it") }
+    event.frames?.let { append(" frames=$it") }
+    event.jankFrames?.let { append(" jank_frames=$it") }
+    event.worstFrameMs?.let { append(" worst_frame_ms=$it") }
+    event.popularCommunities?.let { append(" popular_communities=$it") }
+    event.searchedCommunities?.let { append(" searched_communities=$it") }
+    event.accountOver18?.let { append(" account_over_18=$it") }
+    event.accountSearchOver18?.let { append(" account_search_include_over_18=$it") }
+    event.failure?.let { failure ->
+        failure.httpStatusCode?.let { append(" http=$it") }
+        failure.retryable?.let { append(" retryable=$it") }
+        failure.retryAfterMs?.let { append(" retry_after_ms=$it") }
+        failure.transportKind?.let { append(" transport=$it") }
+        failure.protocolKind?.let { append(" protocol=$it") }
+        failure.jsonPath?.let { append(" json_path=$it") }
+        failure.localKind?.let { append(" local=$it") }
+        failure.exceptionClass?.let { append(" exception=$it") }
+        failure.providerCode?.let { append(" provider_code=${reportToken(it)}") }
+        failure.mediaCode?.let { append(" media_code=${reportToken(it)}") }
+        failure.networkValidated?.let { append(" network_validated=$it") }
+        failure.networkMetered?.let { append(" network_metered=$it") }
+        failure.deviceIdle?.let { append(" device_idle=$it") }
     }
 }
 
@@ -205,8 +225,12 @@ internal fun stageDiagnosticReport(
     if (!directory.exists() && !directory.mkdirs()) {
         throw IllegalStateException("Unable to create diagnostic report directory")
     }
+    // DIAGAUDIT01_A_SHARED_REPORT_STAYS_FOR_AN_HOUR_V1: a file handed to a share or
+    // mail app a moment ago may not be read yet; only older ones are removed.
     directory.listFiles()?.forEach { existing ->
-        if (existing.isFile) runCatching { existing.delete() }
+        if (existing.isFile && generatedAtEpochMs - existing.lastModified() > STAGED_DIAGNOSTIC_REPORT_KEEP_MS) {
+            bestEffort { existing.delete() }
+        }
     }
     val file = File(
         directory,
@@ -217,6 +241,13 @@ internal fun stageDiagnosticReport(
         output.fd.sync()
     }
     return StagedDiagnosticReport(file = file, text = reportText)
+}
+
+/** DIAGAUDIT01_CLEAR_REMOVES_THE_STAGED_REPORTS_V1: Clear leaves no report copy behind. */
+internal fun clearStagedDiagnosticReports(context: Context) {
+    File(context.applicationContext.cacheDir, DIAGNOSTIC_REPORT_DIRECTORY).listFiles()?.forEach { existing ->
+        if (existing.isFile) bestEffort { existing.delete() }
+    }
 }
 
 internal fun diagnosticReportClipboardText(report: StagedDiagnosticReport): String =
@@ -406,6 +437,13 @@ private fun formatFileTimestamp(epochMs: Long): String =
     }.format(Date(epochMs.coerceAtLeast(0L)))
 
 private const val DIAGNOSTIC_REPORT_DIRECTORY = "diagnostics_reports"
+internal const val DIAGNOSTIC_REPORT_EVENT_WINDOW_DAYS = 14
+internal const val DIAGNOSTIC_REPORT_EVENT_WINDOW_MS = DIAGNOSTIC_REPORT_EVENT_WINDOW_DAYS * 24L * 60L * 60L * 1000L
+// GitHub refuses an issue body over 65 536 characters; the form's other fields need some room.
+internal const val MAX_DIAGNOSTIC_REPORT_CHARS = 60_000
+private const val EVENT_SECTION_HEADER_ROOM = 200
+// DIAGAUDIT01_A_SHARED_REPORT_STAYS_FOR_AN_HOUR_V1
+internal const val STAGED_DIAGNOSTIC_REPORT_KEEP_MS = 60L * 60L * 1000L
 private const val GITHUB_BUG_REPORT_TEMPLATE = "bug_report.yml"
 private const val MAX_REPORT_TOKEN_LENGTH = 160
 private const val MAX_ENVIRONMENT_TEXT_LENGTH = 96

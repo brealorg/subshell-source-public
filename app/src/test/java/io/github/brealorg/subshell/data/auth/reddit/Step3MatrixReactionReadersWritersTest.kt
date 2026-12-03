@@ -91,7 +91,9 @@ class Step3MatrixReactionReadersWritersTest {
             DirectChatReactionFailureKind.OUTCOME_UNKNOWN,
             (result as AuthenticatedRedditDirectChatReactionResult.Failed).kind,
         )
-        assertEquals(1, fixture.requests.size)
+        // CHATAUDIT01: the reaction is sent once; a GET of the timeline looks for it (read back).
+        assertEquals(1, fixture.requests.count { it.method == "PUT" })
+        assertEquals(0, fixture.requests.count { it.method != "PUT" && it.method != "GET" })
     }
 
     @Test

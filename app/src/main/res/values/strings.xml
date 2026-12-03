@@ -4409,6 +4409,7 @@
     <string name="all_this_community_requires_flair_but_reddit_returned">This community requires flair, but Reddit returned no selectable flair.</string>
     <!-- Used in: CreatePostScreenV4, PostFlairPickerSheet -->
     <string name="all_no_post_flair_is_available_for_this">No post flair is available for this community.</string>
+    <string name="scr_post_flair_options_not_loaded">Couldn\'t load this community\'s post flairs.</string>
     <!-- Used in: CreatePostScreenV4 -->
     <string name="all_no_flairs_match_your_search">No flairs match your search.</string>
     <!-- Used in: CreatePostScreenV4 -->
@@ -4754,11 +4755,8 @@
     <!-- Used in: Settings03AppearancePreview, Settings03CommentsPreview, Settings03FeedsPreview +2 -->
     <string name="all_live_preview">Live preview</string>
     <!-- Used in: Settings03AppearancePreview -->
-    <string name="all_theme_voting_code_typeface_and_motion_tap">Theme, voting, code typeface and motion. Tap to replay the preview.</string>
     <!-- Used in: Settings03AppearancePreview -->
-    <string name="all_reduced_motion">Reduced motion</string>
     <!-- Used in: Settings03AppearancePreview -->
-    <string name="all_motion_on">Motion on</string>
     <!-- Used in: Settings03AppearancePreview -->
     <string name="all_reduced">Reduced</string>
     <!-- Used in: Settings03AppearancePreview -->
@@ -4780,14 +4778,9 @@
     <!-- Used in: Settings03FeedsPreview -->
     <string name="all_hidden_posts_are_removed_from_the_feed">Hidden posts are removed from the feed.</string>
     <!-- Used in: Settings03MediaPreview -->
-    <!-- Used in: Settings03MediaPreview -->
     <string name="all_controls_on">Controls · On</string>
     <!-- Used in: Settings03MediaPreview -->
     <string name="all_controls_off">Controls · Off</string>
-    <!-- Used in: Settings03MediaPreview -->
-    <string name="all_tap_to_load">Tap to load</string>
-    <!-- Used in: Settings03MediaPreview -->
-    <string name="all_preview_hidden">Preview hidden</string>
     <!-- Used in: Settings03MediaPreview -->
     <string name="all_evening_light_over_the_fjord">Evening light over the fjord</string>
     <!-- Used in: Settings03NavigationPreview -->
@@ -5536,11 +5529,6 @@
     <!-- Used in: MediaComponents -->
     <string name="points_comments_line">%1$s · %2$s</string>
     <!-- Used in: PostScreen -->
-    <plurals name="comment_new_replies_hidden">
-        <item quantity="one">%1$d new reply · %2$d hidden</item>
-        <item quantity="other">%1$d new replies · %2$d hidden</item>
-    </plurals>
-    <!-- Used in: PostScreen -->
     <plurals name="comment_collapsed_replies_hidden">
         <item quantity="one">Comment collapsed · %1$d reply hidden</item>
         <item quantity="other">Comment collapsed · %1$d replies hidden</item>
@@ -5929,6 +5917,7 @@
     <string name="export_failed_not_saved">Couldn\'t save the file to Downloads.</string>
     <!-- Used in: RedditDataExportWork -->
     <string name="export_failed_not_available">Export isn\'t available with this sign-in.</string>
+    <string name="export_failed_stopped">The export stopped before it was done. Try again.</string>
     <!-- Used in: ModeratorTeam, ModeratorTeamPolicy -->
     <string name="comp_mod_permission_access">Access</string>
     <!-- Used in: ModeratorTeam, ModeratorTeamPolicy -->
@@ -8151,6 +8140,32 @@
     <string name="feed_label_mod">MOD</string>
     <string name="feed_thumbnail_left">Thumbnail on the left</string>
     <string name="feed_thumbnail_right">Thumbnail on the right</string>
+    <!-- Used in: Settings03MediaPreview -->
     <string name="all_media_preview_media_description">Captions, labels and autoplay. Tap to show or hide the controls.</string>
+    <!-- Used in: Settings03MediaPreview -->
     <string name="all_media_preview_video_description">Muting, timeline and full-screen gestures. Tap to show or hide the controls.</string>
+    <!-- COMMENTROWAUDIT01: comment badges, the collapsed line in two parts, an unsent reply to a comment without an author -->
+    <string name="comment_badge_op">OP</string>
+    <string name="comment_badge_new">NEW</string>
+    <plurals name="comment_new_replies">
+        <item quantity="one">%1$d new reply</item>
+        <item quantity="other">%1$d new replies</item>
+    </plurals>
+    <plurals name="comment_replies_hidden">
+        <item quantity="one">%1$d hidden</item>
+        <item quantity="other">%1$d hidden</item>
+    </plurals>
+    <string name="scr_unsent_reply_to_comment">You have an unsent reply to a comment. Discard it to start this one?</string>
+    <string name="scr_unsent_reply_to_comment_other_account">You have an unsent reply to a comment, written with another account. Discard it to start this one?</string>
+    <!-- POSTMENTION01: posts that name the account (Used in: NotificationTypesSettingsScreen, CommunityPostNotifications, CommunityActivityRows) -->
+    <string name="sw_post_mentions">Mentions in posts</string>
+    <string name="sw_post_mentions_description">Posts that name you as u/name. Reddit tells apps only about mentions in comments, so subshell searches for these while Inbox notifications are on. Turned off, they still show in Inbox › Activity.</string>
+    <string name="notif_post_mentions">Mentions in posts</string>
+    <string name="notif_channel_post_mentions_description">Posts that name you as u/name</string>
+    <string name="notif_post_mention_title">%1$s mentioned you in %2$s</string>
+    <string name="activity_post_mention_by">%1$s: %2$s</string>
+    <plurals name="activity_post_mentions">
+        <item quantity="one">%3$s mentioned you in a post in %2$s</item>
+        <item quantity="other">%1$d posts in %2$s mention you</item>
+    </plurals>
 </resources>

@@ -1,6 +1,7 @@
 package io.github.brealorg.subshell.data.diagnostics
 
 import android.content.Context
+import io.github.brealorg.subshell.bestEffort
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -26,7 +27,7 @@ internal object ListingSkipReports {
         val record = recorder ?: return
         val key = jsonPath?.replace(LIST_INDEX, "[*]") ?: UNKNOWN_PATH_KEY
         if (reported.size >= MAX_REPORTED_PATHS || !reported.add(key)) return
-        runCatching { record(jsonPath) }
+        bestEffort { record(jsonPath) }
     }
 
     internal fun installForTest(record: ((String?) -> Unit)?) {
@@ -51,7 +52,7 @@ internal fun recordFailureWithoutAScreen(
     scopeKey: String,
     details: io.github.brealorg.subshell.data.error.FailureDetails?,
 ) {
-    runCatching {
+    bestEffort {
         DiagnosticEventStore(context.applicationContext).recordPresentedFailure(
             scopeKey = scopeKey,
             presentationKind = DiagnosticPresentationKind.INLINE,

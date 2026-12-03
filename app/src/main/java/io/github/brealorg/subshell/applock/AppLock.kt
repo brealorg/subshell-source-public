@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import androidx.lifecycle.ViewModel
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.inbox.InboxNotificationCenter
 
 // ISSUE38_APP_LOCK_V1: optional device unlock for the whole app (issue #38).
@@ -180,9 +181,9 @@ internal object AppLockSettingsStore {
             }
         // LOW_INBOX_HIDING_CONTENT_REDACTS_SHOWN_NOTIFICATIONS_V1 (OCB-563)
         if (!hidBefore && normalized.hidesNotificationContent) {
-            runCatching { InboxNotificationCenter.redactShownNotifications(context) }
+            bestEffort { InboxNotificationCenter.redactShownNotifications(context) }
             // APPLOCKAUDIT01_HIDING_CONTENT_REDACTS_SHOWN_COMMUNITY_NOTIFICATIONS_V1
-            runCatching {
+            bestEffort {
                 io.github.brealorg.subshell.communityposts.CommunityPostNotificationCenter
                     .redactShownNotifications(context)
             }

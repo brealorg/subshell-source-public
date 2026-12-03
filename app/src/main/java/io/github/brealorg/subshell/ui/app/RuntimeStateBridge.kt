@@ -13,6 +13,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import io.github.brealorg.subshell.BuildConfig
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.RedditAccountHistoryKind
 import io.github.brealorg.subshell.data.account.AccountSessionDirectory
 import io.github.brealorg.subshell.data.account.CommentWritePhase
@@ -156,7 +157,7 @@ internal fun RuntimeStateBridge(
         // recreation composes this again; the session started only once.
         if (!AppSessionStartRecord.claim()) return@LaunchedEffect
         withContext(Dispatchers.IO) {
-            runCatching {
+            bestEffort {
                 diagnosticEventStore.recordAppSessionStarted(BuildConfig.VERSION_CODE.toLong())
             }
         }

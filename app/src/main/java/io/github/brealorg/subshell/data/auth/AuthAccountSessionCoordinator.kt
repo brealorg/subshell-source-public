@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.data.auth
 
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.error.LocalFailureKind
 import io.github.brealorg.subshell.data.error.FailureDetails
 import kotlin.coroutines.cancellation.CancellationException
@@ -165,7 +166,7 @@ internal class AuthAccountSessionCoordinator(
         manager: OAuthSessionManager,
         exchanged: StoredOAuthSession,
     ) {
-        runCatching(store::deleteSession)
+        bestEffort(store::deleteSession)
         manager.revokeAbandonedGrant(exchanged.tokens)
     }
 
@@ -340,7 +341,7 @@ internal class AuthAccountSessionCoordinator(
                 // registration that cannot be saved is not kept: the account
                 // keeps the session it had (or none), and the new grant is
                 // revoked at Reddit (SECAUDIT31 covered only earlier failures).
-                runCatching {
+                bestEffort {
                     if (previousSession != null) {
                         store.saveSession(accountId, previousSession)
                     } else {
@@ -477,7 +478,7 @@ internal class AuthAccountSessionCoordinator(
                     publishDirectoryChange()
                     true
                 } catch (_: Exception) {
-                    runCatching {
+                    bestEffort {
                         store.saveSession(pinnedAccountId, existingSession)
                     }
                     false
@@ -851,7 +852,7 @@ internal class AuthAccountSessionCoordinator(
         }
 
         if (!registryReadFailed && (storedRegistry == null || normalizedRegistry != storedRegistry)) {
-            runCatching {
+            bestEffort {
                 store.saveAccountRegistry(normalizedRegistry)
             }
         }

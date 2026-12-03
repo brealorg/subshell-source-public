@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.media
 
+import io.github.brealorg.subshell.bestEffort
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
@@ -60,7 +61,7 @@ class SecAudit13MediaMemoryBudgetTest {
         val budget = RemoteMediaMemoryBudget(100 * mib)
 
         assertEquals("ran", withTimeout(5_000) { budget.withReservation(500 * mib) { "ran" } })
-        runCatching { budget.withReservation(30 * mib) { error("decode failed") } }
+        bestEffort { budget.withReservation(30 * mib) { error("decode failed") } }
 
         assertEquals(100, budget.availableMib)
     }

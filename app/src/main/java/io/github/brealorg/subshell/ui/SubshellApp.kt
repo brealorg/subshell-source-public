@@ -763,7 +763,7 @@ fun SubshellApp(
         RedditAccessRefusedNotice(
             noticeHost = viewportErrorHostState,
             checkAccess = accountConnect.readNsfwAccountPreferences?.let { read ->
-                suspend { read(state.activeAccountId) }
+                suspend { val _ = read(state.activeAccountId) }
             },
         )
         // ISSUE211_ACCOUNT_NSFW_PREFERENCE_V1
@@ -1046,7 +1046,7 @@ fun SubshellApp(
             0
         }
         // ISSUE322: what watched communities brought counts too, until read, dismissed or cleared.
-        val communityActivityGroups = io.github.brealorg.subshell.ui.screens.rememberCommunityActivityGroups(state)
+        val communityActivityGroups = io.github.brealorg.subshell.ui.screens.rememberCommunityActivityGroups(state, keepsReadState = true)
         val communityActivityUnreadCount = io.github.brealorg.subshell.inbox.communityActivityUnreadCount(
             groups = communityActivityGroups,
             dismissedIds = state.dismissedInboxActivityIds(state.activeAccountId),
@@ -1157,8 +1157,9 @@ fun SubshellApp(
                                 drawerOpen = drawerState.targetValue == androidx.compose.material3.DrawerValue.Open,
                                 onSelectFeedSource = { source ->
                                     pendingAuthenticatedLandingAccountId = null
+                                    val mainFeedShown = activeCustomFeed == null
                                     activeCustomFeedPath = null
-                                    state.selectFeedSource(source)
+                                    state.selectFeedSource(source, mainFeedShown = mainFeedShown)
                                 },
                                 onOpenCustomFeed = { feedPath ->
                                     pendingAuthenticatedLandingAccountId = null
@@ -1215,10 +1216,11 @@ fun SubshellApp(
                             suppressYouClick = suppressYouClick,
                             onSuppressYouClickChange = { suppressYouClick = it },
                             onNavigate = { destination ->
+                                val mainFeedShown = activeCustomFeed == null
                                 if (destination == MainDestination.HOME) {
                                     activeCustomFeedPath = null
                                 }
-                                state.navigate(destination)
+                                state.tapMainTab(destination, mainFeedShown = mainFeedShown)
                             },
                             onOpenAccountSwitcher = {
                                 accountSwitcherVisible = true

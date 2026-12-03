@@ -35,7 +35,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
@@ -44,7 +43,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.brealorg.subshell.ui.FullscreenCaptionMode
 import io.github.brealorg.subshell.ui.MediaCaptionMode
-import io.github.brealorg.subshell.ui.SensitiveMediaPreviewMode
 import io.github.brealorg.subshell.ui.VideoAutoplay
 import io.github.brealorg.subshell.ui.VideoTimelineSize
 import io.github.brealorg.subshell.ui.symbols.Symbols
@@ -60,7 +58,6 @@ internal enum class MediaPreviewFocus { MEDIA, VIDEO }
 @Composable
 internal fun MediaSettingsPreview(
     focus: MediaPreviewFocus,
-    sensitiveMediaPreviewMode: SensitiveMediaPreviewMode?,
     videoAutoplay: VideoAutoplay,
     startVideosMuted: Boolean,
     videoTimelineSize: VideoTimelineSize,
@@ -127,7 +124,6 @@ internal fun MediaSettingsPreview(
 
             UnifiedMediaPreviewSample(
                 focus = focus,
-                sensitiveMediaPreviewMode = sensitiveMediaPreviewMode,
                 videoAutoplay = videoAutoplay,
                 startVideosMuted = startVideosMuted,
                 videoTimelineSize = videoTimelineSize,
@@ -147,7 +143,6 @@ internal fun MediaSettingsPreview(
 @Composable
 private fun UnifiedMediaPreviewSample(
     focus: MediaPreviewFocus,
-    sensitiveMediaPreviewMode: SensitiveMediaPreviewMode?,
     videoAutoplay: VideoAutoplay,
     startVideosMuted: Boolean,
     videoTimelineSize: VideoTimelineSize,
@@ -206,81 +201,9 @@ private fun UnifiedMediaPreviewSample(
             color = Color.Black,
         ) {
             Box(Modifier.fillMaxSize()) {
-                val backdropModifier = when (sensitiveMediaPreviewMode) {
-                    SensitiveMediaPreviewMode.BLUR_AND_PRELOAD -> {
-                        Modifier.fillMaxSize().blur(5.dp)
-                    }
-                    else -> Modifier.fillMaxSize()
-                }
-
-                FjordPreviewBackdrop(backdropModifier)
-
-                when (sensitiveMediaPreviewMode) {
-                    null, SensitiveMediaPreviewMode.BLUR_AND_PRELOAD -> Unit
-
-                    SensitiveMediaPreviewMode.LOAD_ON_TAP -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(Color.Black.copy(alpha = 0.30f)),
-                        )
-                        Surface(
-                            modifier = Modifier.align(Alignment.Center),
-                            shape = MaterialTheme.shapes.small,
-                            color = Color.Black.copy(alpha = 0.72f),
-                            border = BorderStroke(
-                                1.dp,
-                                Color.White.copy(alpha = 0.18f),
-                            ),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(
-                                    horizontal = 8.dp,
-                                    vertical = 5.dp,
-                                ),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            ) {
-                                Icon(
-                                    Symbols.Visibility,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                    tint = Color.White,
-                                )
-                                Text(
-                                    stringResource(R.string.all_tap_to_load),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = Color.White,
-                                )
-                            }
-                        }
-                    }
-
-                    SensitiveMediaPreviewMode.HIDE_PREVIEW -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(Color.Black.copy(alpha = 0.62f)),
-                        )
-                        Column(
-                            modifier = Modifier.align(Alignment.Center),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
-                        ) {
-                            Icon(
-                                Symbols.VisibilityOff,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                                tint = Color.White.copy(alpha = 0.82f),
-                            )
-                            Text(
-                                stringResource(R.string.all_preview_hidden),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color.White.copy(alpha = 0.82f),
-                            )
-                        }
-                    }
-                }
+                // PRERELEASE02_THE_MEDIA_PREVIEW_HAS_NO_SENSITIVE_BRANCHES_V1: sensitive previews
+                // live on Feeds & content; the blur/tap/hidden branches here were never drawn.
+                FjordPreviewBackdrop(Modifier.fillMaxSize())
 
                 if (video) Spacer(
                     modifier = Modifier

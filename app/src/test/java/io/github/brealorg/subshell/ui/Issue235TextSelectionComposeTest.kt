@@ -22,6 +22,7 @@ import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.RedditCommentSort
 import io.github.brealorg.subshell.data.account.AccountSessionSource
 import io.github.brealorg.subshell.data.account.AccountSessionState
@@ -141,7 +142,7 @@ class Issue235TextSelectionComposeTest {
                 )
             }
         }
-        runCatching {
+        bestEffort {
             composeRule.onAllNodes(hasScrollToKeyAction()).onFirst().performScrollToKey("comment:${comment.id}")
         }
         composeRule.waitForIdle()

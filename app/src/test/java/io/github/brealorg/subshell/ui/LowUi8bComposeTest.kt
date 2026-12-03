@@ -200,7 +200,7 @@ class LowUi8bComposeTest {
         // the scale each text is laid out with.
         fun SemanticsNode.layoutFontScale(): Float {
             val results = mutableListOf<TextLayoutResult>()
-            config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
+            val _ = config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
             return results.single().layoutInput.density.fontScale
         }
         val reference = composeRule.onNodeWithTag("reference", useUnmergedTree = true).fetchSemanticsNode()

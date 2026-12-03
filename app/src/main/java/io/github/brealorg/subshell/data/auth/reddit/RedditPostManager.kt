@@ -33,6 +33,7 @@ internal enum class AuthenticatedPostManageFailureKind {
     HTTP,
     TRANSPORT,
     PROTOCOL,
+    ACCOUNT_CHANGED,
 }
 
 internal sealed interface AuthenticatedPostManageLoadResult {
@@ -100,6 +101,9 @@ internal class ConfiguredRedditPostManager(
             AuthSessionResult.StorageFailure,
             is AuthSessionResult.AuthorizationDenied,
             -> return failedLoad(AuthenticatedPostManageFailureKind.SESSION)
+        }
+        if (!stillActive(target.accountStableId)) {
+            return failedLoad(AuthenticatedPostManageFailureKind.ACCOUNT_CHANGED)
         }
         val result = dataSource(session.tokens.accessToken).load(
             postFullname = target.postFullname,
@@ -178,6 +182,12 @@ internal class ConfiguredRedditPostManager(
                     AuthenticatedPostManageFailureKind.AUTHORIZATION_REQUIRED,
                 )
             }
+            // POSTMANAGEREVIEW01_THE_ACCOUNT_IS_CHECKED_AT_DISPATCH_V1: the token step can
+            // refresh over the network; an account switch meanwhile sends nothing as the
+            // account that is no longer active.
+            if (!stillActive(request.target.accountStableId)) {
+                return failedMutation(AuthenticatedPostManageFailureKind.ACCOUNT_CHANGED)
+            }
             if (request.operation == PostManageOperation.FLAIR_ACCESS) {
                 return AuthenticatedPostManageMutationResult.Updated
             }
@@ -220,6 +230,9 @@ internal class ConfiguredRedditPostManager(
         }
     }
 
+    private fun stillActive(accountStableId: String): Boolean =
+        accountCoordinator.activeAuthenticatedAccountId() == accountStableId
+
     private fun dataSource(accessToken: String) =
         RedditPostManageNetworkDataSource(
             SubshellHttpClient(
@@ -242,12 +255,23 @@ internal class ConfiguredRedditPostManager(
             retryAfterMs = retryAfterMs,
             retryable = retryable,
         )
+        // POSTMANAGEREVIEW01_A_REFUSAL_IS_NOT_A_MISSING_PERMISSION_V1: a missing scope is
+        // found before the request (ensureAccessTokenForAccount); a 403 from Reddit is a
+        // refusal (not a moderator with that permission, a private or banned community),
+        // which authorizing again never fixes, and a 401 is the session.
         return when {
-            statusCode == 401 || statusCode == 403 ->
+            statusCode == 401 ->
                 failedLoad(
-                    kind = AuthenticatedPostManageFailureKind.AUTHORIZATION_REQUIRED,
+                    kind = AuthenticatedPostManageFailureKind.SESSION,
+                    retryable = true,
                     httpStatusCode = statusCode,
-                    failureDetails = details,
+                    failureDetails = details.copy(retryable = true),
+                )
+            statusCode == 403 ->
+                failedLoad(
+                    kind = AuthenticatedPostManageFailureKind.HTTP,
+                    httpStatusCode = statusCode,
+                    failureDetails = details.copy(retryable = false),
                 )
             statusCode == 429 ->
                 failedLoad(
@@ -277,12 +301,23 @@ internal class ConfiguredRedditPostManager(
             retryAfterMs = retryAfterMs,
             retryable = retryable,
         )
+        // POSTMANAGEREVIEW01_A_REFUSAL_IS_NOT_A_MISSING_PERMISSION_V1: a missing scope is
+        // found before the request (ensureAccessTokenForAccount); a 403 from Reddit is a
+        // refusal (not a moderator with that permission, a private or banned community),
+        // which authorizing again never fixes, and a 401 is the session.
         return when {
-            statusCode == 401 || statusCode == 403 ->
+            statusCode == 401 ->
                 failedMutation(
-                    kind = AuthenticatedPostManageFailureKind.AUTHORIZATION_REQUIRED,
+                    kind = AuthenticatedPostManageFailureKind.SESSION,
+                    retryable = true,
                     httpStatusCode = statusCode,
-                    failureDetails = details,
+                    failureDetails = details.copy(retryable = true),
+                )
+            statusCode == 403 ->
+                failedMutation(
+                    kind = AuthenticatedPostManageFailureKind.HTTP,
+                    httpStatusCode = statusCode,
+                    failureDetails = details.copy(retryable = false),
                 )
             statusCode == 429 ->
                 failedMutation(

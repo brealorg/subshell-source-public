@@ -54,14 +54,36 @@ internal fun communityActivityGroups(
         .toList()
 
 internal fun CommunityActivityEntry.isRead(readPostIds: Set<String>): Boolean =
-    read || (stream == CommunityStream.POSTS && postId.removePrefix("t3_").lowercase() in readPostIds)
+    read || (stream != CommunityStream.COMMENTS && postId.removePrefix("t3_").lowercase() in readPostIds)
+
+/**
+ * The unread entries the store should mark read now:
+ * SEC322REVIEW01_A_POST_READ_ELSEWHERE_IS_KEPT_READ_V1: a post (or mention) read anywhere, so
+ * clearing the read history or marking the post unread later does not bring the row back;
+ * SEC322REVIEW01_AN_OPENED_COMMENT_IS_READ_V1: the comment the post screen has open (a tap on its
+ * notification opens its link there), which [readPostIds] never covers.
+ */
+internal fun communityActivityReadElsewhere(
+    entries: List<CommunityActivityEntry>,
+    readPostIds: Set<String>,
+    openedCommentId: String?,
+): List<CommunityActivityEntry> {
+    val opened = openedCommentId?.trim()?.removePrefix("t1_")?.lowercase()?.takeIf(String::isNotEmpty)
+    return entries.filter { entry ->
+        !entry.read && (
+            entry.isRead(readPostIds) ||
+                (opened != null && entry.stream == CommunityStream.COMMENTS && entry.thingId.removePrefix("t1_").lowercase() == opened)
+            )
+    }
+}
 
 /** The row as Activity lists it; texts are made where it is drawn (they need resources). */
 internal fun CommunityActivityGroup.toInboxItem(): InboxItem {
     val single = entries.singleOrNull()
     return InboxItem(
         id = id,
-        kind = if (stream == CommunityStream.POSTS) ActivityKind.COMMUNITY_POSTS else ActivityKind.COMMUNITY_COMMENTS,
+        // POSTMENTION01: a post naming the account opens its post, as a new post does.
+        kind = if (stream == CommunityStream.COMMENTS) ActivityKind.COMMUNITY_COMMENTS else ActivityKind.COMMUNITY_POSTS,
         title = single?.title.orEmpty(),
         sender = single?.author.orEmpty(),
         age = "",

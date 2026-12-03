@@ -95,7 +95,8 @@ class Step3HomeScrollToTopComposeTest {
         val state = compose()
         scrollAwayFromTheTop()
 
-        composeRule.runOnIdle { state.navigate(MainDestination.HOME) }
+        // HOMERESELECT01: a tap on the Home tab.
+        composeRule.runOnIdle { state.tapMainTab(MainDestination.HOME) }
         composeRule.waitForIdle()
 
         assertTrue("the first post is back on screen", shown(FIRST))
@@ -104,7 +105,8 @@ class Step3HomeScrollToTopComposeTest {
     @Test
     fun comingBackToHomeDoesNotReplayAnEarlierScrollToTop() {
         val state = compose()
-        composeRule.runOnIdle { state.navigate(MainDestination.HOME) }
+        // HOMERESELECT01: a tap on the Home tab.
+        composeRule.runOnIdle { state.tapMainTab(MainDestination.HOME) }
         composeRule.waitForIdle()
         scrollAwayFromTheTop()
 

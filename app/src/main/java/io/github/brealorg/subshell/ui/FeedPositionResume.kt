@@ -7,6 +7,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.account.RedditFeedUiState
 import io.github.brealorg.subshell.data.RedditListingTimePeriod
 import io.github.brealorg.subshell.data.RepositoryLoadOperation
@@ -133,7 +134,7 @@ class FeedPositionFile(locate: () -> File) {
         }.getOrDefault(emptyList())
 
     internal fun write(positions: List<StoredFeedPosition>) {
-        runCatching {
+        bestEffort {
             file.parentFile?.mkdirs()
             val partial = File(file.parentFile, "${file.name}.partial")
             partial.writeText(encodeFeedPositions(positions))
@@ -145,7 +146,7 @@ class FeedPositionFile(locate: () -> File) {
     }
 
     internal fun delete() {
-        runCatching { file.delete() }
+        bestEffort { file.delete() }
     }
 }
 

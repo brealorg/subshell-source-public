@@ -85,7 +85,7 @@ fun UserFlairSheet(
 
     val selected: UserFlairOption? =
         uiState.snapshot?.options?.firstOrNull { it.templateId == selectedId }
-    val canApply = selected != null && !uiState.loading && !uiState.mutating
+    val canApply = selected != null && !uiState.loading && !uiState.mutating && !uiState.outcomeUnknown
     val applyFailed = uiState.failureKind != null && uiState.loaded && uiState.snapshot != null
 
     ModalBottomSheet(

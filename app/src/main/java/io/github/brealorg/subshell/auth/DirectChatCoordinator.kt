@@ -73,6 +73,10 @@ internal class DirectChatCoordinator(
     private val _directChatLiveUiState = MutableStateFlow(DirectChatLiveUiState())
     private var directChatStartJob: Job? = null
     private var directChatLiveJob: Job? = null
+    // CHATAUDIT01_A_DROPPED_LIVE_CHAT_RECONNECTS_V1
+    private var directChatLiveReconnectJob: Job? = null
+    @Volatile private var directChatLiveReconnects = 0
+    @Volatile private var directChatLiveSessionRetried = false
     @Volatile
     private var directChatLiveResumeTargetKey: String? = null
     @Volatile
@@ -82,6 +86,7 @@ internal class DirectChatCoordinator(
     // SUBSHELL_MESSAGES02E2A_DIRECT_CHAT_REACTION_WRITE_V1
     // SUBSHELL_INBOXM3A2R2B1_REACTION_LIFECYCLE_HARDENING_V1
     private var directChatReactionJob: Job? = null
+    private var directChatReactingKey: String? = null
     private var directChatReactionGeneration = 0L
     // SUBSHELL_MESSAGES02E2A_R3A_REACTION_RELATIONS_READ_PROBE_V1
     private var directChatReactionRelationsProbeJob: Job? = null
@@ -97,6 +102,26 @@ internal class DirectChatCoordinator(
     val directChatLiveUiState: StateFlow<DirectChatLiveUiState> =
         _directChatLiveUiState.asStateFlow()
 
+    /**
+     * CHATAUDIT01_A_START_IN_FLIGHT_IS_NEVER_DROPPED_V1 (Direct Chat review 2026-12-01): the shown
+     * start is replaced (another account's start, its validation or a missing writer). One still
+     * sending may already have reached Matrix, so it is parked as an unknown outcome like one that
+     * already was; its account's Send stays blocked until it is checked.
+     */
+    private fun parkReplacedStart() {
+        val replaced = _directChatStartUiState.value
+        val account = replaced.accountStableId ?: return
+        when (replaced.phase) {
+            DirectChatStartPhase.OUTCOME_UNKNOWN -> parkedUnknownStarts[account] = replaced
+            DirectChatStartPhase.SENDING -> parkedUnknownStarts[account] = replaced.copy(
+                phase = DirectChatStartPhase.OUTCOME_UNKNOWN,
+                failureKind = DirectChatStartFailureKind.OUTCOME_UNKNOWN,
+                message = directChatStartFailureMessage(DirectChatStartFailureKind.OUTCOME_UNKNOWN),
+            )
+            else -> Unit
+        }
+    }
+
     // SUBSHELL_MESSAGES02D5A_REAL_NEW_DIRECT_CHAT_V1
     fun startRedditDirectChat(request: DirectChatStartRequest) {
         // ISSUE306_VALIDATION_NEVER_REPLACES_A_START_IN_FLIGHT_V1 (#306, as LOW10 did
@@ -109,6 +134,7 @@ internal class DirectChatCoordinator(
         val normalized = runCatching { request.normalizedDirectChatStartRequest() }
             .getOrNull()
         if (normalized == null) {
+            parkReplacedStart()
             _directChatStartUiState.value = DirectChatStartUiState(
                 phase = DirectChatStartPhase.FAILED,
                 accountStableId = requestAccount.takeIf(String::isNotEmpty),
@@ -129,6 +155,7 @@ internal class DirectChatCoordinator(
         if (normalized.accountStableId in parkedUnknownStarts) return
         val writer = directChatStartWriter
         if (writer == null) {
+            parkReplacedStart()
             _directChatStartUiState.value = DirectChatStartUiState(
                 phase = DirectChatStartPhase.FAILED,
                 accountStableId = normalized.accountStableId,
@@ -141,12 +168,8 @@ internal class DirectChatCoordinator(
             return
         }
 
+        parkReplacedStart()
         directChatStartJob?.cancel()
-        val replaced = _directChatStartUiState.value
-        val replacedAccount = replaced.accountStableId
-        if (replaced.phase == DirectChatStartPhase.OUTCOME_UNKNOWN && replacedAccount != null) {
-            parkedUnknownStarts[replacedAccount] = replaced
-        }
         val previousRevision = _directChatStartUiState.value.completionRevision
         _directChatStartUiState.value = DirectChatStartUiState(
             phase = DirectChatStartPhase.SENDING,
@@ -243,11 +266,15 @@ internal class DirectChatCoordinator(
         }
 
         directChatLiveJob?.cancel()
+        directChatLiveReconnectJob?.cancel()
+        directChatLiveReconnectJob = null
         directChatReactionRelationsProbeJob?.cancel()
         directChatReactionRelationsProbeJob = null
         if (directChatLiveResumeTargetKey != targetKey) {
             directChatLiveResumeTargetKey = targetKey
             directChatLiveResumeCursor = null
+            directChatLiveReconnects = 0
+            directChatLiveSessionRetried = false
         }
         val previousForTarget = current.takeIf { state ->
             state.matches(account, inboxItem, participant)
@@ -267,6 +294,7 @@ internal class DirectChatCoordinator(
             // running for this chat keeps its target, so its result lands.
             deletingEventId = previousForTarget?.deletingEventId,
             deleteFailureKind = previousForTarget?.deleteFailureKind,
+            unconfirmedReactions = previousForTarget?.unconfirmedReactions.orEmpty(),
         )
         val resumeCursor = directChatLiveResumeCursor
         directChatLiveJob = scope.launch {
@@ -432,6 +460,9 @@ internal class DirectChatCoordinator(
                     onCursor = { cursor ->
                         if (directChatLiveResumeTargetKey == targetKey) {
                             directChatLiveResumeCursor = cursor
+                            // A sync that went through: the next drop starts its tries afresh.
+                            directChatLiveReconnects = 0
+                            directChatLiveSessionRetried = false
                         }
                     },
                     // CONC01_LIVE_CALLBACKS_UPDATE_ATOMICALLY_V1 (OCB-481/587): these
@@ -533,8 +564,45 @@ internal class DirectChatCoordinator(
                         peerTyping = false,
                         failureKind = result.kind,
                     ) }
+                    scheduleDirectChatLiveReconnect(account, inboxItem, participant, result.kind)
                 }
             }
+        }
+    }
+
+    /**
+     * CHATAUDIT01_A_DROPPED_LIVE_CHAT_RECONNECTS_V1 (Direct Chat review 2026-12-01): a network
+     * blip, a 429/5xx or a stale cached token ended the open chat for good, without a notice. A
+     * network or HTTP failure tries again after a growing pause, a refused token once (the reader
+     * dropped it, so the next try mints a new one); the chat resumes from its cursor. A sync that
+     * goes through starts the tries afresh; leaving the chat stops them.
+     */
+    private fun scheduleDirectChatLiveReconnect(
+        account: String,
+        inboxItem: String,
+        participant: String,
+        kind: DirectChatLiveFailureKind,
+    ) {
+        val pauseMs = when (kind) {
+            DirectChatLiveFailureKind.TRANSPORT, DirectChatLiveFailureKind.HTTP ->
+                DIRECT_CHAT_LIVE_RECONNECT_PAUSES_MS.getOrNull(directChatLiveReconnects)?.also {
+                    directChatLiveReconnects += 1
+                }
+            DirectChatLiveFailureKind.SESSION ->
+                if (directChatLiveSessionRetried) {
+                    null
+                } else {
+                    directChatLiveSessionRetried = true
+                    DIRECT_CHAT_LIVE_RECONNECT_PAUSES_MS.first()
+                }
+            else -> null
+        } ?: return
+        directChatLiveReconnectJob?.cancel()
+        directChatLiveReconnectJob = scope.launch {
+            delay(pauseMs)
+            if (!_directChatLiveUiState.value.matches(account, inboxItem, participant)) return@launch
+            if (directChatLiveJob?.isActive == true) return@launch
+            startRedditDirectChatLive(account, inboxItem, participant)
         }
     }
 
@@ -655,12 +723,18 @@ internal class DirectChatCoordinator(
         directChatReactionJob = null
         directChatLiveJob?.cancel()
         directChatLiveJob = null
+        directChatLiveReconnectJob?.cancel()
+        directChatLiveReconnectJob = null
         directChatReactionRelationsProbeJob?.cancel()
         directChatReactionRelationsProbeJob = null
+        val unconfirmedOnStop = current.reactingEventId?.let { target ->
+            directChatReactingKey?.let { key -> directChatUnconfirmedReactionKey(target, key) }
+        }
         _directChatLiveUiState.update { state -> state.copy(
             connecting = false,
             live = false,
             peerTyping = false,
+            unconfirmedReactions = state.unconfirmedReactions + listOfNotNull(unconfirmedOnStop),
             reactingEventId = null,
             reactionFailureKind = if (reactionWasInProgress) {
                 DirectChatReactionFailureKind.OUTCOME_UNKNOWN
@@ -815,6 +889,15 @@ internal class DirectChatCoordinator(
         ) {
             return
         }
+        // CHATAUDIT01_AN_UNCONFIRMED_REACTION_IS_NEVER_SENT_AGAIN_V1 (Direct Chat review 2026-12-01):
+        // a reaction that may already be on Matrix (its answer was lost and the read back found
+        // nothing) is not sent a second time in this chat; reopening it reads the reactions again.
+        if (directChatUnconfirmedReactionKey(target, key) in current.unconfirmedReactions) {
+            _directChatLiveUiState.update { state -> state.copy(
+                reactionFailureKind = DirectChatReactionFailureKind.OUTCOME_UNKNOWN,
+            ) }
+            return
+        }
 
         val writer = directChatReactionWriter
         if (writer == null) {
@@ -824,6 +907,7 @@ internal class DirectChatCoordinator(
             return
         }
 
+        directChatReactingKey = key
         _directChatLiveUiState.update { state -> state.copy(
             reactingEventId = target,
             reactionFailureKind = null,
@@ -892,9 +976,15 @@ internal class DirectChatCoordinator(
                     }
 
                     is AuthenticatedRedditDirectChatReactionResult.Failed -> {
+                        val unknown = result.kind == DirectChatReactionFailureKind.OUTCOME_UNKNOWN
                         _directChatLiveUiState.update { state -> state.copy(
                             reactingEventId = null,
                             reactionFailureKind = result.kind,
+                            unconfirmedReactions = if (unknown) {
+                                state.unconfirmedReactions + directChatUnconfirmedReactionKey(target, key)
+                            } else {
+                                state.unconfirmedReactions
+                            },
                         ) }
                     }
                 }
@@ -908,6 +998,7 @@ internal class DirectChatCoordinator(
                         _directChatLiveUiState.update { state -> state.copy(
                             reactingEventId = null,
                             reactionFailureKind = DirectChatReactionFailureKind.OUTCOME_UNKNOWN,
+                            unconfirmedReactions = state.unconfirmedReactions + directChatUnconfirmedReactionKey(target, key),
                         ) }
                     }
                     directChatReactionJob = null
@@ -941,6 +1032,12 @@ private fun directChatLiveTargetKey(
 ).joinToString("|")
 
 private const val DIRECT_CHAT_LIVE_MAX_MESSAGES = 100
+
+/** CHATAUDIT01_A_DROPPED_LIVE_CHAT_RECONNECTS_V1: about two and a half minutes of tries. */
+internal val DIRECT_CHAT_LIVE_RECONNECT_PAUSES_MS = listOf(2_000L, 5_000L, 10_000L, 20_000L, 40_000L, 60_000L)
+
+/** CHATAUDIT01_AN_UNCONFIRMED_REACTION_IS_NEVER_SENT_AGAIN_V1 */
+internal fun directChatUnconfirmedReactionKey(targetEventId: String, key: String): String = "$targetEventId|$key"
 private const val DIRECT_CHAT_REDACTED_MAX_IDS = 100
 private const val DIRECT_CHAT_REACTION_MAX_EVENTS = 200
 private const val DIRECT_CHAT_TYPING_IDLE_MS = 2_500L

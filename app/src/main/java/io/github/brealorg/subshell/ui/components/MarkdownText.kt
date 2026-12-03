@@ -55,6 +55,7 @@ import androidx.compose.ui.text.PlaceholderVerticalAlign
 import io.github.brealorg.subshell.model.RedditMediaPlaceholder
 import io.github.brealorg.subshell.model.parseRedditMediaPlaceholders
 import io.github.brealorg.subshell.model.redditMediaPlaceholderAt
+import io.github.brealorg.subshell.model.isRedditMediaPlaceholderTarget
 import io.github.brealorg.subshell.ui.LocalCodeFontFamily
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.LinkInteractionListener
@@ -677,7 +678,11 @@ private fun AnnotatedString.Builder.appendMarkdownInline(
                 val labelEnd = source.indexOf(']', startIndex = index + 2)
                 val urlStart = if (labelEnd >= 0 && source.getOrNull(labelEnd + 1) == '(') labelEnd + 2 else -1
                 val urlEnd = if (urlStart >= 0) markdownLinkTargetEnd(source, urlStart) else -1
-                if (labelEnd >= 0 && urlEnd >= 0) {
+                // MDAUDIT01_A_LINK_AFTER_AN_EXCLAMATION_STAYS_V1 (markdown review 2026-12-01): only
+                // a Reddit media placeholder is dropped; "insane![source](a web address)" keeps its link.
+                val placeholder = labelEnd >= 0 && urlEnd >= 0 &&
+                    isRedditMediaPlaceholderTarget(source.substring(urlStart, urlEnd))
+                if (placeholder) {
                     index = urlEnd + 1
                 } else {
                     append(source[index])
@@ -822,7 +827,10 @@ internal fun parseMarkdownBlocks(source: String): List<MarkdownBlock> {
                     language = language,
                 )
             }
-            line.startsWith("    ") || line.startsWith('\t') -> {
+            // MDAUDIT01_AN_INDENT_UNDER_TEXT_IS_NOT_CODE_V1 (markdown review 2026-12-01): an indented
+            // code block cannot interrupt a paragraph (Reddit, CommonMark); a 4-space indent under a
+            // list item is the nested list Reddit's editor writes.
+            (line.startsWith("    ") || line.startsWith('\t')) && paragraph.isEmpty() -> {
                 flushParagraph()
                 val code = mutableListOf<String>()
                 while (index < lines.size) {
@@ -849,7 +857,7 @@ internal fun parseMarkdownBlocks(source: String): List<MarkdownBlock> {
                     language = null,
                 )
             }
-            trimmedStart.startsWith(">!") && trimmedStart.trimEnd().endsWith("!<") -> {
+            isWholeLineSpoiler(trimmedStart) -> {
                 flushParagraph()
                 val spoilerText = trimmedStart
                     .removePrefix(">!")
@@ -858,10 +866,22 @@ internal fun parseMarkdownBlocks(source: String): List<MarkdownBlock> {
                 blocks += MarkdownBlock.Spoiler(spoilerText)
                 index += 1
             }
+            // MDAUDIT01_A_SPOILER_IS_NEVER_A_QUOTE_V1 (markdown review 2026-12-01): a line that
+            // opens and closes a spoiler but holds more than it is ordinary text, so the inline
+            // spoiler hides it; as a quote its secret was shown with the markers stripped.
+            startsInlineSpoiler(trimmedStart) -> {
+                paragraph += line
+                index += 1
+            }
             trimmedStart.startsWith(">") -> {
                 flushParagraph()
                 val quote = mutableListOf<String>()
-                while (index < lines.size && lines[index].trimStart().startsWith(">")) {
+                while (
+                    index < lines.size &&
+                    lines[index].trimStart().startsWith(">") &&
+                    !startsInlineSpoiler(lines[index].trimStart()) &&
+                    !isWholeLineSpoiler(lines[index].trimStart())
+                ) {
                     quote += lines[index]
                         .trimStart()
                         .removePrefix(">")
@@ -883,6 +903,19 @@ internal fun parseMarkdownBlocks(source: String): List<MarkdownBlock> {
     flushParagraph()
     return blocks
 }
+
+/** MDAUDIT01_A_SPOILER_IS_NEVER_A_QUOTE_V1: one spoiler that is the whole line. */
+internal fun isWholeLineSpoiler(trimmedStart: String): Boolean {
+    val line = trimmedStart.trimEnd()
+    if (!line.startsWith(">!") || !line.endsWith("!<") || line.length < 4) return false
+    val inner = line.substring(2, line.length - 2)
+    return "!<" !in inner && ">!" !in inner
+}
+
+/** A line starting with a spoiler that closes on it, with more on the line. */
+internal fun startsInlineSpoiler(trimmedStart: String): Boolean =
+    trimmedStart.startsWith(">!") && trimmedStart.indexOf("!<", startIndex = 2) >= 0 &&
+        !isWholeLineSpoiler(trimmedStart)
 
 // ISSUE8_INLINE_REDDIT_MEDIA_V1: emotes sit in the line at about text height,
 // scaled from Reddit's own size (20x20 for most emotes).

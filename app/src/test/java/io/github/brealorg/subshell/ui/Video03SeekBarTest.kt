@@ -184,7 +184,7 @@ class Video03SeekBarTest {
         assertEquals("1:00 of 4:56", node.config.getOrNull(SemanticsProperties.StateDescription))
         val actions = node.config.getOrNull(SemanticsActions.CustomActions).orEmpty()
         assertEquals(listOf("Back 10 seconds", "Forward 10 seconds"), actions.map { it.label })
-        composeRule.runOnIdle { actions.forEach { it.action() } }
+        composeRule.runOnIdle { actions.forEach { val _ = it.action() } }
         assertEquals(listOf(-10_000L, 10_000L), recorded.seeks)
         assertEquals("0:00 of 0:09", videoTimelineStateDescription(-5L, 9_000L).s)
     }

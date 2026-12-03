@@ -179,21 +179,24 @@ internal class RedditChatMatrixReactionWriter(
                             participantUsername = participant,
                         )
                     }
-                    failed(
-                        kind = when {
-                            sessionRefused -> DirectChatReactionFailureKind.SESSION
-                            roomRefused || response.code == 404 -> DirectChatReactionFailureKind.ROOM
-                            else -> DirectChatReactionFailureKind.HTTP
-                        },
-                        statusCode = response.code,
-                    )
+                    when {
+                        sessionRefused -> failed(DirectChatReactionFailureKind.SESSION, response.code)
+                        roomRefused || response.code == 404 -> failed(DirectChatReactionFailureKind.ROOM, response.code)
+                        // CHATAUDIT01_AN_UNCONFIRMED_REACTION_IS_NEVER_SENT_AGAIN_V1: a server
+                        // error or a timeout may have stored it (as CHATSEND01 for messages).
+                        redditChatMatrixWriteMayHaveLanded(response.code) ->
+                            readBack(webToken, roomId, transactionId, target, key)
+                                ?: failed(DirectChatReactionFailureKind.OUTCOME_UNKNOWN, response.code)
+                        else -> failed(DirectChatReactionFailureKind.HTTP, response.code)
+                    }
                 } else {
                     val reactionEventId = parseObject(body)
                         ?.get("event_id")
                         ?.jsonPrimitive
                         ?.contentOrNull
                         ?.let(::redditChatMatrixRedactionEventIdOrNull)
-                        ?: return@use failed(DirectChatReactionFailureKind.PROTOCOL)
+                        ?: return@use readBack(webToken, roomId, transactionId, target, key)
+                            ?: failed(DirectChatReactionFailureKind.OUTCOME_UNKNOWN)
                     Log.d(REACTION_WRITE_LOG_TAG, "result=accepted")
                     AuthenticatedRedditDirectChatReactionResult.Accepted(
                         reactionEventId = reactionEventId,
@@ -204,8 +207,49 @@ internal class RedditChatMatrixReactionWriter(
             }
         } catch (_: IOException) {
             // The write may already have reached Matrix. Never blind-retry an unknown outcome.
-            failed(DirectChatReactionFailureKind.OUTCOME_UNKNOWN)
+            readBack(webToken, roomId, transactionId, target, key)
+                ?: failed(DirectChatReactionFailureKind.OUTCOME_UNKNOWN)
         }
+    }
+
+    /**
+     * CHATAUDIT01_AN_UNCONFIRMED_REACTION_IS_NEVER_SENT_AGAIN_V1: an answer that was lost is read
+     * back from the room's recent timeline by the transaction id (as the media writer does); null
+     * when it cannot be told.
+     */
+    private fun readBack(
+        token: String,
+        roomId: String,
+        transactionId: String,
+        target: String,
+        key: String,
+    ): AuthenticatedRedditDirectChatReactionResult.Accepted? {
+        val filter = """{"room":{"rooms":[${kotlinx.serialization.json.JsonPrimitive(roomId)}],"timeline":{"limit":30}}}"""
+        val url = MATRIX_BASE.newBuilder()
+            .addPathSegments("_matrix/client/v3/sync")
+            .addQueryParameter("timeout", "0")
+            .addQueryParameter("filter", filter)
+            .build()
+        val request = Request.Builder()
+            .url(url)
+            .header("Authorization", "Bearer $token")
+            .header("Accept", "application/json")
+            .get()
+            .build()
+        val eventId = try {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return null
+                redditChatMatrixEventIdForTransaction(response.body.redditChatMatrixTextWithinCap(), transactionId)
+            }
+        } catch (_: IOException) {
+            null
+        } ?: return null
+        Log.d(REACTION_WRITE_LOG_TAG, "result=read_back_found")
+        return AuthenticatedRedditDirectChatReactionResult.Accepted(
+            reactionEventId = eventId,
+            targetEventId = target,
+            key = key,
+        )
     }
 
     private fun parseObject(body: String): JsonObject? = runCatching {
@@ -279,3 +323,7 @@ internal fun redditChatMatrixReactionPayload(
         }
     }.toString()
 }
+
+/** CHATAUDIT01: a status after which a Matrix send may have been stored anyway. */
+internal fun redditChatMatrixWriteMayHaveLanded(statusCode: Int): Boolean =
+    statusCode in 500..599 || statusCode == 408 || statusCode == 421 || statusCode == 425

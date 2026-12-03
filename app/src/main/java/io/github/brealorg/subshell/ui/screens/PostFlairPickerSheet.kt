@@ -53,6 +53,18 @@ internal fun PostFlairPickerSheet(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(stringResource(R.string.scr_choose_post_flair), style = MaterialTheme.typography.headlineSmall)
+            // POSTMANAGEREVIEW01_A_FLAIR_CAN_BE_REMOVED_WITHOUT_TEMPLATES_V1: "No flair" shows
+            // whenever a flair is set, also where the community has no templates to pick.
+            if (onRemove != null && !required && selected != null) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    onClick = onRemove,
+                ) {
+                    Text(stringResource(R.string.scr_no_flair), modifier = Modifier.padding(14.dp), fontWeight = FontWeight.Medium)
+                }
+            }
             if (options.isEmpty()) {
                 Text(
                     if (required) stringResource(R.string.all_this_community_requires_flair_but_no_selectable)
@@ -60,16 +72,6 @@ internal fun PostFlairPickerSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
-                if (onRemove != null && !required && selected != null) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        onClick = onRemove,
-                    ) {
-                        Text(stringResource(R.string.scr_no_flair), modifier = Modifier.padding(14.dp), fontWeight = FontWeight.Medium)
-                    }
-                }
                 options.forEach { option ->
                     var editedText by remember(option.templateId, selected?.text) {
                         mutableStateOf(if (selected?.templateId == option.templateId) selected.text else option.text)

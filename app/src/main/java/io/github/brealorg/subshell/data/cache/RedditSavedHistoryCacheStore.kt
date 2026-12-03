@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.data.cache
 
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.RepositoryQueryKey
 import io.github.brealorg.subshell.data.network.reddit.RedditSavedHistoryItem
 import java.io.File
@@ -23,6 +24,9 @@ internal fun mergeRedditSavedHistoryItems(
 ): List<RedditSavedHistoryItem> =
     (existing + incoming).distinctBy(RedditSavedHistoryItem::fullname)
 
+/** Under noBackupFilesDir: the mixed Saved list, one folder per account (SAVEDAUDIT01). */
+internal const val SAVED_HISTORY_CACHE_DIRECTORY = "reddit-saved-history-v1"
+
 internal class RedditSavedHistoryCacheStore(
     private val directory: File,
     private val json: Json = Json {
@@ -38,8 +42,11 @@ internal class RedditSavedHistoryCacheStore(
     fun read(
         queryKey: RepositoryQueryKey,
     ): RedditSavedHistoryCacheSnapshot? {
-        val file = cacheFile(queryKey)
-        if (!file.isFile) return null
+        // SAVEDAUDIT01_LOGOUT_TAKES_THE_SAVED_LIST_V1: a file from before the per-account folders
+        // is still read; the next write moves it.
+        val file = cacheFile(queryKey).takeIf(File::isFile)
+            ?: legacyCacheFile(queryKey).takeIf(File::isFile)
+            ?: return null
 
         // CACHE03_SAVED_HISTORY_STORAGE_FAULTS_V1: a file this build cannot
         // read is removed, so it does not stay in the way of every append.
@@ -59,7 +66,7 @@ internal class RedditSavedHistoryCacheStore(
                     ?.takeIf(String::isNotEmpty),
             ).also { snapshot ->
                 if (seal.encrypts && !stored.startsWith(seal.currentPrefix)) {
-                    runCatching { write(queryKey, snapshot) }
+                    bestEffort { write(queryKey, snapshot) }
                 }
             }
         }.getOrElse {
@@ -77,6 +84,36 @@ internal class RedditSavedHistoryCacheStore(
         val snapshot = RedditSavedHistoryCacheSnapshot(
             items = items.distinctBy(RedditSavedHistoryItem::fullname),
             nextCursor = nextCursor?.trim()?.takeIf(String::isNotEmpty),
+        )
+        write(queryKey, snapshot)
+        return snapshot
+    }
+
+    /**
+     * SAVEDAUDIT01_A_REFRESH_KEEPS_THE_LOADED_TAIL_V1 (saved/history review 2026-12-01): a refresh
+     * put page 1 in place of every page shown from the cache, and the reader scrolled deep in the
+     * list was thrown back to the top. When page 1 ends on an item the cache holds, the cached
+     * items after it and the cached cursor stay; otherwise page 1 replaces the list.
+     */
+    @Synchronized
+    fun refresh(
+        queryKey: RepositoryQueryKey,
+        items: List<RedditSavedHistoryItem>,
+        nextCursor: String?,
+    ): RedditSavedHistoryCacheSnapshot {
+        val existing = read(queryKey)
+        val lastFresh = items.lastOrNull()?.fullname
+        val at = if (existing == null || lastFresh == null || nextCursor.isNullOrBlank()) {
+            -1
+        } else {
+            existing.items.indexOfFirst { it.fullname == lastFresh }
+        }
+        if (existing == null || at < 0) return replace(queryKey, items, nextCursor)
+        val fresh = items.mapTo(hashSetOf()) { it.fullname }
+        val snapshot = RedditSavedHistoryCacheSnapshot(
+            items = (items + existing.items.drop(at + 1).filterNot { it.fullname in fresh })
+                .distinctBy(RedditSavedHistoryItem::fullname),
+            nextCursor = existing.nextCursor,
         )
         write(queryKey, snapshot)
         return snapshot
@@ -114,6 +151,19 @@ internal class RedditSavedHistoryCacheStore(
         queryKey: RepositoryQueryKey,
     ) {
         cacheFile(queryKey).delete()
+        legacyCacheFile(queryKey).delete()
+    }
+
+    /**
+     * SAVEDAUDIT01_LOGOUT_TAKES_THE_SAVED_LIST_V1 (saved/history review 2026-12-01): logout removed
+     * the account's Room rows (MED4A) but its whole Saved list stayed in these files for good, and
+     * a later sign-in showed it first. Each account's files sit in their own folder, removed here;
+     * files from before the folders cannot be told apart and are removed too (they are only cache).
+     */
+    @Synchronized
+    fun removeAccount(accountStableId: String) {
+        File(directory, sha256(accountFolderToken(accountStableId))).deleteRecursively()
+        directory.listFiles { file -> file.isFile && file.name.endsWith(".json") }?.forEach(File::delete)
     }
 
     private fun write(
@@ -123,12 +173,13 @@ internal class RedditSavedHistoryCacheStore(
         // CACHE03_SAVED_HISTORY_STORAGE_FAULTS_V1: local storage faults are
         // IOExceptions, which the loader reports as STORAGE (retryable), not
         // as a Reddit protocol failure.
-        if (!directory.exists() && !directory.mkdirs()) {
+        val target = cacheFile(queryKey)
+        val folder = requireNotNull(target.parentFile)
+        if (!folder.exists() && !folder.mkdirs()) {
             throw IOException("Could not create saved history cache directory")
         }
-        val target = cacheFile(queryKey)
         val temp = File(
-            directory,
+            folder,
             ".${target.name}.${System.nanoTime()}.tmp",
         )
         val encoded = seal.seal(
@@ -154,6 +205,7 @@ internal class RedditSavedHistoryCacheStore(
                     throw IOException("Could not atomically replace saved history cache")
                 }
             }
+            legacyCacheFile(queryKey).takeIf { it != target }?.delete()
         } finally {
             temp.delete()
         }
@@ -161,10 +213,23 @@ internal class RedditSavedHistoryCacheStore(
 
     private fun cacheFile(
         queryKey: RepositoryQueryKey,
-    ): File = File(
-        directory,
-        sha256(queryKey.value) + ".json",
-    )
+    ): File {
+        val account = accountOfQueryKey(queryKey) ?: return legacyCacheFile(queryKey)
+        return File(File(directory, sha256(account)), sha256(queryKey.value) + ".json")
+    }
+
+    private fun legacyCacheFile(queryKey: RepositoryQueryKey): File =
+        File(directory, sha256(queryKey.value) + ".json")
+
+    /** The account token scopedToAccount put in front of the key ("account|source|id|…"). */
+    private fun accountOfQueryKey(queryKey: RepositoryQueryKey): String? {
+        val parts = queryKey.value.split('|', limit = 4)
+        return parts.getOrNull(2)?.takeIf { parts.size == 4 && parts[0] == "account" && it.isNotEmpty() }
+    }
+
+    /** As scopedToAccount writes the id into a key. */
+    private fun accountFolderToken(accountStableId: String): String =
+        accountStableId.trim().replace("%", "%25").replace("|", "%7c")
 
     private fun sha256(value: String): String =
         MessageDigest.getInstance("SHA-256")

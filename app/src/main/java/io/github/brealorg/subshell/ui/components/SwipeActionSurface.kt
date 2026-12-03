@@ -347,7 +347,8 @@ internal class SwipeOvershoot(
         performFling: suspend (Velocity) -> Velocity,
     ) {
         settle()
-        performFling(velocity)
+        // The row does not pass its leftover velocity on.
+        val _ = performFling(velocity)
     }
 
     /** Springs the overshoot back; it never waits for the row's own settle or return. */

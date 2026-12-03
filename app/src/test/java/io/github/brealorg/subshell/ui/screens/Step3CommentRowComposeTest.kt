@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.RedditCommentSort
 import io.github.brealorg.subshell.data.account.AccountSessionSource
 import io.github.brealorg.subshell.data.account.AccountSessionState
@@ -83,6 +84,7 @@ class Step3CommentRowComposeTest {
         state = AccountSessionState.CONNECTED,
         providerLabel = "Reddit",
     )
+    private val notices = io.github.brealorg.subshell.ui.error.ViewportErrorHostState()
     private val saves = mutableListOf<PostSaveRequest>()
     private val reports = mutableListOf<RedditContentReportRequest>()
 
@@ -107,7 +109,10 @@ class Step3CommentRowComposeTest {
         val post = state.posts.first()
         val coordinator = testVideoPlaybackCoordinator(context)
         composeRule.setContent {
-            CompositionLocalProvider(LocalVideoPlaybackCoordinator provides coordinator) {
+            CompositionLocalProvider(
+                LocalVideoPlaybackCoordinator provides coordinator,
+                io.github.brealorg.subshell.ui.error.LocalViewportErrorHostState provides notices,
+            ) {
                 PostScreen(
                     post = post,
                     state = state,
@@ -124,7 +129,7 @@ class Step3CommentRowComposeTest {
         }
         composeRule.waitForIdle()
         // A local profile's thread has no Reddit comments to scroll to.
-        runCatching {
+        bestEffort {
             composeRule.onAllNodes(hasScrollToKeyAction()).onFirst().performScrollToKey("comment:${comments.value.first().id}")
         }
         composeRule.waitForIdle()
@@ -159,7 +164,12 @@ class Step3CommentRowComposeTest {
         click(hasText("[deleted]", substring = true) and hasClickAction())
 
         assertEquals(routeBefore, state.currentNavigationRoute)
-        assertEquals(1, shown("Account unavailable"))
+        // COMMENTROWAUDIT01_THE_DELETED_ACCOUNT_NOTICE_GOES_AWAY_V1: a tray notice (was an
+        // inline card that stayed for the whole visit).
+        assertEquals(
+            io.github.brealorg.subshell.ui.UiText.Resource(io.github.brealorg.subshell.R.string.feed_account_unavailable),
+            notices.currentRequest?.presentation?.title,
+        )
     }
 
     @Test

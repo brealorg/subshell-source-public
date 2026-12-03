@@ -295,7 +295,7 @@ internal fun CrosspostCreateScreen(
                     if (ownerMatches && policy.postRequirementsStatus == ComposerPostRequirementsStatus.AUTHORIZATION_REQUIRED) {
                         TextButton(onClick = {
                             onInvalidateReview()
-                            onAuthorizeRequirements(state.activeAccountId)
+                            val _ = onAuthorizeRequirements(state.activeAccountId)
                         }) { Text(stringResource(R.string.scr_grant_access_to_posting_requirements)) }
                     }
                 }

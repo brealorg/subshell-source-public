@@ -33,6 +33,13 @@ internal class RedditAccountHistoryRequestCoordinator(
 ) {
     private val mutableUiState = MutableStateFlow(initialState)
     private var activeJob: Job? = null
+    // SAVEDAUDIT01_ANOTHER_TAB_LETS_A_HISTORY_LOAD_FINISH_V1 (saved/history review 2026-12-01): one
+    // coordinator serves every history tab; a tab change cancelled the other tab's load, and that
+    // tab asks for its automatic refresh only once, so it stayed empty or stale. A post-history
+    // load writes Room, which its tab reads, so it is left to finish for the same account.
+    private var activeJobKind: RedditAccountHistoryKind? = null
+    private var activeJobUser: Pair<String, String>? = null
+    private val finishingPostJobs = java.util.Collections.synchronizedSet(mutableSetOf<Job>())
     private var latestRequestId = 0L
 
     val uiState: StateFlow<RedditAccountHistoryUiState> = mutableUiState.asStateFlow()
@@ -172,7 +179,7 @@ internal class RedditAccountHistoryRequestCoordinator(
             it.matches(account, normalizedUsername, kind)
         }
         val requestId = nextRequestId()
-        activeJob?.cancel()
+        releaseOrCancelActiveJob(account, normalizedUsername, kind)
         mutableUiState.value = RedditAccountHistoryUiState(
             accountStableId = account,
             username = normalizedUsername,
@@ -244,10 +251,24 @@ internal class RedditAccountHistoryRequestCoordinator(
         )
     }
 
+    private fun releaseOrCancelActiveJob(account: String, username: String, kind: RedditAccountHistoryKind) {
+        val job = activeJob ?: return
+        val otherPostTab = activeJobKind?.isPostHistory == true && activeJobKind != kind &&
+            activeJobUser == (account to username)
+        if (otherPostTab && job.isActive) {
+            finishingPostJobs += job
+            job.invokeOnCompletion { finishingPostJobs -= job }
+        } else {
+            job.cancel()
+        }
+        activeJob = null
+    }
+
     fun cancelPending() {
         nextRequestId()
         activeJob?.cancel()
         activeJob = null
+        finishingPostJobs.toList().forEach(Job::cancel)
         followStoredHistoryJob?.cancel()
         followedHistory = null
     }
@@ -270,6 +291,8 @@ internal class RedditAccountHistoryRequestCoordinator(
             return
         }
 
+        activeJobKind = kind
+        activeJobUser = accountStableId to username
         activeJob = scope.launch {
             val result = try {
                 resolvedUpdater.synchronize(
@@ -344,6 +367,8 @@ internal class RedditAccountHistoryRequestCoordinator(
         }
 
         followStoredHistory(resolvedLoader, accountStableId, username, kind)
+        activeJobKind = kind
+        activeJobUser = accountStableId to username
         activeJob = scope.launch {
             if (
                 operation == RepositoryLoadOperation.REFRESH &&

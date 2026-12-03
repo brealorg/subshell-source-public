@@ -64,7 +64,7 @@ class RedditExport01SettingsRowComposeTest {
 
     @After
     fun tearDown() {
-        if (WorkManager.isInitialized()) WorkManager.getInstance(context).cancelUniqueWork(REDDIT_EXPORT_UNIQUE_WORK)
+        if (WorkManager.isInitialized()) WorkManager.getInstance(context).cancelUniqueWork(RedditDataExportScheduler.workName(me.stableId))
     }
 
     @Test
@@ -101,7 +101,7 @@ class RedditExport01SettingsRowComposeTest {
         composeRule.onNode(row).performSemanticsAction(SemanticsActions.OnClick)
         composeRule.waitForIdle()
 
-        val work = WorkManager.getInstance(context).getWorkInfosForUniqueWork(REDDIT_EXPORT_UNIQUE_WORK).get()
+        val work = WorkManager.getInstance(context).getWorkInfosForUniqueWork(RedditDataExportScheduler.workName(me.stableId)).get()
         assertEquals(1, work.size)
         assertEquals("Exporting your Reddit data", notices.currentRequest?.presentation?.title?.s)
     }

@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.data.cache
 
+import io.github.brealorg.subshell.bestEffort
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -109,7 +110,7 @@ class PrivateCache08HungKeystoreTest {
         val hanging = HangingCipher(SoftwareAesCipher(keyByte = 1))
         val seal = seal(hanging)
         // A background thread asks for the key first and holds the vault's lock while it waits.
-        val background = Thread({ runCatching { seal.seal("x", place) } }, "background")
+        val background = Thread({ bestEffort { seal.seal("x", place) } }, "background")
         background.start()
         Thread.sleep(100)
 
@@ -127,7 +128,7 @@ class PrivateCache08HungKeystoreTest {
     fun readsThatComeAfterTheFirstWaitDoNotWaitAgain() {
         val hanging = HangingCipher(SoftwareAesCipher(keyByte = 1))
         val seal = seal(hanging)
-        val background = Thread({ runCatching { seal.seal("x", place) } }, "background")
+        val background = Thread({ bestEffort { seal.seal("x", place) } }, "background")
         background.start()
         Thread.sleep(BoundedKeystoreCall.shortWaitMs + 150)
 
@@ -146,7 +147,7 @@ class PrivateCache08HungKeystoreTest {
         val hanging = HangingCipher(SoftwareAesCipher(keyByte = 1))
         val seal = seal(hanging)
         val (_, ms) = onTheCacheThread {
-            repeat(40) { runCatching { seal.open("e2:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", place) } }
+            repeat(40) { bestEffort { seal.open("e2:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", place) } }
         }
 
         assertTrue("40 failed reads took $ms ms (one wait of ${BoundedKeystoreCall.shortWaitMs} ms, not forty)", ms < 1_200)

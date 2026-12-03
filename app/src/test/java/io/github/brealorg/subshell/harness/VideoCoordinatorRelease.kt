@@ -1,6 +1,7 @@
 package io.github.brealorg.subshell.harness
 
 import android.content.Context
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.media.VideoPlaybackCoordinator
 import java.time.Duration
 import java.util.concurrent.atomic.AtomicBoolean
@@ -51,7 +52,7 @@ internal fun testVideoPlaybackCoordinator(context: Context): VideoPlaybackCoordi
     val finished = synchronized(liveTestCoordinators) {
         liveTestCoordinators.filter { it.application !== current }.also { liveTestCoordinators.removeAll(it) }
     }
-    finished.forEach { runCatching { it.coordinator.releaseWithoutHanging() } }
+    finished.forEach { bestEffort { it.coordinator.releaseWithoutHanging() } }
     return VideoPlaybackCoordinator(context).also { coordinator ->
         synchronized(liveTestCoordinators) { liveTestCoordinators += TestCoordinator(coordinator, current) }
     }

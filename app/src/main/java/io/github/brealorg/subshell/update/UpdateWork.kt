@@ -11,6 +11,7 @@ import androidx.work.PeriodicWorkRequest
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import io.github.brealorg.subshell.BuildConfig
+import io.github.brealorg.subshell.bestEffort
 import java.util.concurrent.TimeUnit
 
 // UPDATE07_RETURN_CHECK_AFTER_AN_HOUR_V1 (owner): a reader who comes back to
@@ -92,7 +93,7 @@ internal object UpdateCheckCoordinator {
             // LOW_UPDATE_WITHDRAWN_RELEASE_LEAVES_NO_OFFER_V1 (OCB-656): an
             // offer or notification for the withdrawn release goes too.
             UpdatePresentationCoordinator.withdrawAvailable()
-            runCatching { UpdateNotificationCenter.cancel(appContext) }
+            bestEffort { UpdateNotificationCenter.cancel(appContext) }
             return UpdateCheckOutcome.CHECKED
         }
 

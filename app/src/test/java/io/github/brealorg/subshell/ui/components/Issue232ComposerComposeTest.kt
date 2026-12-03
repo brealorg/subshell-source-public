@@ -227,7 +227,7 @@ class Issue232ComposerComposeTest {
 
         val layouts = mutableListOf<TextLayoutResult>()
         composeRule.onNodeWithText("Replying to u/bob · A post")
-            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { val _ = it(layouts) }
 
         assertTrue(layouts.isNotEmpty())
         assertNotEquals(FontFamily.Monospace, layouts.first().layoutInput.style.fontFamily)
@@ -240,7 +240,7 @@ class Issue232ComposerComposeTest {
 
         val layouts = mutableListOf<TextLayoutResult>()
         composeRule.onNode(hasSetTextAction())
-            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { val _ = it(layouts) }
         val shown = layouts.first().layoutInput.text
 
         assertEquals("say **this**", shown.text)

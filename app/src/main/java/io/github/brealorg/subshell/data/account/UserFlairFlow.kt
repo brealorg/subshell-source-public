@@ -82,6 +82,9 @@ data class UserFlairUiState(
     val failureDetails: FailureDetails? = null,
     val contentRevision: Long = 0L,
     val completionRevision: Long = 0L,
+    // FLAIRAUDIT01_AN_UNKNOWN_FLAIR_WRITE_IS_READ_BACK_V1: a write whose answer was lost
+    // keeps Apply off until Reddit's flair has been read again.
+    val outcomeUnknown: Boolean = false,
 ) {
     // ACCOUNT03_MATCHES_NEVER_THROW_V1: an id the normalizer refuses matches nothing.
     fun matches(account: String, community: String): Boolean =

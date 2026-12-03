@@ -168,7 +168,33 @@ data class Poll(
     val closesIn: String,
     val resultsVisible: Boolean = false,
     val isClosed: Boolean = false,
-)
+    // POLLAUDIT01_THE_TIME_LEFT_IS_COUNTED_WHEN_SHOWN_V1: Reddit's voting end; [closesIn]
+    // and [isClosed] were true when read, a cached poll counts from this instead.
+    val endEpochMillis: Long? = null,
+) {
+    fun closedAt(nowEpochMillis: Long): Boolean =
+        endEpochMillis?.let { it <= nowEpochMillis } ?: isClosed
+
+    /** The English timing code ("2d left", "Closed") at [nowEpochMillis]. */
+    fun timingAt(nowEpochMillis: Long): String =
+        endEpochMillis?.let { redditPollTimingLabel(nowEpochMillis, it) } ?: closesIn
+}
+
+internal fun redditPollTimingLabel(nowEpochMillis: Long, endEpochMillis: Long?): String {
+    if (endEpochMillis == null) return "Voting end unavailable"
+    val remainingMillis = endEpochMillis - nowEpochMillis
+    if (remainingMillis <= 0L) return "Closed"
+
+    val remainingSeconds = (remainingMillis + 999L) / 1_000L
+    return when {
+        remainingSeconds < 3_600L ->
+            "${((remainingSeconds + 59L) / 60L).coerceAtLeast(1L)}m left"
+        remainingSeconds < 86_400L ->
+            "${(remainingSeconds + 3_599L) / 3_600L}h left"
+        else ->
+            "${(remainingSeconds + 86_399L) / 86_400L}d left"
+    }
+}
 
 @Immutable
 data class InlineMedia(

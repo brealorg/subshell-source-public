@@ -2,6 +2,7 @@ package io.github.brealorg.subshell.ui.components
 
 import io.github.brealorg.subshell.R
 import androidx.compose.ui.res.stringResource
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.share.copySharedImage
 import android.content.Context
 import android.content.Intent
@@ -181,7 +182,7 @@ internal fun composerMediaAttachment(
     fallbackMimeType: String,
     sourceLinkUri: String? = null,
 ): ComposerMediaAttachment {
-    runCatching {
+    bestEffort {
         context.contentResolver.takePersistableUriPermission(
             uri,
             Intent.FLAG_GRANT_READ_URI_PERMISSION,

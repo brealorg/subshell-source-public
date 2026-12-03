@@ -221,7 +221,7 @@ def build_stage_a_command(
         args.notes_file,
         "--output",
         str(output),
-    ]
+    ] + (["--existing-only"] if getattr(args, "existing_only", False) else [])
 
 
 def build_stage_b_command(
@@ -367,16 +367,23 @@ def main() -> int:
         require_abs(Path(args.notes_file), "NOTES_FILE")
 
         if args.existing_only:
-            # Existing-only full replay is intentionally conservative. We only
-            # enter Stage A when the release already exists. Stage A itself
-            # still validates the exact remote asset set and will never
-            # overwrite an existing asset.
+            # RELEASETOOLREVIEW01_EXISTING_ONLY_NEVER_PUBLISHES_V1: a full
+            # replay with --existing-only checks what resume checks before any
+            # stage runs: the release exists and the site and the manifest
+            # have both moved past their bases, so Stage B has nothing to
+            # push. Stage A gets --existing-only too and stops on a missing
+            # asset instead of uploading it.
             record = parse_env(Path(args.release_record))
             version = record.get("VERSION_NAME")
-            if not version or not existing_release(
-                args.public_repo, f"v{version}"
-            ):
+            if not version:
                 fail("EXISTING_ONLY_RELEASE_NOT_PRESENT")
+            existing_only_resume_preflight(
+                promotion_state={"TAG": f"v{version}"},
+                public_repo=args.public_repo,
+                public_main_before=args.public_main_before,
+                pages_repo=args.pages_repo,
+                pages_main_before=args.pages_main_before,
+            )
 
         command_a = build_stage_a_command(
             tool_root=tool_root,

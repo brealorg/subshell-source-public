@@ -67,8 +67,10 @@ internal class CommunityAccessCoordinator(
         isExcluded: (String) -> Boolean,
     ) {
         val picker = randomPicker ?: return
-        picker.keepOnly(account)
+        // SEC319REVIEW01_A_LATE_PREFILL_LEAVES_THE_ACTIVE_ACCOUNTS_POOL_V1: a request for an
+        // account no longer active drops nothing (it dropped the active account's pool).
         if (activeAccountId() != account) return
+        picker.keepOnly(account)
         picker.prefill(account, kind, isExcluded, ContentLanguages::hidesCommunity)
     }
 

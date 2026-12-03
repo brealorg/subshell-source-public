@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.ui.app
 
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.ui.UiText
 import io.github.brealorg.subshell.R
 import android.content.Context
@@ -54,7 +55,7 @@ internal fun takeCrashesToOffer(
     crashStore: CrashRecordStore = CrashRecordStore(context),
     diagnosticStore: DiagnosticEventStore = DiagnosticEventStore(context),
 ): List<CrashRecord> {
-    runCatching { recordProcessExitReasons(context, crashStore) }
+    bestEffort { recordProcessExitReasons(context, crashStore) }
     val fresh = crashStore.takeUnacknowledged()
     fresh.forEach { record -> diagnosticStore.record(DiagnosticEvents.appStoppedUnexpectedly(record)) }
     return fresh

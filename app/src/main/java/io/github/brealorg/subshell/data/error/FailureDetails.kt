@@ -86,7 +86,10 @@ fun NetworkResult<*>.failureDetailsOrNull(): FailureDetails? = when (this) {
     is NetworkResult.Success -> null
     is NetworkResult.HttpFailure -> FailureDetails(
         httpStatusCode = statusCode.takeIf(::isHttpStatusCodeInRange),
-        retryAfterMs = metadata.retryAfterMs?.coerceAtLeast(0L),
+        // NETAUDIT01_A_RATE_LIMITED_READ_SAYS_HOW_LONG_V1 (network review 2026-12-01): Reddit often
+        // sends only its rate window (x-ratelimit-reset); through the write helper
+        // (LOW_ERROR_RATE_WINDOW_ONLY_FOR_429_V1), it is a "retry after" only for a 429.
+        retryAfterMs = redditWriteRetryAfterMs(metadata, rateLimited = statusCode == 429)?.coerceAtLeast(0L),
         retryable = retryable,
         // ISSUE211_FORBIDDEN_REASON_IS_READ_V1
         providerCode = SafeFailureText.fromUntrusted(providerReason),

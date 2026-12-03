@@ -190,6 +190,43 @@ with tempfile.TemporaryDirectory() as temp_dir:
     path.write_text("A=1\nA=2\n")
     expect_error(lambda: module.parse_env_record(path), "DUPLICATE_KEY")
 
+# RELEASETOOLREVIEW01_EXISTING_ONLY_NEVER_PUBLISHES_V1: --existing-only never
+# creates the release or uploads an asset it lacks; without it a missing asset
+# is still completed.
+remote_calls: list[str] = []
+module.release_create = lambda **kw: remote_calls.append("create")
+module.release_upload_missing = lambda **kw: remote_calls.append("upload") or sorted(kw["missing"])
+
+
+def reconcile(payload, existing_only):
+    module.gh_release_payload = lambda repo, tag: payload
+    return module.reconcile_release(
+        repo="brealorg/subshell",
+        tag="v0.80.0-beta.1",
+        public_target="3" * 40,
+        title="Subshell 0.80.0-beta.1",
+        notes_file=Path("/tmp/notes.md"),
+        assets={},
+        expected_assets=expected,
+        existing_only=existing_only,
+    )
+
+
+expect_error(lambda: reconcile(None, True), "EXISTING_ONLY_RELEASE_NOT_PRESENT")
+expect_error(lambda: reconcile(payload_missing, True), "REMOTE_MISSING_ASSETS_")
+assert remote_calls == [], remote_calls
+assert reconcile(payload_exact, True) == (False, True, [])
+assert remote_calls == [], remote_calls
+assert reconcile(payload_missing, False) == (False, True, sorted([names[1], names[2]]))
+assert remote_calls == ["upload"], remote_calls
+assert reconcile(None, False)[0] is True
+assert remote_calls == ["upload", "create"], remote_calls
+
+# RELEASETOOLREVIEW01_BUILD_TOOLS_SORT_BY_NUMBER_V1: 36.1.0 is newer than 9.0.0.
+assert sorted(["9.0.0", "36.1.0", "35.0.1"], key=module._natural_key)[-1] == "36.1.0"
+
+print("PASS=RELEASETOOLREVIEW01_EXISTING_ONLY_NEVER_CREATES_OR_UPLOADS")
+print("PASS=RELEASETOOLREVIEW01_BUILD_TOOLS_SORT_BY_NUMBER")
 print("PASS=RELEASETOOL02A_CANONICAL_PUBLIC_ASSET_NAMES")
 print("PASS=RELEASETOOL02A_PRIVATE_PUBLIC_TOPOLOGY")
 print("PASS=RELEASETOOL02A_EXPLICIT_IMMUTABLE_PUBLIC_TARGET")

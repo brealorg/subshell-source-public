@@ -67,6 +67,6 @@ class Issue2CrosspostRedditLinkRoutingPolicyTest {
         assertTrue(media.contains("state.openRedditTarget("))
         assertTrue(media.contains("state.openMedia("))
         assertTrue(media.contains("onLinkClick = ::openCrosspostBodyLink"))
-        assertTrue(media.contains("runCatching { uriHandler.openUri(rawUrl) }"))
+        assertTrue(media.contains("bestEffort { uriHandler.openUri(rawUrl) }"))
     }
 }

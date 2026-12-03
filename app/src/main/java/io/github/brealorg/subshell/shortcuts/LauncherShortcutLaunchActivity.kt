@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Bundle
 import io.github.brealorg.subshell.EXTRA_EXTERNAL_LAUNCH_TOKEN
 import io.github.brealorg.subshell.ExternalLaunchToken
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.externalLaunchForward
 
 /**
@@ -20,7 +21,7 @@ class LauncherShortcutLaunchActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         intent?.let { source ->
-            runCatching { startActivity(launcherShortcutForward(this, source)) }
+            bestEffort { startActivity(launcherShortcutForward(this, source)) }
         }
         finish()
     }

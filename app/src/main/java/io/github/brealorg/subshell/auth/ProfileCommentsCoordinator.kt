@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.auth
 
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.account.RedditAccountHistoryUiFailureKind
 import io.github.brealorg.subshell.data.auth.AuthBrowserLaunchResult
 import io.github.brealorg.subshell.data.auth.AuthCapabilityAuthorizationFailureKind
@@ -114,7 +115,7 @@ internal class ProfileCommentsCoordinator(
         } catch (cancelled: CancellationException) {
             // PROFILEAUDIT01_A_CANCELLED_AUTHORIZATION_START_IS_RETHROWN_V1: the screen or account
             // went away; nothing is left waiting and no sign-in failure is shown.
-            runCatching {
+            bestEffort {
                 authorizer.cancelPendingAuthorization(
                     owner = AuthCapabilityAuthorizationOwner.PROFILE_HISTORY,
                     contextKey = contextKey,
@@ -130,7 +131,7 @@ internal class ProfileCommentsCoordinator(
             )
             throw cancelled
         } catch (_: Exception) {
-            runCatching {
+            bestEffort {
                 authorizer.cancelPendingAuthorization(
                     owner = AuthCapabilityAuthorizationOwner.PROFILE_HISTORY,
                     contextKey = contextKey,

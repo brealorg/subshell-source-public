@@ -59,7 +59,10 @@ internal enum class UpdateApkFailure(@androidx.annotation.StringRes val messageR
 }
 
 internal class UpdateApkDownloader(
-    callFactory: Call.Factory = io.github.brealorg.subshell.data.network.SubshellNetworkTransport.sharedCallFactory,
+    // NETAUDIT01_THE_UPDATE_DOWNLOAD_HAS_NO_WHOLE_CALL_LIMIT_V1 (network review 2026-12-01): the
+    // shared client's 30 s call timeout covers the body too, so a 9 MB APK below ~300 KB/s never
+    // finished; the media read client (MEDIA06) has only the idle (read) timeout.
+    callFactory: Call.Factory = io.github.brealorg.subshell.data.network.SubshellNetworkTransport.mediaReadCallFactory,
     private val maxBytes: Long = UPDATE_MAX_APK_BYTES,
 ) {
     // Redirects are followed here, one host check at a time.

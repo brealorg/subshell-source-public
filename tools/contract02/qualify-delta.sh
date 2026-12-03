@@ -164,11 +164,17 @@ PREDECESSOR_FAILURES="$(summary_value PREDECESSOR_FAILURES)"
 RELEASE_BLOCKING_FAILURES="$(summary_value RELEASE_BLOCKING_FAILURES)"
 CONTRACT_GATE="$(summary_value RELEASE_GATE)"
 
+# RELEASETOOLREVIEW01_THE_WARNING_COUNT_COMES_FROM_A_REAL_COMPILE_V1: an
+# UP-TO-DATE Kotlin compile prints no warnings, so a source root with earlier
+# build output would count 0 whatever the code says. The compiles are rerun,
+# as the land does.
 set +e
 ./gradlew \
     --offline \
     --no-daemon \
     --no-configuration-cache \
+    :app:compileDebugKotlin --rerun \
+    :app:compileDebugUnitTestKotlin --rerun \
     :app:testDebugUnitTest \
     >"$UNIT_LOG" 2>&1
 UNIT_RC=$?

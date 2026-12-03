@@ -3,6 +3,7 @@ package io.github.brealorg.subshell.backup
 import android.content.ContentResolver
 import android.net.Uri
 import android.util.JsonWriter
+import io.github.brealorg.subshell.bestEffort
 import java.io.StringWriter
 
 /**
@@ -143,7 +144,7 @@ class SettingsBackupVault internal constructor(
         documents
             .filter { document -> TEMPORARY_MARKER in document.name }
             .filter { document -> document.lastModifiedEpochMillis in 1 until cutoff }
-            .forEach { document -> runCatching { folder.delete(document) } }
+            .forEach { document -> bestEffort { folder.delete(document) } }
     }
 
     private fun encodeManifest(snapshots: List<SettingsSnapshot>, generatedAtEpochMillis: Long): String {

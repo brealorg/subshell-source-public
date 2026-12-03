@@ -21,7 +21,7 @@ matter most.
 | account | 193 | A signed-in Reddit account on this phone. | konto | cuenta |
 | moderator | 105 | A community's moderator ("mod" in compounds below). | moderator | moderador, moderaci |
 | hidden, hide | 88 | Hidden from the reader's lists (local or on Reddit). | skjul, skjult | ocult |
-| video | 87 |  | video | video |
+| video | 87 |  | video | vídeo |
 | saved | 81 | A post or comment the reader saved on Reddit (Saved list). | lagre, lagret | guard |
 | reply, replies | 72 | An answer to a comment or message. | svar | respuesta, respond |
 | feed | 69 | A list of posts (Home, Popular, a community). | feed | feed |
@@ -33,14 +33,14 @@ matter most.
 | backup | 55 | Subshell's settings backup file. | sikkerhetskopi | copia de seguridad, copias de seguridad |
 | remove | 53 | A moderator removing a post or comment; also removing an item from a list. | fjern | quit, quít, elimin |
 | message | 52 | A private message or chat message. | melding | mensaje |
-| flair | 49 | Reddit's label on a post or user. Many languages keep "flair". nb: never inflected ("denne flair"). | flair | flair |
+| flair | 49 | Reddit's label on a post or user. Many languages keep "flair". nb: never inflected ("denne flair"). | flair | etiqueta |
 | sign in, sign-in | 49 | Logging in to Reddit. | logg, innlogging | sesión |
-| Reddit returned | 49 | Start of many error messages: what Reddit's server answered. | Reddit sendte | Reddit respondió |
+| Reddit returned | 49 | Start of many error messages: what Reddit's server answered. | Reddit sendte | regres |
 | image | 47 |  | bilde | imagen, imágenes |
 | chat, conversation | 44 | Reddit chat (direct messages). | chat, samtale | chat, conversaci |
 | You | 42 | The tab with the reader's own profile and lists. | Du | Tú |
 | users, people | 40 | People found by search, or users in a community. nb: never "personer". | bruker | usuario |
-| report | 39 | Reporting a post or comment to moderators. | rapport | denuncia, denunci |
+| report | 39 | Reporting a post or comment to moderators. | rapport | report |
 | NSFW | 39 | Not safe for work. Keep "NSFW". | NSFW | NSFW |
 | profile | 39 | A Reddit user's profile page. | profil | perfil |
 | Modmail | 38 | Reddit's moderator mail. Keep "Modmail". | Modmail | Modmail |
@@ -50,7 +50,7 @@ matter most.
 | draft | 29 | Unsent text kept for later. | utkast | borrador |
 | New | 27 | The sort order "New" (newest first) and "new" posts. | ny, nye | nuev |
 | Wiki | 26 | A community's wiki pages. | wiki | wiki |
-| Client ID | 26 | The Reddit app id the reader sets up once. Keep "Client ID". | Client ID | Client ID |
+| Client ID | 26 | The Reddit app id the reader sets up once. Keep "Client ID" (es-419 translates it: the proofreader's choice in #299). | Client ID | ID de Cliente |
 | All | 25 | The feed r/all, and "all" in general. | alle | Todo, todas, todos |
 | crosspost | 22 | Sharing a post into another community. | krysspost | crosspost |
 | vote, upvote, downvote | 20 | Reddit's voting. | stem | vot |

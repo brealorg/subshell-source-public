@@ -46,6 +46,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.brealorg.subshell.R
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.communityposts.CommunityActivityEntry
 import io.github.brealorg.subshell.communityposts.CommunityActivityStore
 import io.github.brealorg.subshell.communityposts.CommunityPostNotificationCenter
@@ -53,6 +54,7 @@ import io.github.brealorg.subshell.communityposts.CommunityStream
 import io.github.brealorg.subshell.inbox.CommunityActivityGroup
 import io.github.brealorg.subshell.inbox.CommunityActivityRules
 import io.github.brealorg.subshell.inbox.communityActivityGroups
+import io.github.brealorg.subshell.inbox.communityActivityReadElsewhere
 import io.github.brealorg.subshell.inbox.isRead
 import io.github.brealorg.subshell.ui.SubshellState
 import io.github.brealorg.subshell.ui.components.CommunityAvatar
@@ -67,7 +69,11 @@ import kotlinx.coroutines.withContext
  * store changes in this process or the app comes back (a check may have run).
  */
 @Composable
-internal fun rememberCommunityActivityGroups(state: SubshellState): List<CommunityActivityGroup> {
+internal fun rememberCommunityActivityGroups(
+    state: SubshellState,
+    /** Only one caller (the app's badge, always composed) writes read state back to the store. */
+    keepsReadState: Boolean = false,
+): List<CommunityActivityGroup> {
     val context = LocalContext.current.applicationContext
     val account = state.activeAccountId
     val authenticated = state.activeAccountIsAuthenticated
@@ -92,6 +98,27 @@ internal fun rememberCommunityActivityGroups(state: SubshellState): List<Communi
         isCommunityHidden = state::isCommunityHidden,
         readPostIds = readPostIds,
     )
+    if (keepsReadState && authenticated) {
+        val readNow = communityActivityReadElsewhere(
+            entries = entries,
+            readPostIds = readPostIds,
+            openedCommentId = state.activeFeedPostRoute?.focusedCommentId,
+        )
+        val readIds = readNow.map { it.thingId }
+        LaunchedEffect(account, readIds) {
+            if (readNow.isEmpty()) return@LaunchedEffect
+            val (comments, posts) = readNow.partition { it.stream == CommunityStream.COMMENTS }
+            // A comment opened from its notification: its notification goes too.
+            markCommunityActivityRead(context, account, comments)
+            if (posts.isNotEmpty()) {
+                withContext(Dispatchers.IO) {
+                    bestEffort {
+                        CommunityActivityStore(context).markRead(account, posts.map { it.thingId }, System.currentTimeMillis())
+                    }
+                }
+            }
+        }
+    }
     return communityActivityGroups(entries, rules)
 }
 
@@ -103,11 +130,12 @@ internal suspend fun markCommunityActivityRead(
 ) {
     if (entries.isEmpty()) return
     withContext(Dispatchers.IO) {
-        runCatching {
-            CommunityActivityStore(context.applicationContext)
-                .markRead(accountStableId, entries.map { it.thingId }, System.currentTimeMillis())
-        }
-        entries.forEach { entry -> CommunityPostNotificationCenter.cancelEntry(context, accountStableId, entry) }
+        val now = System.currentTimeMillis()
+        val store = CommunityActivityStore(context.applicationContext)
+        // POSTMENTION02_ONE_POST_IS_READ_EVERYWHERE_V1: a mention and the same post's new-post row.
+        val all = runCatching { store.samePostEntries(accountStableId, entries, now) }.getOrDefault(entries)
+        bestEffort { store.markRead(accountStableId, all.map { it.thingId }, now) }
+        all.forEach { entry -> CommunityPostNotificationCenter.cancelEntry(context, accountStableId, entry) }
     }
 }
 
@@ -116,15 +144,33 @@ internal fun communityActivityTitle(group: CommunityActivityGroup, communityLabe
     when (group.stream) {
         CommunityStream.POSTS -> pluralStringResource(R.plurals.activity_community_new_posts, group.entries.size, group.entries.size, communityLabel)
         CommunityStream.COMMENTS -> pluralStringResource(R.plurals.activity_community_new_comments, group.entries.size, group.entries.size, communityLabel)
+        // POSTMENTION01_A_POST_THAT_NAMES_YOU_IS_FOUND_V1; POSTMENTION02_A_MENTION_SAYS_WHO_V1: one
+        // names its author; POSTMENTION03_ACTIVITY_LABELS_FOLLOW_THE_READERS_STYLE_V1: the label
+        // style the other rows use (subredditLabel shows a profile's u_name as u/name).
+        CommunityStream.MENTIONS -> pluralStringResource(
+            R.plurals.activity_post_mentions,
+            group.entries.size,
+            group.entries.size,
+            communityLabel,
+            "u/${group.entries.first().author}",
+        )
     }
 
 /** What a row or a sheet line says about one entry: the notification's rules (no NSFW title). */
 @Composable
-internal fun communityActivityEntryText(entry: CommunityActivityEntry): String = when (entry.stream) {
+internal fun communityActivityEntryText(entry: CommunityActivityEntry, withAuthor: Boolean = true): String = when (entry.stream) {
     CommunityStream.POSTS -> when {
         entry.nsfw -> stringResource(R.string.notif_community_nsfw_post_title_hidden)
         entry.title.isBlank() -> stringResource(R.string.notif_community_post_without_title)
         else -> entry.title
+    }
+    CommunityStream.MENTIONS -> {
+        val title = when {
+            entry.nsfw -> stringResource(R.string.notif_community_nsfw_post_title_hidden)
+            entry.title.isBlank() -> stringResource(R.string.notif_community_post_without_title)
+            else -> entry.title
+        }
+        if (withAuthor) stringResource(R.string.activity_post_mention_by, "u/${entry.author}", title) else title
     }
     CommunityStream.COMMENTS -> when {
         entry.nsfw -> stringResource(R.string.notif_community_nsfw_comment_text_hidden)
@@ -207,7 +253,10 @@ internal fun CommunityActivityRow(
             },
             supportingContent = {
                 Text(
-                    group.entries.take(3).map { communityActivityEntryText(it) }.joinToString(" · "),
+                    // POSTMENTION02_A_MENTION_SAYS_WHO_V1: one mention names its author in the title.
+                    group.entries.take(3)
+                        .map { communityActivityEntryText(it, withAuthor = group.entries.size > 1) }
+                        .joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -259,7 +308,12 @@ internal fun CommunityActivityGroupSheet(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         },
-                        supportingContent = { Text("u/${entry.author}", maxLines = 1) },
+                        // POSTMENTION02_A_MENTION_SAYS_WHO_V1: a mention's line already names its author.
+                        supportingContent = if (entry.stream == CommunityStream.MENTIONS) {
+                            null
+                        } else {
+                            { Text("u/${entry.author}", maxLines = 1) }
+                        },
                     )
                 }
             }

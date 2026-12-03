@@ -1,6 +1,5 @@
 package io.github.brealorg.subshell.ui.screens
 
-import io.github.brealorg.subshell.ui.UiText
 import io.github.brealorg.subshell.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.Crossfade
@@ -9,7 +8,6 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -61,8 +59,6 @@ internal fun AppearanceSettingsPreview(
     codeFont: CodeFont,
     reduceMotion: Boolean,
     modifier: Modifier = Modifier,
-    // APPEARANCE01_THE_PREVIEW_SCROLLS_AWAY_V1: without the title, text and badge row.
-    compact: Boolean = false,
 ) {
     var motionAtEnd by remember { mutableStateOf(false) }
 
@@ -92,32 +88,8 @@ internal fun AppearanceSettingsPreview(
                 modifier = Modifier.padding(horizontal = 13.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (!compact) Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
-                    ) {
-                        Text(
-                            stringResource(R.string.all_live_preview),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Text(
-                            stringResource(R.string.all_theme_voting_code_typeface_and_motion_tap),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    AppearanceStateBadge(
-                        themeMode = themeMode,
-                        reduceMotion = reduceMotion,
-                        pureBlack = pureBlack,
-                    )
-                }
-
+                // APPEARANCE01_THE_PREVIEW_SCROLLS_AWAY_V1: no title, text or badge row above it.
+                // APPEARANCEREVIEW01_THE_PREVIEW_HAS_NO_NEVER_DRAWN_BRANCH_V1: that row is gone.
                 SubshellTheme(
                     mode = themeMode,
                     dynamicColor = dynamicColor,
@@ -138,34 +110,6 @@ internal fun AppearanceSettingsPreview(
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun AppearanceStateBadge(
-    themeMode: ThemeMode,
-    reduceMotion: Boolean,
-    pureBlack: Boolean = false,
-) {
-    Surface(
-        shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            horizontalAlignment = Alignment.End,
-        ) {
-            Text(
-                // LOWUX3_PREVIEW_BADGE_NAMES_PURE_BLACK_V1 (OCB-255)
-                appearanceThemeLabel(themeMode, pureBlack, isSystemInDarkTheme()).asString(),
-                style = MaterialTheme.typography.labelLarge,
-            )
-            Text(
-                if (reduceMotion) stringResource(R.string.all_reduced_motion) else stringResource(R.string.all_motion_on),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
@@ -415,18 +359,6 @@ private fun AppearanceMotionTrack(
         }
     }
 }
-
-internal fun appearanceThemeLabel(
-    mode: ThemeMode,
-    pureBlack: Boolean = false,
-    systemDark: Boolean = false,
-): UiText = UiText.Resource(
-    when (mode) {
-        ThemeMode.SYSTEM -> if (pureBlack && systemDark) R.string.set_theme_system_pure_black else R.string.set_theme_system
-        ThemeMode.LIGHT -> R.string.set_theme_light
-        ThemeMode.DARK -> if (pureBlack) R.string.set_theme_pure_black else R.string.set_theme_dark
-    },
-)
 
 internal fun appearanceMotionTargetX(
     atEnd: Boolean,

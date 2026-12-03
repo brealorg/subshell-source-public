@@ -240,7 +240,7 @@ class Step3MatrixMediaWriterTest {
     }
 
     @Test
-    fun aMatrixUserOfAnotherAccountDropsTheTokenBeforeAnythingIsUploaded() {
+    fun aMatrixUserOfAnotherAccountStopsBeforeAnythingIsUploadedAndKeepsItsToken() {
         fixture.respond = { request ->
             val path = decode(request.path)
             when {
@@ -252,7 +252,8 @@ class Step3MatrixMediaWriterTest {
         val failed = send() as AuthenticatedRedditMessageReplyResult.Failed
 
         assertEquals(MessageReplyFailureKind.CHAT_SESSION_REQUIRED, failed.kind)
-        assertEquals(listOf<String?>(fixture.webToken), fixture.invalidatedTokens.toList())
+        // CHATAUDIT01_ANOTHER_ACCOUNTS_TOKEN_IS_LEFT_ALONE_V1: the token is the other account's.
+        assertEquals(emptyList<String?>(), fixture.invalidatedTokens.toList())
         assertEquals(1, fixture.requests.size)
     }
 

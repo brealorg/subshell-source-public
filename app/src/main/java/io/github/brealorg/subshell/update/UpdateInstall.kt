@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.update
 
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.ui.UiText
 import io.github.brealorg.subshell.R
 import androidx.compose.ui.res.stringResource
@@ -235,7 +236,7 @@ internal object UpdateInstallCoordinator {
             val installer = context.packageManager.packageInstaller
             installer.mySessions.forEach { info ->
                 abandonedSessions.add(info.sessionId)
-                runCatching { installer.abandonSession(info.sessionId) }
+                bestEffort { installer.abandonSession(info.sessionId) }
             }
         } catch (_: Exception) {
             // Android would not list them; the new session goes ahead as before.
@@ -312,7 +313,7 @@ internal fun commitUpdateInstall(context: Context, apk: File): Int {
         }
         return sessionId
     } catch (failure: Exception) {
-        runCatching { installer.abandonSession(sessionId) }
+        bestEffort { installer.abandonSession(sessionId) }
         throw failure
     }
 }

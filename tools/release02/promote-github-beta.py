@@ -118,7 +118,7 @@ def git_value(root: Path, *args: str) -> str:
 
 
 def _natural_key(value: str) -> list[object]:
-    parts = re.split(r"(\\d+)", value)
+    parts = re.split(r"(\d+)", value)
     return [int(part) if part.isdigit() else part for part in parts]
 
 
@@ -556,6 +556,55 @@ def write_state(
     return path
 
 
+def reconcile_release(
+    *,
+    repo: str,
+    tag: str,
+    public_target: str,
+    title: str,
+    notes_file: Path,
+    assets: dict[str, Path],
+    expected_assets: dict[str, tuple[str, int]],
+    existing_only: bool,
+) -> tuple[bool, bool, list[str]]:
+    """Create the release or complete its assets; existing-only does neither."""
+    payload = gh_release_payload(repo, tag)
+    release_created = False
+    release_reused = False
+    uploaded_assets: list[str] = []
+
+    if payload is None:
+        if existing_only:
+            fail("EXISTING_ONLY_RELEASE_NOT_PRESENT")
+        release_create(
+            repo=repo,
+            tag=tag,
+            public_target=public_target,
+            title=title,
+            notes_file=notes_file,
+            assets=assets,
+        )
+        release_created = True
+    else:
+        release_reused = True
+        missing = verify_release_payload(
+            payload,
+            tag=tag,
+            title=title,
+            public_target=public_target,
+            expected_assets=expected_assets,
+            allow_missing_assets=not existing_only,
+        )
+        if missing:
+            uploaded_assets = release_upload_missing(
+                repo=repo,
+                tag=tag,
+                missing=missing,
+                assets=assets,
+            )
+    return release_created, release_reused, uploaded_assets
+
+
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser()
     p.add_argument("--release-record", required=True)
@@ -565,6 +614,9 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--title", required=True)
     p.add_argument("--notes-file", required=True)
     p.add_argument("--output", required=True)
+    # RELEASETOOLREVIEW01_EXISTING_ONLY_NEVER_PUBLISHES_V1: verify the release
+    # that is already there; never create it or upload a missing asset.
+    p.add_argument("--existing-only", action="store_true")
     return p
 
 
@@ -652,38 +704,16 @@ def main() -> int:
     verify_public_target(args.repo, args.public_target)
     verify_private_source_not_public(args.repo, record["SOURCE_COMMIT"])
 
-    payload = gh_release_payload(args.repo, tag)
-    release_created = False
-    release_reused = False
-    uploaded_assets: list[str] = []
-
-    if payload is None:
-        release_create(
-            repo=args.repo,
-            tag=tag,
-            public_target=args.public_target,
-            title=args.title,
-            notes_file=notes_file,
-            assets=assets,
-        )
-        release_created = True
-    else:
-        release_reused = True
-        missing = verify_release_payload(
-            payload,
-            tag=tag,
-            title=args.title,
-            public_target=args.public_target,
-            expected_assets=expected_assets,
-            allow_missing_assets=True,
-        )
-        if missing:
-            uploaded_assets = release_upload_missing(
-                repo=args.repo,
-                tag=tag,
-                missing=missing,
-                assets=assets,
-            )
+    release_created, release_reused, uploaded_assets = reconcile_release(
+        repo=args.repo,
+        tag=tag,
+        public_target=args.public_target,
+        title=args.title,
+        notes_file=notes_file,
+        assets=assets,
+        expected_assets=expected_assets,
+        existing_only=args.existing_only,
+    )
 
     final_payload = gh_release_payload(args.repo, tag)
     if final_payload is None:

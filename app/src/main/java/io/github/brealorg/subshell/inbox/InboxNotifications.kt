@@ -11,6 +11,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import io.github.brealorg.subshell.bestEffort
 import java.security.MessageDigest
 import java.util.UUID
 import io.github.brealorg.subshell.MainActivity
@@ -830,7 +831,7 @@ internal object InboxNotificationCenter {
             PostedNotificationKind.INBOX -> "inbox_notification_post"
             PostedNotificationKind.MODMAIL -> "modmail_notification_post"
         }
-        runCatching {
+        bestEffort {
             DiagnosticEventStore(context).recordNotificationPostFailure(
                 scopeKey = scopeKey,
                 details = details,

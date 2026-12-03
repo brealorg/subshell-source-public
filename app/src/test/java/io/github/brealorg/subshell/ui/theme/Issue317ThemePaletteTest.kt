@@ -1,5 +1,11 @@
 package io.github.brealorg.subshell.ui.theme
 
+import io.github.brealorg.subshell.backup.SettingsSnapshot
+import io.github.brealorg.subshell.backup.SettingsSnapshotCodec
+import io.github.brealorg.subshell.backup.SnapshotKind
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import io.github.brealorg.subshell.ui.SubshellSettings
@@ -89,7 +95,7 @@ class Issue317ThemePaletteTest {
     }
 
     @Test
-    fun theChoicesAreBackedUpAndAnOlderBackupGivesTodaysLook() {
+    fun theChoicesAreBackedUpAndAnOlderBackupLeavesThemUnchanged() {
         val chosen = SubshellSettings(
             dynamicColor = false,
             themeColour = ThemeColour.GREEN,
@@ -100,17 +106,44 @@ class Issue317ThemePaletteTest {
         assertEquals("GREEN", stored[SubshellSettings.THEME_COLOUR])
         assertEquals(chosen, SubshellSettings.fromStorageMap(stored))
 
+        // An install that never chose reads today's look.
         val older = stored - setOf(SubshellSettings.THEME_COLOUR, SubshellSettings.THEME_STYLE, SubshellSettings.THEME_CONTRAST)
-        val restored = SubshellSettings.fromStorageMap(older)
-        assertEquals(ThemeColour.SUBSHELL, restored.themeColour)
-        assertEquals(ThemeStyle.TONAL_SPOT, restored.themeStyle)
-        assertEquals(ThemeContrast.SYSTEM, restored.themeContrast)
+        val unset = SubshellSettings.fromStorageMap(older)
+        assertEquals(ThemeColour.SUBSHELL, unset.themeColour)
+        assertEquals(ThemeStyle.TONAL_SPOT, unset.themeStyle)
+        assertEquals(ThemeContrast.SYSTEM, unset.themeContrast)
+
+        // THEMEAUDIT01 (theme review, 2026-12-01): restoring a backup from before #317 says
+        // nothing about the theme, so the reader's current choices stay (BACKUP07).
+        val encoded = Json.parseToJsonElement(SettingsSnapshotCodec.encode(snapshot(SubshellSettings()))).jsonObject
+        val settings = encoded.getValue("settings").jsonObject
+        val olderBackup = JsonObject(
+            encoded + (
+                "settings" to JsonObject(
+                    settings - SubshellSettings.THEME_COLOUR - SubshellSettings.THEME_STYLE - SubshellSettings.THEME_CONTRAST,
+                )
+            ),
+        ).toString()
+        val restored = SettingsSnapshotCodec.decode(olderBackup).settingsRestoredOver(chosen)
+        assertEquals(ThemeColour.GREEN, restored.themeColour)
+        assertEquals(ThemeStyle.EXPRESSIVE, restored.themeStyle)
+        assertEquals(ThemeContrast.HIGH, restored.themeContrast)
 
         // A colour a newer app adds is kept aside, not a broken backup.
         val (readable, unread) = SubshellSettings.splitBackupSettingsValues(stored + (SubshellSettings.THEME_COLOUR to "ORANGE_RED"))
         assertEquals(mapOf(SubshellSettings.THEME_COLOUR to "ORANGE_RED"), unread)
         assertEquals("EXPRESSIVE", readable[SubshellSettings.THEME_STYLE])
     }
+
+    private fun snapshot(settings: SubshellSettings) = SettingsSnapshot(
+        id = "backup-1",
+        name = "Backup",
+        createdAtEpochMillis = 1L,
+        appVersion = "1.0.6",
+        kind = SnapshotKind.MANUAL,
+        deviceId = "device",
+        settings = settings,
+    )
 
     private fun Color.isWarm(): Boolean = red > blue && red > 0.5f
 

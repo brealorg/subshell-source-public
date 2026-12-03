@@ -1,6 +1,7 @@
 package io.github.brealorg.subshell.data.reading
 
 import android.content.Context
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.cache.CachePayloadSeal
 import java.io.File
 import java.security.MessageDigest
@@ -177,7 +178,7 @@ internal class ReadingStatsStore(
     private fun save(next: Loaded) {
         val pruned = next.copy(buckets = prune(next.buckets))
         loaded = pruned.takeUnless { it.daysUnreadable }
-        runCatching { writeFiles(pruned) }
+        bestEffort { writeFiles(pruned) }
         enabledState.value = pruned.enabled
         revisionState.value += 1
     }

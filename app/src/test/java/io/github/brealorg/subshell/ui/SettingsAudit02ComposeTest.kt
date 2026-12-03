@@ -2,6 +2,9 @@ package io.github.brealorg.subshell.ui
 
 import android.app.Application
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.core.app.ApplicationProvider
 import io.github.brealorg.subshell.backup.SettingsBackupRepository
@@ -52,8 +55,15 @@ class SettingsAudit02ComposeTest {
         // itself, once, right above its mode row.
         val heading = composeRule.onAllNodesWithText("Theme & style").fetchSemanticsNodes()
         assertEquals(1, heading.size)
-        val black = composeRule.onAllNodesWithText("Black").fetchSemanticsNodes().first()
-        val size = composeRule.onAllNodesWithText("Size & text").fetchSemanticsNodes().first()
+        // APPEARANCEREVIEW01: the mode row's own Black button (it has a role), each found once.
+        val blacks = composeRule.onAllNodes(
+            hasText("Black") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Role),
+        ).fetchSemanticsNodes()
+        assertEquals("one Black button in the mode row", 1, blacks.size)
+        val sizes = composeRule.onAllNodesWithText("Size & text").fetchSemanticsNodes()
+        assertEquals("one Size & text heading", 1, sizes.size)
+        val black = blacks.single()
+        val size = sizes.single()
         assertTrue(heading.first().boundsInRoot.top < black.boundsInRoot.top)
         assertTrue(black.boundsInRoot.top < size.boundsInRoot.top)
     }

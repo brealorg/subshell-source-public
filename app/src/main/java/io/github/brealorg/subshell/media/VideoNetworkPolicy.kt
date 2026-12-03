@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.media
 
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.model.REDGIFS_VIDEO_SCHEME
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -162,8 +163,8 @@ internal class AndroidVideoNetworkMonitor(
     override fun close() {
         if (!started) return
         started = false
-        runCatching { connectivityManager.unregisterNetworkCallback(networkCallback) }
-        runCatching { appContext.unregisterReceiver(dataSaverReceiver) }
+        bestEffort { connectivityManager.unregisterNetworkCallback(networkCallback) }
+        bestEffort { appContext.unregisterReceiver(dataSaverReceiver) }
         mainHandler.removeCallbacksAndMessages(null)
     }
 

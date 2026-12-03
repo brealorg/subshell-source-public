@@ -345,7 +345,7 @@ printf '\n===== 4/13 SIGNED RELEASE BUILD WITH CANONICAL QUALITY GATE =====\n'
 
 ./gradlew :app:assembleRelease \
   --offline --no-daemon --no-configuration-cache --rerun-tasks \
-  > >(tee "$BUILD_LOG") 2>&1
+  2>&1 | tee "$BUILD_LOG"
 
 [[ -f "$RELEASE_APK" ]] || fail RELEASE_APK_MISSING
 grep -Fq 'RESULT=SUBSHELL_ALL_CONTRACTS_PASS' "$BUILD_LOG" ||
@@ -367,7 +367,7 @@ printf '\n===== 5/13 ANDROID TEST APK AND DEBUG BUILD VERIFY =====\n'
 
 ./gradlew :app:assembleDebugAndroidTest \
   --offline --no-daemon --no-configuration-cache \
-  > >(tee "$TEST_BUILD_LOG") 2>&1
+  2>&1 | tee "$TEST_BUILD_LOG"
 
 [[ -f "$DEBUG_APK" ]] || fail DEBUG_APK_MISSING
 [[ -f "$TEST_APK" ]] || fail TEST_APK_MISSING
@@ -453,10 +453,10 @@ printf '\n===== 8/13 AUTH05 AND AUTH05C HOST REGRESSIONS =====\n'
 
 AUTH05_OUTPUT_DIR="$OUTPUT/auth05-runtime" \
   bash tools/run-auth05-production-identity-runtime.sh \
-  > >(tee "$AUTH05_LOG") 2>&1
+  2>&1 | tee "$AUTH05_LOG"
 AUTH05C_OUTPUT_DIR="$OUTPUT/auth05c-runtime" \
   bash tools/run-auth05c-application-id-runtime.sh \
-  > >(tee "$AUTH05C_LOG") 2>&1
+  2>&1 | tee "$AUTH05C_LOG"
 
 grep -Fq 'RESULT=SUBSHELL_AUTH05_PRODUCTION_IDENTITY_RUNTIME_PASS' \
   "$AUTH05_LOG" ||
@@ -499,11 +499,11 @@ printf '\n===== 10/13 ANDROID APP LINK STATE RESET AND REVERIFY =====\n'
 
 adb -s "$SERIAL" shell pm set-app-links \
   --package "$FINAL_APPLICATION_ID" 0 all \
-  > >(tee "$DOMAIN_RESET_LOG") 2>&1
+  2>&1 | tee "$DOMAIN_RESET_LOG"
 
 adb -s "$SERIAL" shell pm verify-app-links \
   --re-verify "$FINAL_APPLICATION_ID" \
-  > >(tee "$DOMAIN_VERIFY_LOG") 2>&1
+  2>&1 | tee "$DOMAIN_VERIFY_LOG"
 
 printf 'ANDROID_APP_LINK_STATE_RESET=PASS\n'
 printf 'ANDROID_APP_LINK_REVERIFY_REQUESTED=PASS\n'

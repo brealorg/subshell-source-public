@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.RedditCommentSort
 import io.github.brealorg.subshell.data.SampleData
 import io.github.brealorg.subshell.data.account.AccountSessionSource
@@ -184,7 +185,7 @@ class Issue300CopySheetComposeTest {
             }
         }
         composeRule.waitForIdle()
-        runCatching {
+        bestEffort {
             composeRule.onAllNodes(hasScrollToKeyAction()).onFirst().performScrollToKey("comment:${comment.id}")
         }
         composeRule.waitForIdle()

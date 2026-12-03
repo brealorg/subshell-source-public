@@ -76,7 +76,7 @@ run_manifest_case() {
     '-Psubshell.auth.redirectUri=' \
     "-Psubshell.auth.appLinkValidationFixture=${fixture}" \
     --offline --no-daemon --no-configuration-cache --rerun-tasks \
-    > >(tee "$log") 2>&1
+    2>&1 | tee "$log"
 
   grep -Fq 'BUILD SUCCESSFUL' "$log" ||
     fail "MANIFEST_${label}_BUILD_FAILED"
@@ -125,7 +125,7 @@ printf '\n===== AUTH04 FAIL-CLOSED CONFIGURATION POLICY =====\n'
   '-Psubshell.auth.redirectUri=' \
   '-Psubshell.auth.appLinkValidationFixture=false' \
   --offline --no-daemon --no-configuration-cache --rerun-tasks \
-  > >(tee "$POLICY_LOG") 2>&1
+  2>&1 | tee "$POLICY_LOG"
 
 grep -Fq 'RESULT=SUBSHELL_AUTH04_CONFIGURATION_POLICY_PASS' "$POLICY_LOG" ||
   fail CONFIGURATION_POLICY_MARKER_MISSING

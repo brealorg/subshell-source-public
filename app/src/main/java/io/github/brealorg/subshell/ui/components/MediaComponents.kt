@@ -1,6 +1,7 @@
 package io.github.brealorg.subshell.ui.components
 
 import androidx.compose.ui.res.pluralStringResource
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.ui.UiText
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.selection.selectableGroup
@@ -1113,7 +1114,7 @@ internal fun MediaFailurePlaceholder(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            TextButton(onClick = { runCatching { uriHandler.openUri(sourceUri.trim()) } }) {
+            TextButton(onClick = { bestEffort { uriHandler.openUri(sourceUri.trim()) } }) {
                 Text(presentation.primaryAction.label.asString())
             }
         }
@@ -1760,7 +1761,7 @@ internal fun GalleryMedia(
                                     .padding(start = 40.dp, end = 40.dp, bottom = 18.dp)
                                     .fillMaxWidth(),
                                 onOpenLink = { url ->
-                                    runCatching { uriHandler.openUri(url) }
+                                    bestEffort { uriHandler.openUri(url) }
                                 },
                             )
                         }
@@ -1776,7 +1777,7 @@ internal fun GalleryMedia(
                                     .padding(start = 40.dp, end = 40.dp, bottom = 18.dp)
                                     .fillMaxWidth(),
                                 onOpenLink = { url ->
-                                    runCatching { uriHandler.openUri(url) }
+                                    bestEffort { uriHandler.openUri(url) }
                                 },
                             )
                         }
@@ -1797,7 +1798,7 @@ internal fun GalleryMedia(
                             .fillMaxWidth()
                             .padding(horizontal = 32.dp, vertical = 10.dp),
                         onOpenLink = { url ->
-                            runCatching { uriHandler.openUri(url) }
+                            bestEffort { uriHandler.openUri(url) }
                         },
                     )
                 }
@@ -2148,7 +2149,7 @@ private fun CrosspostPanel(post: Post, state: SubshellState) {
             return
         }
 
-        runCatching { uriHandler.openUri(rawUrl) }
+        bestEffort { uriHandler.openUri(rawUrl) }
     }
     LaunchedEffect(source.community) {
         state.ensureCommunityIdentity(source.community)
@@ -2369,6 +2370,14 @@ private fun PollPanel(
     onOpenReddit: () -> Unit,
 ) {
     val poll = post.poll ?: return
+    // POLLAUDIT01_THE_TIME_LEFT_IS_COUNTED_WHEN_SHOWN_V1: a poll with a known end counts
+    // its time left from now, each minute while it is shown.
+    val nowEpochMillis by produceState(System.currentTimeMillis(), poll.endEpochMillis) {
+        while (poll.endEpochMillis != null) {
+            delay(60_000L)
+            value = System.currentTimeMillis()
+        }
+    }
     var pendingChoice by remember(post.id) { mutableStateOf<String?>(null) }
     val localSubmittedChoice = state.pollVotes[post.id].takeIf { state.localMutationsAllowed }
     val selectedChoice = localSubmittedChoice ?: pendingChoice
@@ -2404,7 +2413,7 @@ private fun PollPanel(
                     text = when {
                         state.localMutationsAllowed && localResultsVisible -> stringResource(R.string.all_local_poll_result)
                         state.localMutationsAllowed -> stringResource(R.string.all_choose_one)
-                        poll.isClosed -> stringResource(R.string.all_poll_closed)
+                        poll.closedAt(nowEpochMillis) -> stringResource(R.string.all_poll_closed)
                         else -> stringResource(R.string.comp_read_only_reddit_poll)
                     },
                     style = MaterialTheme.typography.titleMedium,
@@ -2483,12 +2492,12 @@ private fun PollPanel(
                     onClick = onOpenReddit,
                     modifier = Modifier.align(Alignment.End),
                 ) {
-                    Text(if (poll.isClosed) stringResource(R.string.all_open_on_reddit) else stringResource(R.string.all_open_on_reddit_to_vote))
+                    Text(if (poll.closedAt(nowEpochMillis)) stringResource(R.string.all_open_on_reddit) else stringResource(R.string.all_open_on_reddit_to_vote))
                 }
             }
 
             Text(
-                stringResource(R.string.comp_poll_votes_closes, compactNumber(total), pollTimingShown(poll.closesIn)).let { line ->
+                stringResource(R.string.comp_poll_votes_closes, compactNumber(total), pollTimingShown(poll.timingAt(nowEpochMillis))).let { line ->
                     if (localResultsVisible) stringResource(R.string.comp_poll_stored_locally, line) else line
                 },
                 style = MaterialTheme.typography.labelMedium,
@@ -2788,7 +2797,8 @@ private val POLL_TIME_LEFT = Regex("""^(\d+)([mhd]) left$""")
 @Composable
 internal fun pollTimingShown(stored: String): String {
     POLL_TIME_LEFT.matchEntire(stored)?.let { match ->
-        val count = match.groupValues[1].toInt()
+        // POLLAUDIT01_A_POLL_END_IS_A_REAL_DATE_V1: a count too big for Int is shown as stored.
+        val count = match.groupValues[1].toIntOrNull() ?: return stored
         return when (match.groupValues[2]) {
             "m" -> stringResource(R.string.comp_poll_minutes_left, count)
             "h" -> stringResource(R.string.comp_poll_hours_left, count)

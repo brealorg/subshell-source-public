@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.brealorg.subshell.BuildConfig
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.RepositoryPageRequest
 import io.github.brealorg.subshell.data.network.reddit.RedditListingNetworkDataSource
 import io.github.brealorg.subshell.data.network.reddit.RedditListingSort
@@ -300,7 +301,7 @@ internal class LocalJsonHttpsServer(
 
     override fun close() {
         running.set(false)
-        runCatching(serverSocket::close)
+        bestEffort(serverSocket::close)
         executor.shutdownNow()
         executor.awaitTermination(5, TimeUnit.SECONDS)
     }

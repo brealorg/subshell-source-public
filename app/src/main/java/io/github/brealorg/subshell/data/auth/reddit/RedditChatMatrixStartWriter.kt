@@ -174,8 +174,8 @@ internal class RedditChatMatrixStartWriter(
                     ?.contentOrNull
                     ?.takeIf(::redditChatMatrixUserIdShape)
                     ?: return failed("whoami", DirectChatStartFailureKind.PROTOCOL)
+                // CHATAUDIT01_ANOTHER_ACCOUNTS_TOKEN_IS_LEFT_ALONE_V1
                 if (!matrixUserMatchesRedditProviderId(resolved, redditIdentity.providerAccountId)) {
-                    invalidateAuthorization(webToken)
                     return failed("whoami", DirectChatStartFailureKind.SESSION)
                 }
                 sessionCache.rememberIdentity(

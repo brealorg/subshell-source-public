@@ -385,6 +385,12 @@ class VideoPlaybackCoordinator internal constructor(context: Context) {
         repeatMode = Player.REPEAT_MODE_OFF
     }
 
+    /**
+     * VIDEOREVIEW01_ONE_BUTTON_PLAYER_PER_PLAYER_V1: the media buttons' view of [player],
+     * made once for the player's life; each activity attaches to it.
+     */
+    internal val mediaButtonPlayer: MediaButtonVideoPlayer by lazy { MediaButtonVideoPlayer(player) }
+
     var uiState by mutableStateOf(VideoPlaybackUiState())
         private set
 

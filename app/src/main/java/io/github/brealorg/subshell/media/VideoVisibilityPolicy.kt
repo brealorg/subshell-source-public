@@ -153,7 +153,7 @@ object VideoVisibilityPolicy {
                 manualVideoId = null,
                 transitionReason = when {
                     edgeOwnerId == activeVideoId -> null
-                    viewport.atEnd -> "viewport_end_owner"
+                    viewport.atEnd && !viewport.atStart -> "viewport_end_owner"
                     else -> "viewport_start_owner"
                 },
             )
@@ -298,6 +298,12 @@ object VideoVisibilityPolicy {
             ::qualifiesForOwner
         }
         return when {
+            // VIDEOREVIEW01_A_FEED_THAT_DOES_NOT_SCROLL_STARTS_AT_THE_TOP_V1: a feed short enough
+            // not to scroll is at its start and end at once; the first video wins, as at the
+            // start, whatever the last post is.
+            viewport.atStart && viewport.atEnd -> orderedVideoIds.firstOrNull { mediaId ->
+                metricsByMediaId[mediaId]?.let(qualifies) == true
+            }
             viewport.atEnd -> orderedVideoIds.asReversed().firstOrNull { mediaId ->
                 metricsByMediaId[mediaId]?.let { metrics ->
                     metrics.isTerminalItem && qualifies(metrics)

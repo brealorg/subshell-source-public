@@ -75,8 +75,8 @@ internal object AfterTheRename {
         val appContext = context.applicationContext
         val marker = File(File(appContext.noBackupFilesDir, MARKER_DIRECTORY), MARKER_FILE)
         if (runCatching { marker.isFile }.getOrDefault(false)) return
-        runCatching { carryShareIntoSubshell(appContext) }
-        runCatching {
+        bestEffort { carryShareIntoSubshell(appContext) }
+        bestEffort {
             marker.parentFile?.mkdirs()
             marker.writeText("done\n")
         }

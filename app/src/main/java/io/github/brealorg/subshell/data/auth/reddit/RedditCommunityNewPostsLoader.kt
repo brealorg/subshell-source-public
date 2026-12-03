@@ -12,6 +12,15 @@ import io.github.brealorg.subshell.data.network.JsonGetRequest
 import io.github.brealorg.subshell.data.network.NetworkEndpoint
 import io.github.brealorg.subshell.data.network.NetworkResult
 import io.github.brealorg.subshell.data.network.reddit.RedditListingSort
+import io.github.brealorg.subshell.data.network.reddit.RedditReadListingDto
+import io.github.brealorg.subshell.data.network.reddit.redditSearchJsonRequest
+import io.github.brealorg.subshell.data.network.reddit.toNetworkPage
+import io.github.brealorg.subshell.data.network.SubshellNetworkJson
+import io.github.brealorg.subshell.data.RepositoryPageRequest
+import io.github.brealorg.subshell.data.RedditSearchOrder
+import io.github.brealorg.subshell.data.RedditSearchSort
+import io.github.brealorg.subshell.data.auth.POST_MENTION_SEARCH_LIMIT
+import io.github.brealorg.subshell.data.auth.PostMentionSearchPage
 import io.github.brealorg.subshell.model.Post
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -92,7 +101,43 @@ internal class RedditCommunityNewPostsLoader(
                 else -> null
             }
         }
+
+    // POSTMENTION01_A_POST_THAT_NAMES_YOU_IS_FOUND_V1: one New page of Reddit's post search for the
+    // name, with the same token and guards; the caller keeps only posts that name u/name.
+    override suspend fun loadPostMentions(accountStableId: String, username: String, after: String?): PostMentionSearchPage? =
+        withContext(ioDispatcher) {
+            val client = activeAccountRedditClient(
+                callFactory = callFactory,
+                endpoint = endpoint,
+                userAgent = userAgent,
+                configuration = configuration,
+                accountCoordinator = accountCoordinator,
+                accountStableId = accountStableId,
+            ) ?: return@withContext null
+            when (
+                val result = client.getJson(
+                    request = redditPostMentionSearchJsonRequest(username, after),
+                    deserializer = RedditReadListingDto.serializer(),
+                )
+            ) {
+                is NetworkResult.Success ->
+                    result.value.toNetworkPage(SubshellNetworkJson.providerJson, System.currentTimeMillis() / 1_000L)
+                        .let { page -> PostMentionSearchPage(page.items, page.nextCursor) }
+                else -> throw CommunityReadFailure(requireNotNull(result.failureDetailsOrNull()))
+            }
+        }
 }
+
+/**
+ * POSTMENTION02_THE_SEARCH_ASKS_FOR_U_SLASH_NAME_V1: the phrase "u/name" in Reddit's post search,
+ * newest first (checked on the Pixel 6: the bare name also matched "thanks to name" and links).
+ */
+internal fun redditPostMentionSearchJsonRequest(username: String, after: String? = null): JsonGetRequest =
+    redditSearchJsonRequest(
+        query = "\"u/" + username.trim().removePrefix("/").removePrefix("u/") + "\"",
+        request = RepositoryPageRequest(cursor = after, limit = POST_MENTION_SEARCH_LIMIT),
+        order = RedditSearchOrder(sort = RedditSearchSort.NEW),
+    )
 
 internal fun redditCommunityIconJsonRequest(communityName: String): JsonGetRequest =
     JsonGetRequest(

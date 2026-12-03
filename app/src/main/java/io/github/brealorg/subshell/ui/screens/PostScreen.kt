@@ -1,6 +1,7 @@
 package io.github.brealorg.subshell.ui.screens
 
 import io.github.brealorg.subshell.ui.UiText
+import io.github.brealorg.subshell.ui.noticeInfo
 import androidx.compose.ui.res.pluralStringResource
 import io.github.brealorg.subshell.R
 import androidx.compose.ui.res.stringResource
@@ -149,6 +150,7 @@ import io.github.brealorg.subshell.ui.components.CopySheet
 import io.github.brealorg.subshell.ui.components.commentCopySheetContent
 import io.github.brealorg.subshell.model.CodeSample
 import io.github.brealorg.subshell.model.Comment
+import io.github.brealorg.subshell.model.isContinueThreadNode
 import io.github.brealorg.subshell.model.isMoreRepliesNode
 import io.github.brealorg.subshell.model.Post
 import io.github.brealorg.subshell.ui.CommentActionPlacement
@@ -3967,9 +3969,6 @@ private fun CommentRow(
         runCatching { normalizeCommentEditFullname(comment.id) }.isSuccess
     }
     val authorProfileTarget = commentAuthorProfileTarget(comment.author)
-    var deletedAuthorUnavailableVisible by rememberSaveable(comment.id) {
-        mutableStateOf(false)
-    }
     var reportDialogVisible by rememberSaveable(comment.id) {
         mutableStateOf(false)
     }
@@ -3978,11 +3977,15 @@ private fun CommentRow(
     }
     val onAuthorClick = {
         if (authorProfileTarget == null) {
+            // COMMENTROWAUDIT01_THE_DELETED_ACCOUNT_NOTICE_GOES_AWAY_V1: a notice in the tray like
+            // the other one-off messages; the inline card stayed for the whole visit.
             if (comment.author.equals("[deleted]", ignoreCase = true)) {
-                deletedAuthorUnavailableVisible = true
+                notices.noticeInfo(
+                    UiText.Resource(R.string.feed_account_unavailable),
+                    UiText.Resource(R.string.all_this_reddit_account_is_no_longer_available),
+                )
             }
         } else {
-            deletedAuthorUnavailableVisible = false
             state.openUser(
                 authorProfileTarget,
                 ProfileActivityEvidence.COMMENT,
@@ -3990,9 +3993,6 @@ private fun CommentRow(
         }
     }
 
-    LaunchedEffect(collapsed) {
-        if (collapsed) deletedAuthorUnavailableVisible = false
-    }
 
     LaunchedEffect(focused, comment.id, comment.author, comment.body) {
         if (focused) {
@@ -4362,7 +4362,12 @@ private fun CommentRow(
                     .clip(MaterialTheme.shapes.small)
                     .then(
                         if (state.commentCollapseMode.collapsesFromHeader) {
-                            Modifier.clickable { onToggleComment(comment.id) }
+                            // COMMENTROWAUDIT01_TALKBACK_SAYS_WHAT_A_TAP_DOES_V1
+                            Modifier.clickable(
+                                onClickLabel = stringResource(
+                                    if (collapsed) R.string.all_expand_thread else R.string.all_collapse_thread,
+                                ),
+                            ) { onToggleComment(comment.id) }
                         } else {
                             Modifier
                         },
@@ -4433,11 +4438,11 @@ private fun CommentRow(
                 }
             if (comment.isOp) {
                 Spacer(Modifier.width(5.dp))
-                CommentRoleBadge("OP")
+                CommentRoleBadge(CommentRole.OP)
             }
             if (comment.isModerator) {
                 Spacer(Modifier.width(5.dp))
-                CommentRoleBadge("MOD")
+                CommentRoleBadge(CommentRole.MOD)
             }
             // ISSUE226_REMOVED_COMMENT_IS_MARKED_V1
             if (comment.removedByModerator) {
@@ -4446,7 +4451,7 @@ private fun CommentRow(
             }
             if (isNew) {
                 Spacer(Modifier.width(5.dp))
-                NewCommentBadge("NEW")
+                NewCommentBadge(stringResource(R.string.comment_badge_new))
             }
             Spacer(Modifier.width(5.dp))
             Text(
@@ -4495,17 +4500,6 @@ private fun CommentRow(
         }
         AnimatedVisibility(!collapsed) {
             Column {
-                if (deletedAuthorUnavailableVisible) {
-                    ErrorNotice(
-                        presentation = ErrorPresentation(
-                            kind = ErrorPresentationKind.INLINE,
-                            title = stringResource(R.string.feed_account_unavailable),
-                            message = stringResource(R.string.all_this_reddit_account_is_no_longer_available),
-                        ),
-                        modifier = Modifier.padding(top = 6.dp, end = 6.dp),
-                        onAction = {},
-                    )
-                }
                 if (comment.body.isNotBlank()) {
                     CommentContent(
                         source = comment.body,
@@ -4514,7 +4508,9 @@ private fun CommentRow(
                             .fillMaxWidth()
                             .then(
                                 if (state.commentCollapseMode.collapsesFromComment) {
-                                    Modifier.clickable { onToggleComment(comment.id) }
+                                    Modifier.clickable(
+                                        onClickLabel = stringResource(R.string.all_collapse_thread),
+                                    ) { onToggleComment(comment.id) }
                                 } else {
                                     Modifier
                                 },
@@ -4623,8 +4619,13 @@ private fun CommentRow(
             val hiddenReplies = comment.descendantCount()
             Text(
                 when {
-                    newReplies > 0 ->
-                        pluralStringResource(R.plurals.comment_new_replies_hidden, newReplies, newReplies, hiddenReplies)
+                    // COMMENTROWAUDIT01_EACH_COUNT_HAS_ITS_OWN_GRAMMAR_V1: one plural per number
+                    // ("1 respuesta nueva · 2 ocultas").
+                    newReplies > 0 -> stringResource(
+                        R.string.join_middot,
+                        pluralStringResource(R.plurals.comment_new_replies, newReplies, newReplies),
+                        pluralStringResource(R.plurals.comment_replies_hidden, hiddenReplies, hiddenReplies),
+                    )
                     hiddenReplies == 0 -> stringResource(R.string.comment_collapsed)
                     else ->
                         pluralStringResource(R.plurals.comment_collapsed_replies_hidden, hiddenReplies, hiddenReplies)
@@ -4766,14 +4767,23 @@ private fun RemovedCommentBadge() {
     }
 }
 
+/**
+ * COMMENTROWAUDIT01_COMMENT_BADGES_ARE_IN_THE_APPS_LANGUAGE_V1 (code review 2026-11-30): OP, MOD
+ * and NEW were English literals, and MOD's colour was picked by comparing the shown text.
+ */
+private enum class CommentRole(@androidx.annotation.StringRes val labelRes: Int, val moderator: Boolean) {
+    OP(R.string.comment_badge_op, moderator = false),
+    MOD(R.string.feed_label_mod, moderator = true),
+}
+
 @Composable
-private fun CommentRoleBadge(label: String) {
+private fun CommentRoleBadge(role: CommentRole) {
     Surface(
         shape = CircleShape,
-        color = if (label == "MOD") MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.primaryContainer,
+        color = if (role.moderator) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.primaryContainer,
     ) {
         Text(
-            label,
+            stringResource(role.labelRes),
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
@@ -4782,7 +4792,11 @@ private fun CommentRoleBadge(label: String) {
 }
 
 private fun Comment.descendantCount(): Int = children.sumOf { child ->
-    if (child.isMoreRepliesNode) {
+    // COMMENTROWAUDIT01_A_CONTINUED_THREAD_COUNTS_AS_REPLIES_V1: Reddit's "continue this thread"
+    // stub carries no count; it stands for at least one reply.
+    if (child.isContinueThreadNode) {
+        1
+    } else if (child.isMoreRepliesNode) {
         child.moreCount
     } else {
         1 + child.descendantCount()
@@ -5125,9 +5139,13 @@ internal fun unsentCommentDraftConflictText(
         existing.target.isPostTarget -> UiText.Resource(
             if (writtenWithAnotherAccount) R.string.scr_unsent_reply_this_post_other_account else R.string.scr_unsent_reply_this_post,
         )
+        // COMMENTROWAUDIT01_AN_UNKNOWN_AUTHOR_IS_NOT_A_NAME_V1: no English "u/unknown" in the sentence.
+        existing.target.parentAuthor.isNullOrBlank() -> UiText.Resource(
+            if (writtenWithAnotherAccount) R.string.scr_unsent_reply_to_comment_other_account else R.string.scr_unsent_reply_to_comment,
+        )
         else -> UiText.Resource(
             if (writtenWithAnotherAccount) R.string.scr_unsent_reply_to_user_other_account else R.string.scr_unsent_reply_to_user,
-            existing.target.parentAuthor ?: "unknown",
+            existing.target.parentAuthor.orEmpty(),
         )
     }
 }
