@@ -130,8 +130,9 @@ grep -Fq \
   "android:targetActivity=\"${CALLBACK_ACTIVITY}\"" \
   app/src/main/AndroidManifest.xml ||
   fail CALLBACK_TARGET_COMPONENT_MISMATCH
+# SECHARDEN01_THE_DEBUG_CALLBACK_IS_AN_ALIAS_V1: the debug scheme reaches the class through an alias.
 grep -Fq \
-  "android:name=\"${CALLBACK_ACTIVITY}\"" \
+  "android:targetActivity=\"${CALLBACK_ACTIVITY}\"" \
   app/src/debug/AndroidManifest.xml ||
   fail DEBUG_CALLBACK_COMPONENT_MISMATCH
 printf 'PASS=AUTH05C_COMPONENT_NAMESPACE_EXPLICIT\n'

@@ -342,9 +342,84 @@ internal class EncryptedAuthSessionStore(
         if (!file.isFile) return null
         val stored = AtomicFile(file).openRead().use { it.readBytes() }
         val decrypted = cipher.decrypt(stored, placeOf(targetDirectory, name))
+        // SECHARDEN06_AN_UNBOUND_AUTH_FILE_IS_REFUSED_AFTER_THE_SWEEP_V1
+        if (!decrypted.boundToItsPlace && everyFileIsBound()) {
+            throw IllegalArgumentException("Auth envelope version is unsupported")
+        }
         val value = json.decodeFromString(deserializer, decrypted.plaintext.toString(Charsets.UTF_8))
         if (!decrypted.boundToItsPlace) rebind(targetDirectory, name, stored, decrypted.plaintext)
         return value
+    }
+
+    /**
+     * SECHARDEN06_AN_UNBOUND_AUTH_FILE_IS_REFUSED_AFTER_THE_SWEEP_V1: a version 1 envelope (no place
+     * bound into it, SECAUDIT28) was read so files written before the binding stay readable; it also
+     * let a version 1 file put into a place stand in for that place's own file. [bindEveryFile] binds
+     * every file once and then writes a no-backup marker; after it no legitimate version 1 file can
+     * remain (every write since is version 2), so one is refused as an unsupported envelope. The
+     * refusal never deletes the file (ISSUE56 discards only on a failed tag check). Before the
+     * marker nothing changes. Remembered once seen; until then one file check per read (reads are
+     * off the main thread).
+     */
+    @Volatile
+    private var everyFileBoundSeen = false
+
+    private fun everyFileIsBound(): Boolean {
+        if (everyFileBoundSeen) return true
+        val seen = try {
+            bindMarker(appContext.noBackupFilesDir).isFile
+        } catch (_: SecurityException) {
+            false
+        }
+        if (seen) everyFileBoundSeen = true
+        return seen
+    }
+
+    /**
+     * SECHARDEN06: reads every file the store owns (both auth folders) and rewrites a version 1
+     * file bound, as a read does. True only when every file there now opens as version 2 (or was
+     * deleted meanwhile, by a logout); a file that cannot be read stays exactly as it is and the
+     * answer is false. Never deletes anything.
+     */
+    internal fun bindEveryFile(): Boolean {
+        var everyFileBound = true
+        for (targetDirectory in listOf(directory, configurationDirectory)) {
+            for (name in storedFileNames(targetDirectory)) {
+                val bound = try {
+                    bindOne(targetDirectory, name)
+                } catch (error: Exception) {
+                    if (error is kotlinx.coroutines.CancellationException) throw error
+                    false
+                }
+                if (!bound) everyFileBound = false
+            }
+        }
+        return everyFileBound
+    }
+
+    /** The base names of the files in [targetDirectory] (an AtomicFile's ".new"/".bak" belong to their base). */
+    private fun storedFileNames(targetDirectory: File): List<String> =
+        targetDirectory.listFiles().orEmpty()
+            .filter { file -> !file.isDirectory }
+            .map { file -> file.name.removeSuffix(ATOMIC_NEW_SUFFIX).removeSuffix(ATOMIC_BACKUP_SUFFIX) }
+            .distinct()
+            .sorted()
+
+    // Under the write lock: AtomicFile.openRead drops a ".new" file beside the base, which is a
+    // write in progress when no lock keeps writers out (the sweep reads every file at once).
+    private fun bindOne(targetDirectory: File, name: String): Boolean = synchronized(AUTH_FILE_WRITE_LOCK) {
+        repeat(2) {
+            val stored = try {
+                AtomicFile(File(targetDirectory, name)).openRead().use { it.readBytes() }
+            } catch (_: java.io.FileNotFoundException) {
+                return true
+            }
+            val decrypted = cipher.decrypt(stored, placeOf(targetDirectory, name))
+            if (decrypted.boundToItsPlace) return true
+            rebind(targetDirectory, name, stored, decrypted.plaintext)
+        }
+        // Read again after the rebind: a rebind that failed leaves the version 1 file.
+        false
     }
 
     /** The file's place in the auth folders, bound into its envelope (SECAUDIT28). */
@@ -477,6 +552,50 @@ internal class EncryptedAuthSessionStore(
                 }
             }
         }
+
+        /**
+         * SECHARDEN06_AN_UNBOUND_AUTH_FILE_IS_REFUSED_AFTER_THE_SWEEP_V1: binds every stored auth
+         * file once and records it (the runtime calls this off the main thread, after the key check).
+         * The marker is written only when every file opened as version 2; otherwise the next runtime
+         * tries again. Never throws, never deletes.
+         */
+        fun bindEveryFileOnce(context: Context, cipher: AuthCipher) {
+            // Only once the key check has settled: a read before it could make a new key over files
+            // from another one (ISSUE42), which the check would then no longer discard.
+            if (!keyCheckSettled) return
+            synchronized(BIND_LOCK) {
+                // SECHARDEN06REVIEW01_ONE_BIND_TRY_PER_PROCESS_V1 (review): a file that cannot be read
+                // kept the marker away and every runtime (each worker) decrypted every file again.
+                if (bindTriedInThisProcess) return
+                bindTriedInThisProcess = true
+                try {
+                    val base = context.applicationContext.noBackupFilesDir
+                    val marker = bindMarker(base)
+                    if (marker.isFile) return
+                    if (!EncryptedAuthSessionStore(context, cipher).bindEveryFile()) return
+                    marker.parentFile?.mkdirs()
+                    marker.writeText("bound\n")
+                } catch (error: Exception) {
+                    if (error is kotlinx.coroutines.CancellationException) throw error
+                    // Not recorded: the next runtime tries again.
+                }
+            }
+        }
+
+        private fun bindMarker(base: File): File =
+            File(File(base, KEY_CHECK_MARKER_DIRECTORY), BIND_MARKER_FILE)
+
+        private val BIND_LOCK = Any()
+
+        @Volatile
+        private var bindTriedInThisProcess = false
+
+        internal fun resetBindTryForTest() {
+            bindTriedInThisProcess = false
+        }
+        internal const val BIND_MARKER_FILE = "auth-files-bound-v1"
+        private const val ATOMIC_NEW_SUFFIX = ".new"
+        private const val ATOMIC_BACKUP_SUFFIX = ".bak"
 
         @Volatile
         private var keyCheckSettled = false

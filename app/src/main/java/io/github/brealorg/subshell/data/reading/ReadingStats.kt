@@ -200,7 +200,17 @@ internal class ReadingStatsStore(
         // boot, or the key is gone) is left alone and read again next time; it is not replaced
         // by an empty one.
         val opened = if (daysFile.isFile) {
-            runCatching { seal.open(daysFile.readText(), CachePayloadSeal.PLACE_READING).lines() }.getOrNull()
+            runCatching {
+                val stored = daysFile.readText()
+                // SECHARDEN10_A_PLAIN_FILE_IS_REFUSED_AFTER_THE_SWEEP_V1: once the days file was
+                // written sealed, a plain one is not the reader's; it counts as empty and the next
+                // record replaces it.
+                if (!CachePayloadSeal.isSealed(stored) && seal.encrypts && File(directory, DAYS_SEALED_MARKER).isFile) {
+                    emptyList()
+                } else {
+                    seal.open(stored, CachePayloadSeal.PLACE_READING).lines()
+                }
+            }.getOrNull()
         } else {
             emptyList()
         }
@@ -242,6 +252,10 @@ internal class ReadingStatsStore(
         if (!temporary.renameTo(days)) {
             days.writeText(stored)
             temporary.delete()
+        }
+        // SECHARDEN10: the days file is sealed now, so a plain one from here on is refused.
+        if (seal.encrypts && CachePayloadSeal.isSealed(stored)) {
+            bestEffort { File(directory, DAYS_SEALED_MARKER).writeText("sealed\n") }
         }
     }
 
@@ -309,3 +323,5 @@ internal object ReadingStats {
         store = replacement
     }
 }
+
+private const val DAYS_SEALED_MARKER = "days-sealed-v1.marker"

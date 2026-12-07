@@ -69,7 +69,7 @@ class HeldDecisionsTest {
         // A token another app put on a VIEW is dropped, not passed on.
         val view = Intent(Intent.ACTION_SEND)
             .setComponent(ComponentName(context, ExternalLaunchActivity::class.java))
-            .putExtra(EXTRA_EXTERNAL_LAUNCH_TOKEN, ExternalLaunchToken.value)
+            .putExtra(EXTRA_EXTERNAL_LAUNCH_TOKEN, ExternalLaunchToken.share)
         assertFalse(isShareIntent(externalLaunchForward(context, view)))
     }
 

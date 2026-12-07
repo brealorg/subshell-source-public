@@ -221,13 +221,16 @@ internal class RoomSubshellCacheStore(
             return
         }
         if (sweepSteps == 0) sweepStartedNanos = System.nanoTime()
+        var failed = false
         val sealed = try {
             sealLegacyStep(SWEEP_STEP_ROWS, SWEEP_STEP_BUDGET_MS)
         } catch (_: RuntimeException) {
+            failed = true
             0
         }
         sweepRows += sealed
         sweepSteps += 1
+        if (sealed == 0 && !failed && !legacySweepStopped) recordSweepFinishedIfNothingIsLeft()
         if (sealed > 0 && !legacySweepStopped) {
             scheduleLegacySweepStep(legacySweepGapMs)
         } else if (BuildConfig.DEBUG && (sweepRows > 0 || legacySweepStopped)) {
@@ -449,7 +452,6 @@ internal class RoomSubshellCacheStore(
             ?.takeIf(String::isNotBlank)
             ?.let { account -> dao.post(accountScopedPostRowKey(account, postId)) }
         (accountRow ?: dao.post(postId))
-            ?.payload
             ?.let(::decodePostOrNull)
     }
 
@@ -474,7 +476,7 @@ internal class RoomSubshellCacheStore(
                     }
                     keys.distinct().forEach { key ->
                         val entity = dao.post(key) ?: return@forEach
-                        val stored = decodePostOrNull(entity.payload) ?: return@forEach
+                        val stored = decodePostOrNull(entity) ?: return@forEach
                         val updated = transform(stored)
                         if (updated != stored) {
                             dao.upsertPosts(
@@ -491,7 +493,6 @@ internal class RoomSubshellCacheStore(
     // most recently used account-scoped row of that post.
     fun post(postId: String): Post? = databaseCall {
         (dao.post(postId) ?: dao.scopedPost("$CACHED_POST_ROW_SEPARATOR$postId"))
-            ?.payload
             ?.let(::decodePostOrNull)
     }
 
@@ -500,20 +501,27 @@ internal class RoomSubshellCacheStore(
     // it, or a damaged row) makes the read a cache miss instead of throwing
     // out of every feed read; the next network write replaces the rows.
     private fun List<CachedPostEntity>.decodedPostsOrNull(): List<Post>? =
-        map { entity -> decodePostOrNull(entity.payload) ?: return null }
+        map { entity -> decodePostOrNull(entity) ?: return null }
 
     // PRIVATECACHE03_ACCOUNT_SCOPED_POST_ROWS_ARE_SEALED_V1: a row of an account-scoped feed (Home,
     // Saved, Upvoted ...) carries that account's vote and saved state, so it is stored sealed; a
     // row of a public feed stays as it is. Reading opens either: a plain payload passes through.
-    private fun decodePostOrNull(payload: String): Post? =
+    // SECHARDEN06_A_PLAIN_ROW_IS_REFUSED_AFTER_THE_SWEEP_V1: a row of an account-scoped feed opens
+    // through the sealed-place check; a public row (no account in its key) stays plain on purpose.
+    private fun decodePostOrNull(entity: CachedPostEntity): Post? =
         decodeOrNull {
-            SubshellCacheCodec.decodePost(database.payloadSeal.open(payload, CachePayloadSeal.PLACE_POST_SCOPED))
+            val payload = if (entity.postId.contains(CACHED_POST_ROW_SEPARATOR)) {
+                openAccountPlace(entity.payload, CachePayloadSeal.PLACE_POST_SCOPED, postRowAccount(entity.postId))
+            } else {
+                database.payloadSeal.open(entity.payload, CachePayloadSeal.PLACE_POST_SCOPED)
+            }
+            SubshellCacheCodec.decodePost(payload)
         }
 
     private fun encodePostPayload(rowKey: String, post: Post): String {
         val plain = SubshellCacheCodec.encodePost(post)
         return if (rowKey.contains(CACHED_POST_ROW_SEPARATOR)) {
-            database.payloadSeal.seal(plain, CachePayloadSeal.PLACE_POST_SCOPED)
+            database.payloadSeal.sealForAccount(plain, CachePayloadSeal.PLACE_POST_SCOPED, postRowAccount(rowKey))
         } else {
             plain
         }
@@ -525,17 +533,30 @@ internal class RoomSubshellCacheStore(
         database.payloadSeal.seal(SubshellCacheCodec.encodeInboxItem(item), CachePayloadSeal.PLACE_INBOX)
 
     private fun decodeInboxPayload(payload: String): InboxItem =
-        SubshellCacheCodec.decodeInboxItem(database.payloadSeal.open(payload, CachePayloadSeal.PLACE_INBOX))
+        SubshellCacheCodec.decodeInboxItem(openSealedPlace(payload, CachePayloadSeal.PLACE_INBOX))
 
-    private fun encodeSubscriptionPayload(community: Community): String =
-        database.payloadSeal.seal(
-            SubshellCacheCodec.encodeCommunity(community),
-            CachePayloadSeal.PLACE_SUBSCRIPTION,
+    // SECHARDEN09_A_ROW_IS_BOUND_TO_ITS_ACCOUNT_V1: a live inbox row, a joined community and an
+    // account-scoped post row are sealed with their account bound in (e3), so a row moved into
+    // another account's place fails its tag. The older cached_inbox table has no account column
+    // and stays e2.
+    private fun encodeLiveInboxPayload(account: String, item: InboxItem): String =
+        database.payloadSeal.sealForAccount(SubshellCacheCodec.encodeInboxItem(item), CachePayloadSeal.PLACE_INBOX, account)
+
+    private fun decodeLiveInboxPayload(entity: CachedLiveInboxEntryEntity): InboxItem =
+        SubshellCacheCodec.decodeInboxItem(
+            openAccountPlace(entity.payload, CachePayloadSeal.PLACE_INBOX, entity.accountStableId),
         )
 
-    private fun decodeSubscriptionPayload(payload: String): Community =
+    private fun encodeSubscriptionPayload(account: String, community: Community): String =
+        database.payloadSeal.sealForAccount(
+            SubshellCacheCodec.encodeCommunity(community),
+            CachePayloadSeal.PLACE_SUBSCRIPTION,
+            account,
+        )
+
+    private fun decodeSubscriptionPayload(entity: CachedSubscriptionEntity): Community =
         SubshellCacheCodec.decodeCommunity(
-            database.payloadSeal.open(payload, CachePayloadSeal.PLACE_SUBSCRIPTION),
+            openAccountPlace(entity.payload, CachePayloadSeal.PLACE_SUBSCRIPTION, entity.accountStableId),
         )
 
     /**
@@ -551,7 +572,110 @@ internal class RoomSubshellCacheStore(
             if (sealed == 0) break
             total += sealed
         }
+        if (!legacySweepStopped) recordSweepFinishedIfNothingIsLeft()
         total
+    }
+
+    /**
+     * SECHARDEN06_A_PLAIN_ROW_IS_REFUSED_AFTER_THE_SWEEP_V1: a value without a sealed prefix in a
+     * sealed place (inbox, live inbox, joined communities, account-scoped posts) was read as plain
+     * text, so older builds' rows could be sealed; it also let a plain row written into the
+     * database stand in for a sealed one. Once the sweep has sealed every such row of this database
+     * (the marker [SubshellCacheDatabase.sealedRowsMarker] says so) no legitimate plain row can
+     * remain (every write since seals or writes "could not seal"), so a plain value there is
+     * refused: definitely unreadable, a cache miss (CACHE06), and the sweep marks it e0. Before the
+     * marker nothing changes.
+     */
+    private fun openSealedPlace(payload: String, place: String): String {
+        if (!CachePayloadSeal.isSealed(payload) && plainRowsAreRefused()) {
+            throw IllegalArgumentException("A plain value in a sealed cache place is refused")
+        }
+        return database.payloadSeal.open(payload, place)
+    }
+
+    /**
+     * SECHARDEN09_AN_UNBOUND_ROW_IS_REFUSED_AFTER_THE_SWEEP_V1: a row of a table whose account is
+     * known (live inbox, joined communities, account-scoped posts) opens with that account. An
+     * older row (e2, e1, plain) has no account bound in and is read as before until the sweep has
+     * moved every such row to e3 ([SubshellCacheDatabase.accountBoundRowsMarker]); after that an
+     * older row there is refused (a cache miss), so a row cannot be moved into another account's
+     * place by writing an older kind of value. Before the marker nothing changes.
+     */
+    private fun openAccountPlace(payload: String, place: String, account: String): String {
+        if (!CachePayloadSeal.isSealed(payload) && plainRowsAreRefused()) {
+            throw IllegalArgumentException("A plain value in a sealed cache place is refused")
+        }
+        if (!payload.startsWith(CachePayloadSeal.ACCOUNT_BOUND_PREFIX) && accountRowsAreBound()) {
+            throw IllegalArgumentException("A row without its account bound in is refused")
+        }
+        return database.payloadSeal.openForAccount(payload, place, account)
+    }
+
+    @Volatile
+    private var accountRowsBound = false
+
+    private fun accountRowsAreBound(): Boolean {
+        if (accountRowsBound) return true
+        if (!database.payloadSeal.bindsAccounts) return false
+        val marker = database.accountBoundRowsMarker ?: return false
+        val exists = try {
+            marker.isFile
+        } catch (_: SecurityException) {
+            false
+        }
+        if (exists) accountRowsBound = true
+        return exists
+    }
+
+    @Volatile
+    private var plainRowsRefused = false
+
+    private fun plainRowsAreRefused(): Boolean {
+        if (plainRowsRefused) return true
+        if (!database.payloadSeal.encrypts) return false
+        val marker = database.sealedRowsMarker ?: return false
+        val exists = try {
+            marker.isFile
+        } catch (_: SecurityException) {
+            false
+        }
+        if (exists) plainRowsRefused = true
+        return exists
+    }
+
+    /**
+     * SECHARDEN06: the sweep is done when, with an encrypting seal, no row of a sealed place is
+     * left without the current prefix (checked again here, not inferred from a step that sealed
+     * nothing: a row the seal could not seal just now is still plain). Then the marker is written.
+     * SECHARDEN09: the three tables whose account is known count as done only when every row is
+     * account-bound (their own current prefix, e3); when they are, and the seal binds accounts,
+     * the account marker is written too. Each marker is written at most once.
+     */
+    private fun recordSweepFinishedIfNothingIsLeft() {
+        val plainMarker = database.sealedRowsMarker?.takeUnless { plainRowsRefused }
+        val accountMarker = database.accountBoundRowsMarker?.takeUnless { accountRowsBound }
+        if (plainMarker == null && accountMarker == null) return
+        bestEffort {
+            databaseCall {
+                val seal = database.payloadSeal
+                if (!seal.encrypts) return@databaseCall
+                val accountPrefix = seal.accountBoundPrefix
+                val accountTablesDone = dao.unsealedLiveInboxEntries(accountPrefix, 1).isEmpty() &&
+                    dao.unsealedSubscriptions(accountPrefix, 1).isEmpty() &&
+                    dao.unsealedScopedPosts(accountPrefix, 1).isEmpty()
+                if (!accountTablesDone || legacySweepStopped) return@databaseCall
+                if (plainMarker != null && dao.unsealedInbox(seal.currentPrefix, 1).isEmpty()) {
+                    plainMarker.parentFile?.mkdirs()
+                    if (!plainMarker.isFile) plainMarker.writeText("sealed\n")
+                    plainRowsRefused = true
+                }
+                if (accountMarker != null && seal.bindsAccounts) {
+                    accountMarker.parentFile?.mkdirs()
+                    if (!accountMarker.isFile) accountMarker.writeText("bound\n")
+                    accountRowsBound = true
+                }
+            }
+        }
     }
 
     /**
@@ -569,22 +693,50 @@ internal class RoomSubshellCacheStore(
             var total = 0
             fun <R> table(
                 fetch: (Int) -> List<R>,
-                place: String,
-                payloadOf: (R) -> String,
+                open: (R) -> String,
+                reseal: (R, String) -> String,
                 withPayload: (R, String) -> R,
                 write: (List<R>) -> Unit,
             ) {
                 if (left <= 0 || legacySweepStopped) return
                 if (total > 0 && System.nanoTime() - started >= budgetNanos) return
-                val sealed = sealRows(fetch(left), seal, place, payloadOf, withPayload, write, started, budgetNanos, total > 0)
+                val sealed = sealRows(fetch(left), open, reseal, withPayload, write, started, budgetNanos, total > 0)
                 total += sealed
                 left -= sealed
             }
+            // SECHARDEN09_A_ROW_IS_BOUND_TO_ITS_ACCOUNT_V1: each table has its own current prefix:
+            // e3 where the account is known, e2 for cached_inbox; an e2 row of an account table is
+            // due to be sealed again, with its account.
             val prefix = seal.currentPrefix
-            table({ limit -> dao.unsealedInbox(prefix, limit) }, CachePayloadSeal.PLACE_INBOX, { it.payload }, { row, payload -> row.copy(payload = payload) }, dao::upsertInbox)
-            table({ limit -> dao.unsealedLiveInboxEntries(prefix, limit) }, CachePayloadSeal.PLACE_INBOX, { it.payload }, { row, payload -> row.copy(payload = payload) }, dao::upsertLiveInboxEntries)
-            table({ limit -> dao.unsealedSubscriptions(prefix, limit) }, CachePayloadSeal.PLACE_SUBSCRIPTION, { it.payload }, { row, payload -> row.copy(payload = payload) }, dao::upsertSubscriptions)
-            table({ limit -> dao.unsealedScopedPosts(prefix, limit) }, CachePayloadSeal.PLACE_POST_SCOPED, { it.payload }, { row, payload -> row.copy(payload = payload) }, dao::upsertPosts)
+            val accountPrefix = seal.accountBoundPrefix
+            table(
+                { limit -> dao.unsealedInbox(prefix, limit) },
+                { row -> openSealedPlace(row.payload, CachePayloadSeal.PLACE_INBOX) },
+                { _, plain -> seal.seal(plain, CachePayloadSeal.PLACE_INBOX) },
+                { row, payload -> row.copy(payload = payload) },
+                dao::upsertInbox,
+            )
+            table(
+                { limit -> dao.unsealedLiveInboxEntries(accountPrefix, limit) },
+                { row -> openAccountPlace(row.payload, CachePayloadSeal.PLACE_INBOX, boundAccount(row.accountStableId)) },
+                { row, plain -> seal.sealForAccount(plain, CachePayloadSeal.PLACE_INBOX, row.accountStableId) },
+                { row, payload -> row.copy(payload = payload) },
+                dao::upsertLiveInboxEntries,
+            )
+            table(
+                { limit -> dao.unsealedSubscriptions(accountPrefix, limit) },
+                { row -> openAccountPlace(row.payload, CachePayloadSeal.PLACE_SUBSCRIPTION, boundAccount(row.accountStableId)) },
+                { row, plain -> seal.sealForAccount(plain, CachePayloadSeal.PLACE_SUBSCRIPTION, row.accountStableId) },
+                { row, payload -> row.copy(payload = payload) },
+                dao::upsertSubscriptions,
+            )
+            table(
+                { limit -> dao.unsealedScopedPosts(accountPrefix, limit) },
+                { row -> openAccountPlace(row.payload, CachePayloadSeal.PLACE_POST_SCOPED, boundAccount(postRowAccount(row.postId))) },
+                { row, plain -> seal.sealForAccount(plain, CachePayloadSeal.PLACE_POST_SCOPED, postRowAccount(row.postId)) },
+                { row, payload -> row.copy(payload = payload) },
+                dao::upsertPosts,
+            )
             total
         }
     }
@@ -598,9 +750,8 @@ internal class RoomSubshellCacheStore(
      */
     private fun <R> sealRows(
         rows: List<R>,
-        seal: CachePayloadSeal,
-        place: String,
-        payloadOf: (R) -> String,
+        open: (R) -> String,
+        reseal: (R, String) -> String,
         withPayload: (R, String) -> R,
         write: (List<R>) -> Unit,
         stepStartedNanos: Long,
@@ -612,7 +763,7 @@ internal class RoomSubshellCacheStore(
             if ((alreadySealedInStep || written.isNotEmpty()) && System.nanoTime() - stepStartedNanos >= budgetNanos) break
             val opStarted = System.nanoTime()
             val plain = try {
-                seal.open(payloadOf(row), place)
+                open(row)
             } catch (error: RuntimeException) {
                 if (error.isDefinitelyUnreadable()) {
                     written += withPayload(row, CachePayloadSeal.UNAVAILABLE_PREFIX)
@@ -622,7 +773,7 @@ internal class RoomSubshellCacheStore(
                 if (legacySweepStopped) break
                 continue
             }
-            val stored = seal.seal(plain, place)
+            val stored = reseal(row, plain)
             if (System.nanoTime() - opStarted >= stuckSealOpMs * 1_000_000L) legacySweepStopped = true
             if (!stored.startsWith(CachePayloadSeal.UNAVAILABLE_PREFIX)) written += withPayload(row, stored)
             if (legacySweepStopped) break
@@ -709,7 +860,7 @@ internal class RoomSubshellCacheStore(
                             accountStableId = normalizedAccountId,
                             communityId = community.id,
                             position = index,
-                            payload = encodeSubscriptionPayload(community),
+                            payload = encodeSubscriptionPayload(normalizedAccountId, community),
                         )
                     },
                 )
@@ -728,7 +879,7 @@ internal class RoomSubshellCacheStore(
             ?: return@databaseCall null
         CachedSubscriptionSnapshot(
             communities = dao.subscriptions(normalizedAccountId)
-                .decodedAllOrNull { entity -> decodeSubscriptionPayload(entity.payload) }
+                .decodedAllOrNull { entity -> decodeSubscriptionPayload(entity) }
                 ?: return@databaseCall null,
             lastSuccessfulRefreshEpochMs = metadata.lastSuccessfulRefreshEpochMs,
         )
@@ -899,7 +1050,7 @@ internal class RoomSubshellCacheStore(
                         accountStableId = account,
                         itemId = item.id,
                         position = index,
-                        payload = encodeInboxPayload(item),
+                        payload = encodeLiveInboxPayload(account, item),
                     )
                 },
             )
@@ -985,11 +1136,11 @@ internal class RoomSubshellCacheStore(
                 val merged = existing.mapNotNull { entity ->
                     val update = incoming.firstOrNull { item -> item.id == entity.itemId }
                         ?: return@mapNotNull null
-                    val stored = runCatching { decodeInboxPayload(entity.payload) }
+                    val stored = runCatching { decodeLiveInboxPayload(entity) }
                         .getOrNull()
                         ?: return@mapNotNull null
                     val combined = mergeAppendedInboxItem(stored, update)
-                    if (combined == stored) null else entity.copy(payload = encodeInboxPayload(combined))
+                    if (combined == stored) null else entity.copy(payload = encodeLiveInboxPayload(entity.accountStableId, combined))
                 }
                 if (merged.isNotEmpty()) {
                     dao.upsertLiveInboxEntries(merged)
@@ -1003,7 +1154,7 @@ internal class RoomSubshellCacheStore(
                                 accountStableId = account,
                                 itemId = item.id,
                                 position = existing.size + index,
-                                payload = encodeInboxPayload(item),
+                                payload = encodeLiveInboxPayload(account, item),
                             )
                         },
                     )
@@ -1030,7 +1181,7 @@ internal class RoomSubshellCacheStore(
     private fun keepLiveInboxInTimeOrder(account: String) {
         val entries = dao.liveInboxEntries(account)
         val timed = entries.map { entity ->
-            entity to runCatching { decodeInboxPayload(entity.payload).createdEpochSeconds }
+            entity to runCatching { decodeLiveInboxPayload(entity).createdEpochSeconds }
                 .getOrElse { return }
         }
         val ordered = timed.sortedByDescending { (_, created) -> created ?: Long.MIN_VALUE }.map { (entity, _) -> entity }
@@ -1085,7 +1236,7 @@ internal class RoomSubshellCacheStore(
         val metadata = dao.liveInboxList(account) ?: return null
         if (touch) dao.touchLiveInboxList(account, clock.nowEpochMs())
         val items = dao.liveInboxEntries(account)
-            .decodedAllOrNull { entity -> decodeInboxPayload(entity.payload) }
+            .decodedAllOrNull { entity -> decodeLiveInboxPayload(entity) }
             ?: return null
         return CachedLiveInboxSnapshot(
             items = items,
@@ -1183,12 +1334,13 @@ internal class RoomSubshellCacheStore(
         databaseCall {
             database.runInTransaction {
                 val entity = dao.liveInboxEntry(account, item) ?: return@runInTransaction
-                val decoded = decodeOrNull { decodeInboxPayload(entity.payload) }
+                val decoded = decodeOrNull { decodeLiveInboxPayload(entity) }
                 if (decoded?.unread == true) {
                     dao.upsertLiveInboxEntries(
                         listOf(
                             entity.copy(
-                                payload = encodeInboxPayload(
+                                payload = encodeLiveInboxPayload(
+                                    entity.accountStableId,
                                     decoded.copy(unread = false),
                                 ),
                             ),
@@ -1206,10 +1358,11 @@ internal class RoomSubshellCacheStore(
         databaseCall {
             database.runInTransaction {
                 val updated = dao.liveInboxEntries(account).map { entity ->
-                    val decoded = decodeOrNull { decodeInboxPayload(entity.payload) }
+                    val decoded = decodeOrNull { decodeLiveInboxPayload(entity) }
                     if (decoded?.unread == true) {
                         entity.copy(
-                            payload = encodeInboxPayload(
+                            payload = encodeLiveInboxPayload(
+                                entity.accountStableId,
                                 decoded.copy(unread = false),
                             ),
                         )
@@ -1831,6 +1984,22 @@ internal fun cachedPostIdOfRowKey(rowKey: String): String =
     rowKey.substringAfterLast(CACHED_POST_ROW_SEPARATOR)
 
 private const val CACHED_POST_ROW_SEPARATOR = "|post|"
+
+/**
+ * SECHARDEN09_A_ROW_IS_BOUND_TO_ITS_ACCOUNT_V1: what an account-scoped post row is bound to: the
+ * account scope its key starts with ("account|authenticated|<id>", as [cachedPostRowKey] made it).
+ */
+internal fun postRowAccount(rowKey: String): String = rowKey.substringBefore(CACHED_POST_ROW_SEPARATOR)
+
+/**
+ * SECHARDEN09REVIEW01_A_ROW_WITHOUT_AN_ACCOUNT_LEAVES_THE_SWEEP_V1 (review): a row with no account
+ * can never be bound, so the sweep marks it "could not be sealed" (a cache miss) instead of
+ * keeping it, which held both markers back for good.
+ */
+private fun boundAccount(account: String): String {
+    require(account.isNotBlank()) { "A cache row without an account cannot be bound to one" }
+    return account
+}
 
 // PRIVATECACHE04: the sweep seals at most this many rows per step and stops adding rows to a step
 // after this long; one seal call slower than DEFAULT_STUCK_SEAL_OP_MS ends the sweep.

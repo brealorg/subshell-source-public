@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -138,6 +139,23 @@ internal fun conversationMessagingStyle(content: ConversationNotificationContent
 internal fun conversationShortcutId(accountStableId: String, sender: String): String =
     "conversation:$accountStableId:${sender.lowercase(Locale.ROOT)}"
 
+/** SECHARDEN03_LOGOUT_TAKES_THE_ACCOUNTS_CONVERSATIONS_V1: the account's conversation shortcuts go. */
+internal fun removeConversationShortcuts(context: Context, accountStableId: String) {
+    val prefix = "conversation:$accountStableId:"
+    val ids = ShortcutManagerCompat.getShortcuts(
+        context,
+        ShortcutManagerCompat.FLAG_MATCH_DYNAMIC or
+            ShortcutManagerCompat.FLAG_MATCH_PINNED or
+            ShortcutManagerCompat.FLAG_MATCH_CACHED,
+    ).map { shortcut -> shortcut.id }.filter { id -> id.startsWith(prefix) }
+    if (ids.isEmpty()) return
+    ShortcutManagerCompat.removeDynamicShortcuts(context, ids)
+    ShortcutManagerCompat.removeLongLivedShortcuts(context, ids)
+    // SECHARDEN03REVIEW01_A_PINNED_CONVERSATION_STAYS_ENABLED_V1 (review): a disabled shortcut
+    // cannot be published again, so after the account signs in again that sender's notifications
+    // lost their shortcut. A pinned one stays; it asks for its account like any shortcut.
+}
+
 /**
  * A conversation shortcut opens the account's Inbox through the shortcut forwarder, like every
  * launcher shortcut (SEC320_A_SHORTCUT_TAP_CARRIES_THE_PROCESS_TOKEN_V1).
@@ -163,7 +181,26 @@ internal fun pushConversationShortcut(context: Context, accountStableId: String,
         true
     }.getOrDefault(false)
 
-internal fun conversationReplyAction(context: Context, target: ConversationReplyTarget): NotificationCompat.Action {
+/**
+ * SECHARDEN01_A_LOCKED_APP_ASKS_BEFORE_A_NOTIFICATION_REPLY_V1 (security audit run 1, h04): with
+ * the app lock on, a reply from the notification sent as the account without any unlock. From
+ * Android 12 the system asks for the device unlock first; before that the Reply action is left out.
+ */
+internal fun conversationReplyActionOrNull(
+    context: Context,
+    target: ConversationReplyTarget,
+    appLockEnabled: Boolean,
+    sdkInt: Int = Build.VERSION.SDK_INT,
+): NotificationCompat.Action? {
+    if (appLockEnabled && sdkInt < Build.VERSION_CODES.S) return null
+    return conversationReplyAction(context, target, authenticationRequired = appLockEnabled)
+}
+
+internal fun conversationReplyAction(
+    context: Context,
+    target: ConversationReplyTarget,
+    authenticationRequired: Boolean = false,
+): NotificationCompat.Action {
     val intent = Intent(context, InboxReplyReceiver::class.java)
         .setAction(INBOX_REPLY_ACTION)
         .putExtra(INBOX_REPLY_EVENT_EXTRA, target.eventKey)
@@ -172,6 +209,15 @@ internal fun conversationReplyAction(context: Context, target: ConversationReply
         .putExtra(INBOX_REPLY_NOTIFICATION_TAG_EXTRA, notificationAccountTag(target.accountStableId))
         .putExtra(INBOX_REPLY_NOTIFICATION_ID_EXTRA, target.notificationId)
         .putExtra(NOTIFICATION_LAUNCH_KEY_EXTRA, NotificationLaunchKey.value(context))
+        .putExtra(
+            INBOX_REPLY_SEAL_EXTRA,
+            inboxReplySeal(
+                context,
+                target.eventKey,
+                notificationAccountTag(target.accountStableId),
+                target.notificationId,
+            ),
+        )
     // RemoteInput fills the typed text in, so the intent must be mutable; it
     // names Subshell's own receiver and carries no routing that is trusted.
     val pendingIntent = PendingIntent.getBroadcast(
@@ -189,7 +235,34 @@ internal fun conversationReplyAction(context: Context, target: ConversationReply
         .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
         .setShowsUserInterface(false)
         .setAllowGeneratedReplies(false)
+        .setAuthenticationRequired(authenticationRequired)
         .build()
+}
+
+internal const val INBOX_REPLY_SEAL_EXTRA = "inbox_reply_seal"
+private const val INBOX_REPLY_SEAL_PURPOSE = "inbox-reply"
+
+/**
+ * SECHARDEN01_A_REPLY_GOES_TO_ITS_OWN_CONVERSATION_V1 (security audit run 1, h03): the reply
+ * intent must be mutable for the typed text, and fill-in always merges extras, so a holder of
+ * the action (a notification listener) could point it at any other stored conversation. The
+ * event, tag and id are sealed together; a reply whose seal does not match is not sent.
+ */
+internal fun inboxReplySeal(context: Context, eventKey: String, tag: String, notificationId: Int): String =
+    NotificationLaunchKey.seal(context, INBOX_REPLY_SEAL_PURPOSE, eventKey, tag, notificationId.toString())
+
+internal fun isInboxReplySealed(context: Context, intent: Intent): Boolean {
+    val eventKey = intent.getStringExtra(INBOX_REPLY_EVENT_EXTRA) ?: return false
+    val tag = intent.getStringExtra(INBOX_REPLY_NOTIFICATION_TAG_EXTRA) ?: return false
+    val id = intent.getIntExtra(INBOX_REPLY_NOTIFICATION_ID_EXTRA, 0)
+    return NotificationLaunchKey.sealMatches(
+        context,
+        intent.getStringExtra(INBOX_REPLY_SEAL_EXTRA),
+        INBOX_REPLY_SEAL_PURPOSE,
+        eventKey,
+        tag,
+        id.toString(),
+    )
 }
 
 /** The conversations Subshell notified about, by event key (ids only, no text). */
@@ -251,6 +324,21 @@ internal object ConversationReplyTargets {
             preferences.edit().remove("text:$requestId").apply()
             text
         }.getOrNull()
+    }
+
+    /**
+     * SECHARDEN03_LOGOUT_TAKES_THE_ACCOUNTS_CONVERSATIONS_V1 (security audit run 1, h08): the
+     * account's stored reply targets go with it (they could not act, but named its correspondents).
+     */
+    fun forgetAccount(context: Context, accountStableId: String) = synchronized(this) {
+        val preferences = SealedKeysPreferences.named(context, PREFERENCES)
+        val order = preferences.getString(ORDER_KEY, "").orEmpty().split('\n').filter(String::isNotEmpty)
+        val leaving = order.filter { key -> get(context, key)?.accountStableId == accountStableId }
+        if (leaving.isEmpty()) return@synchronized
+        preferences.edit()
+            .apply { leaving.forEach { key -> remove("target:$key") } }
+            .putString(ORDER_KEY, (order - leaving.toSet()).joinToString("\n"))
+            .commit()
     }
 
     fun get(context: Context, eventKey: String): ConversationReplyTarget? = synchronized(this) {
@@ -333,8 +421,12 @@ class InboxReplyReceiver : BroadcastReceiver() {
         // 2026-12-01): the receiver is not exported, so a key that does not match is an older
         // Subshell notification (launch_key_v1 retired); the reply is not sent, and says so
         // instead of leaving the system's spinner running.
-        if (!NotificationLaunchKey.matches(context, intent.getStringExtra(NOTIFICATION_LAUNCH_KEY_EXTRA))) {
-            sayReplyNotSent(context, intent, text)
+        if (!NotificationLaunchKey.matches(context, intent.getStringExtra(NOTIFICATION_LAUNCH_KEY_EXTRA)) ||
+            !isInboxReplySealed(context, intent)
+        ) {
+            // SECHARDEN01_AN_UNPROVEN_REPLY_ADDS_NO_TEXT_V1 (h17): the tag and id are not proven
+            // either, so only Subshell's own "not sent" line is added, never the caller's text.
+            sayReplyNotSent(context, intent, text = null)
             return
         }
         val eventKey = intent.getStringExtra(INBOX_REPLY_EVENT_EXTRA)?.trim()?.takeIf(String::isNotEmpty) ?: return
@@ -367,10 +459,10 @@ class InboxReplyReceiver : BroadcastReceiver() {
         )
     }
 
-    private fun sayReplyNotSent(context: Context, intent: Intent, text: String) {
+    private fun sayReplyNotSent(context: Context, intent: Intent, text: String?) {
         val tag = intent.getStringExtra(INBOX_REPLY_NOTIFICATION_TAG_EXTRA) ?: return
         val id = intent.getIntExtra(INBOX_REPLY_NOTIFICATION_ID_EXTRA, 0).takeIf { it != 0 } ?: return
-        appendToShownConversationNotification(context, tag, id, text, fromSubshell = false)
+        if (text != null) appendToShownConversationNotification(context, tag, id, text, fromSubshell = false)
         appendToShownConversationNotification(
             context,
             tag,
@@ -398,7 +490,12 @@ internal class InboxReplyWorker(
     override suspend fun doWork(): Result {
         val eventKey = inputData.getString(INBOX_REPLY_EVENT_EXTRA) ?: return Result.success()
         val requestId = inputData.getString(INBOX_REPLY_REQUEST_INPUT) ?: return Result.success()
-        val target = ConversationReplyTargets.get(applicationContext, eventKey) ?: return Result.success()
+        val target = ConversationReplyTargets.get(applicationContext, eventKey) ?: run {
+            // SECHARDEN03REVIEW01_A_REPLY_WITHOUT_ITS_TARGET_LEAVES_NO_TEXT_V1 (review): the target
+            // went with a logout; the typed reply goes too instead of waiting for 16 newer ones.
+            bestEffort { ConversationReplyTargets.takeText(applicationContext, requestId) }
+            return Result.success()
+        }
         // ISSUE305_A_NOTIFICATION_REPLY_IS_SEALED_V1: the text is in sealed storage;
         // a job queued by an older version still carries it in its input.
         val text = ConversationReplyTargets.takeText(applicationContext, requestId)

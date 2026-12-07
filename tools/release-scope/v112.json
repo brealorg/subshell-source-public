@@ -1,0 +1,83 @@
+{
+  "id": "v112",
+  "release": {
+    "versionCode": 271,
+    "versionName": "1.0.12",
+    "date": "2026-12-07",
+    "headline": "Subshell 1.0.12: an account filter for All and Popular, a security round, and safer swipes",
+    "highlights": [
+      "Account filter: hides posts in All and Popular from new or low-karma accounts, and can fold their comments outside your communities. Off by default; see Settings › Content filters.",
+      "Safer swipes: only the distance you swipe runs a vote, so a quick flick meant as a scroll no longer votes.",
+      "A security round: widgets, notifications, shortcuts, sign-in and updates act only on what Subshell asked for, cached data is bound to its account, and signing out cleans up.",
+      "Updates are checked before they install: the same app, a newer version and the same signer.",
+      "Diagnostics has its own page in Settings, after Backup & restore, and its reports leave out the noise.",
+      "A link post's preview of a Reddit upload shows the picture again instead of \"Image removed\".",
+      "Bug fixes: a video Android interrupts resumes by itself, a stale sign-in page brings you back to Subshell, only web and mail links leave the app, and more.",
+      "If something does not work for you, tell us on r/subshell or GitHub."
+    ],
+    "notes": [],
+    "releaseUrl": "https://github.com/brealorg/subshell/releases/tag/v1.0.12"
+  },
+  "below": [
+    {
+      "versionCode": 270,
+      "versionName": "1.0.11",
+      "date": "2026-12-02"
+    },
+    {
+      "versionCode": 269,
+      "versionName": "1.0.10",
+      "date": "2026-11-30"
+    },
+    {
+      "versionCode": 268,
+      "versionName": "1.0.9",
+      "date": "2026-11-28"
+    },
+    {
+      "versionCode": 267,
+      "versionName": "1.0.8",
+      "date": "2026-11-28"
+    },
+    {
+      "versionCode": 266,
+      "versionName": "1.0.7",
+      "date": "2026-11-27"
+    },
+    {
+      "versionCode": 265,
+      "versionName": "1.0.6",
+      "date": "2026-11-21"
+    },
+    {
+      "versionCode": 264,
+      "versionName": "1.0.5",
+      "date": "2026-11-20"
+    },
+    {
+      "versionCode": 263,
+      "versionName": "1.0.4",
+      "date": "2026-11-17"
+    },
+    {
+      "versionCode": 262,
+      "versionName": "1.0.3",
+      "date": "2026-11-15"
+    },
+    {
+      "versionCode": 261,
+      "versionName": "1.0.2",
+      "date": "2026-11-12"
+    },
+    {
+      "versionCode": 260,
+      "versionName": "1.0.1",
+      "date": "2026-11-11"
+    },
+    {
+      "versionCode": 259,
+      "versionName": "1.0.0",
+      "date": "2026-11-10"
+    }
+  ]
+}

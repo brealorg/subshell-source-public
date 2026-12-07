@@ -167,6 +167,7 @@ class Low5ChatAndDiscoveryTest {
             ownUserId = "@me:reddit.com",
             ownUsername = "me",
             participantUsername = "peer",
+            peerUserId = "@peer:reddit.com",
         )!!
 
         assertTrue(projection.limited)

@@ -22,9 +22,19 @@ internal class JankTally {
         jankByScreen[token] = (jankByScreen[token] ?: 0) + 1
     }
 
-    /** The session's summary, or null when no frame was slow; resets the tally. */
+    /**
+     * The session's summary, or null when nothing a reader could feel happened; resets
+     * the tally. DIAGNOISE01_ONLY_JANK_A_READER_FEELS_IS_LOGGED_V1: a session is logged
+     * when at least 1 % of its frames were slow or one frame froze (700 ms, Android
+     * vitals' frozen frame). One slow frame in thousands wrote a line every time the
+     * app left the front (85 of 144 lines in a two-week report, the worst 139 ms).
+     */
     fun drain(): JankSummary? {
-        val summary = if (jankFrames == 0) {
+        val felt = jankFrames > 0 && (
+            jankFrames.toLong() * 100 >= frames.toLong() * SLOW_FRAME_PERCENT ||
+                worstFrameNanos >= FROZEN_FRAME_NANOS
+            )
+        val summary = if (!felt) {
             null
         } else {
             JankSummary(
@@ -44,6 +54,8 @@ internal class JankTally {
     private companion object {
         val SCREEN_TOKEN = Regex("[a-z0-9_]{1,64}")
         const val UNKNOWN_SCREEN = "unknown"
+        const val SLOW_FRAME_PERCENT = 1
+        const val FROZEN_FRAME_NANOS = 700_000_000L
     }
 }
 

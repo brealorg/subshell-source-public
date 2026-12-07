@@ -14,6 +14,8 @@ import androidx.compose.foundation.gestures.AnchoredDraggableDefaults
 import androidx.compose.foundation.gestures.AnchoredDraggableState
 import androidx.compose.foundation.gestures.DraggableAnchors
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.ScrollScope
+import androidx.compose.foundation.gestures.TargetedFlingBehavior
 import androidx.compose.foundation.gestures.anchoredDraggable
 import androidx.compose.foundation.gestures.animateTo
 import androidx.compose.foundation.gestures.snapTo
@@ -371,6 +373,27 @@ internal class SwipeOvershoot(
     }
 }
 
+// SWIPEFLING01_ONLY_THE_DISTANCE_RUNS_AN_ACTION_V1 (owner 2026-12-02: a scroll right after
+// an upvote now and then downvoted): Google's fling behaviour sends the row to the next
+// anchor whenever the release is faster than 125 dp/s, however short the drag. A quick,
+// slightly sideways flick meant as a scroll was taken as a swipe and ran the action. The
+// row now decides from where the finger let go alone: past the reader's distance (the
+// haptic has marked it) it runs the action, short of it it springs back, at any speed.
+// The release keeps its direction at a crawl (1 px/s), so Google's own slow-release path,
+// the reader's distance in the direction the finger went, decides as for a slow swipe.
+// A velocity of exactly 0 would not: it picks the nearest anchor (half the row's reach).
+internal fun onlyTheDistanceDecides(inner: TargetedFlingBehavior): TargetedFlingBehavior =
+    object : TargetedFlingBehavior {
+        override suspend fun ScrollScope.performFling(
+            initialVelocity: Float,
+            onRemainingDistanceUpdated: (Float) -> Unit,
+        ): Float {
+            val crawl = initialVelocity.coerceIn(-1f, 1f)
+            with(inner) { performFling(crawl, onRemainingDistanceUpdated) }
+            return 0f
+        }
+    }
+
 /** SWIPEDISTANCE01_THE_READER_PICKS_HOW_FAR_A_SWIPE_GOES_V1 */
 internal val LocalSwipeDistance =
     androidx.compose.runtime.compositionLocalOf { io.github.brealorg.subshell.ui.SwipeDistance.STANDARD }
@@ -562,16 +585,18 @@ internal fun SwipeActionSurface(
                 enabled = leftAnchored || rightAnchored,
                 interactionSource = dragInteractions,
                 overscrollEffect = overshoot,
-                flingBehavior = AnchoredDraggableDefaults.flingBehavior(
-                    state = state,
-                    // The fling behaviour keeps its lambda: read the current distance.
-                    positionalThreshold = { latestThresholdPx.value },
-                    // SWIPEACTION02_A_STIFF_SETTLE_MAKES_THE_ACTION_PROMPT_V1 (Pixel 11):
-                    // with the default spring the row took ~280 ms from release to the
-                    // action anchor; a stiff spring without bounce gets there sooner.
-                    animationSpec = androidx.compose.animation.core.spring(
-                        dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
-                        stiffness = androidx.compose.animation.core.Spring.StiffnessHigh,
+                flingBehavior = onlyTheDistanceDecides(
+                    AnchoredDraggableDefaults.flingBehavior(
+                        state = state,
+                        // The fling behaviour keeps its lambda: read the current distance.
+                        positionalThreshold = { latestThresholdPx.value },
+                        // SWIPEACTION02_A_STIFF_SETTLE_MAKES_THE_ACTION_PROMPT_V1 (Pixel 11):
+                        // with the default spring the row took ~280 ms from release to the
+                        // action anchor; a stiff spring without bounce gets there sooner.
+                        animationSpec = androidx.compose.animation.core.spring(
+                            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+                            stiffness = androidx.compose.animation.core.Spring.StiffnessHigh,
+                        ),
                     ),
                 ),
             ),

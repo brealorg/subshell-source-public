@@ -205,6 +205,8 @@ private fun RedditCommentListingDataDto.toComments(
             ?.trim()
             ?.takeIf(String::isNotEmpty)
             ?: "[deleted]"
+        // FEEDFILTER04: an admin's comment is never folded by the account filter.
+        if (data.distinguished == "admin") io.github.brealorg.subshell.accountfilter.AccountFilterFacts.noteAdmin(author)
         if (authorFullnames != null && author != "[deleted]") {
             data.authorFullname.redditAccountFullnameOrNull()?.let { fullname ->
                 authorFullnames.putIfAbsent(author, fullname)

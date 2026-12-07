@@ -260,6 +260,10 @@ internal object AuthApplicationRuntimeFactory {
         // ISSUE42_STORED_SIGN_IN_FROM_ANOTHER_KEY_IS_DISCARDED_V1
         io.github.brealorg.subshell.data.auth.EncryptedAuthSessionStore
             .discardFilesFromAnotherKey(appContext, cipher)
+        // SECHARDEN06_AN_UNBOUND_AUTH_FILE_IS_REFUSED_AFTER_THE_SWEEP_V1: every auth file bound once
+        // (off the main thread: the runtime is built on IO), then a version 1 file is refused.
+        io.github.brealorg.subshell.data.auth.EncryptedAuthSessionStore
+            .bindEveryFileOnce(appContext, cipher)
         // ISSUE32_REDDIT_REFUSALS_IN_THE_REPORT_V1: every process that talks
         // to Reddit (the app and each background worker) makes its runtime here.
         io.github.brealorg.subshell.data.diagnostics.RedditRefusals.install(appContext)

@@ -46,12 +46,20 @@ internal fun planDeviceSync(
     now: Long,
     ownOverride: SyncFile? = null,
 ): DeviceSyncPlan {
+    // SECHARDEN07_A_ROUND_READS_A_BOUNDED_FOLDER_V1 (security audit run 1, h11): any writer of the
+    // folder could plant any number of 4-million-character files, all held in memory at once. A
+    // round reads this device's own file first, then at most [SYNC_ROUND_MAX_FILES] others and
+    // [SYNC_ROUND_MAX_CHARS] in all; the rest count as files that could not be read.
     val documents = folder.list().filter { it.name.endsWith(SYNC_FILE_SUFFIX) }
+        .sortedByDescending { it.name == syncFileName(deviceId) }
     var unreadable = 0
     var ownInFolder: SyncFile? = null
     val others = mutableListOf<SyncFile>()
+    val budget = SyncReadBudget(ownName = syncFileName(deviceId))
     documents.forEach { document ->
-        val file = runCatching { decodeSyncFileOrNull(folder.read(document, SYNC_FILE_MAX_CHARS)) }.getOrNull()
+        // SECHARDEN07REVIEW01: a file left out by the budget is not "unreadable" (the UI calls those damage).
+        if (!budget.admits(document)) return@forEach
+        val file = budget.read(folder, document)
         when {
             file == null -> unreadable += 1
             document.name == syncFileName(deviceId) -> ownInFolder = file
@@ -104,11 +112,38 @@ internal fun writeOwnSyncFile(folder: BackupVaultFolder, file: SyncFile): Boolea
 /** The other devices that have written a sync file, and how many files could not be read. */
 internal fun readSyncPeers(folder: BackupVaultFolder, deviceId: String): Pair<List<SyncPeer>, Int> {
     var unreadable = 0
+    val budget = SyncReadBudget(ownName = syncFileName(deviceId))
     val peers = folder.list().filter { it.name.endsWith(SYNC_FILE_SUFFIX) && it.name != syncFileName(deviceId) }
+        .filter(budget::admits)
         .mapNotNull { document ->
-            val file = runCatching { decodeSyncFileOrNull(folder.read(document, SYNC_FILE_MAX_CHARS)) }.getOrNull()
+            val file = budget.read(folder, document)
             if (file == null) unreadable += 1
             file?.let { SyncPeer(it.deviceId, it.deviceLabel, it.writtenAt) }
         }
     return peers.sortedByDescending { it.writtenAt } to unreadable
+}
+
+internal const val SYNC_ROUND_MAX_FILES = 16
+internal const val SYNC_ROUND_MAX_CHARS = 16_000_000
+
+/** SECHARDEN07_A_ROUND_READS_A_BOUNDED_FOLDER_V1: what one round may still read. */
+// SECHARDEN07REVIEW01_ONLY_THE_OWN_FILE_IS_READ_OUTSIDE_THE_BUDGET_V1 (review): the free read went to
+// whichever file came first, a peer on a first sync.
+private class SyncReadBudget(private val ownName: String) {
+    private var others = 0
+    private var charsLeft = SYNC_ROUND_MAX_CHARS
+
+    /** Whether [document] is read this round; counts it when it is another device's. */
+    fun admits(document: VaultDocument): Boolean {
+        if (document.name == ownName) return true
+        if (others >= SYNC_ROUND_MAX_FILES || charsLeft <= 0) return false
+        others += 1
+        return true
+    }
+
+    fun read(folder: BackupVaultFolder, document: VaultDocument): SyncFile? {
+        val text = runCatching { folder.read(document, minOf(SYNC_FILE_MAX_CHARS, charsLeft)) }.getOrNull() ?: return null
+        charsLeft -= text.length
+        return runCatching { decodeSyncFileOrNull(text) }.getOrNull()
+    }
 }

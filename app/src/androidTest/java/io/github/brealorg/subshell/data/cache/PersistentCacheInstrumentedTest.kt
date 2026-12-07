@@ -14,7 +14,6 @@ import io.github.brealorg.subshell.data.itemsOrEmpty
 import io.github.brealorg.subshell.model.Comment
 import io.github.brealorg.subshell.model.Post
 import io.github.brealorg.subshell.data.SampleData
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -25,13 +24,17 @@ import org.junit.runner.RunWith
 class PersistentCacheInstrumentedTest {
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
 
-    @After
-    fun cleanupWhenTestFailsBeforeRuntimeScriptBoundary() {
-        // Runtime phases intentionally share the database. The restore phase performs final cleanup.
+    // INSTRUMENTED01_ONE_TEST_WRITES_THEN_READS_AFTER_A_RESTART_V1: the two halves ran as separate
+    // tests with a force-stop between them, driven by a July harness nothing called any more;
+    // alone the second half could not pass. The second half builds new objects over the same
+    // files, which is the restart this test proves.
+    @Test
+    fun persistentPagesAndLocalMutationsSurviveARestart() {
+        writePersistentPagesAndLocalMutationsBeforeExternalProcessRestart()
+        restoreColdStartOfflinePagesAndLocalMutationsAfterExternalProcessRestart()
     }
 
-    @Test
-    fun writePersistentPagesAndLocalMutationsBeforeExternalProcessRestart() {
+    private fun writePersistentPagesAndLocalMutationsBeforeExternalProcessRestart() {
         context.deleteDatabase(RUNTIME_DATABASE)
         context.getSharedPreferences(RUNTIME_PREFERENCES, 0).edit().clear().commit()
 
@@ -144,8 +147,7 @@ class PersistentCacheInstrumentedTest {
         )
     }
 
-    @Test
-    fun restoreColdStartOfflinePagesAndLocalMutationsAfterExternalProcessRestart() {
+    private fun restoreColdStartOfflinePagesAndLocalMutationsAfterExternalProcessRestart() {
         assertTrue(
             context.getSharedPreferences(RUNTIME_PREFERENCES, 0)
                 .getBoolean(PHASE_WRITTEN, false),

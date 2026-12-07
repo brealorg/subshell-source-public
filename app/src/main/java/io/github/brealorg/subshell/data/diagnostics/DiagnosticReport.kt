@@ -16,6 +16,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import java.util.UUID
 
 internal data class DiagnosticReportEnvironment(
     val appVersionName: String,
@@ -32,6 +33,9 @@ internal data class DiagnosticReportEnvironment(
     // ISSUE240_DIAGNOSTICS_FLAG_CHANGED_API_VALUES_V1: default/custom/unknown
     // only, never the values.
     val redditApiValues: String = "default",
+    // DIAGNOISE01_A_PREVIEW_ANDROID_SAYS_SO_V1: a preview (Android 18 Beta 1 reports
+    // release 17, API 37) is named by its codename; "REL" on a released Android.
+    val androidCodename: String = "REL",
 )
 
 internal data class StagedDiagnosticReport(
@@ -80,6 +84,7 @@ internal fun diagnosticReportEnvironment(context: Context): DiagnosticReportEnvi
         debugSlot = safeEnvironmentText(BuildConfig.DEBUG_SLOT),
         androidApi = Build.VERSION.SDK_INT,
         androidRelease = safeEnvironmentText(Build.VERSION.RELEASE.orEmpty()),
+        androidCodename = safeEnvironmentText(Build.VERSION.CODENAME.orEmpty()).ifBlank { "REL" },
         deviceManufacturer = safeEnvironmentText(Build.MANUFACTURER.orEmpty()),
         deviceModel = safeEnvironmentText(Build.MODEL.orEmpty()),
         screenWidthDp = configuration.screenWidthDp.coerceAtLeast(0),
@@ -116,6 +121,7 @@ internal fun buildDiagnosticReport(
     appendLine("debug_slot=${environment.debugSlot.ifBlank { "none" }}")
     appendLine("android_api=${environment.androidApi}")
     appendLine("android_release=${environment.androidRelease}")
+    if (environment.androidCodename != "REL") appendLine("android_preview=${environment.androidCodename}")
     appendLine("device=${environment.deviceManufacturer} ${environment.deviceModel}".trim())
     appendLine("screen_width_dp=${environment.screenWidthDp}")
     appendLine("screen_height_dp=${environment.screenHeightDp}")
@@ -220,7 +226,7 @@ internal fun stageDiagnosticReport(
     context: Context,
     reportText: String,
     generatedAtEpochMs: Long = System.currentTimeMillis(),
-): StagedDiagnosticReport {
+): StagedDiagnosticReport = synchronized(DiagnosticReportStaging) {
     val directory = File(context.applicationContext.cacheDir, DIAGNOSTIC_REPORT_DIRECTORY)
     if (!directory.exists() && !directory.mkdirs()) {
         throw IllegalStateException("Unable to create diagnostic report directory")
@@ -228,25 +234,49 @@ internal fun stageDiagnosticReport(
     // DIAGAUDIT01_A_SHARED_REPORT_STAYS_FOR_AN_HOUR_V1: a file handed to a share or
     // mail app a moment ago may not be read yet; only older ones are removed.
     directory.listFiles()?.forEach { existing ->
-        if (existing.isFile && generatedAtEpochMs - existing.lastModified() > STAGED_DIAGNOSTIC_REPORT_KEEP_MS) {
+        if (existing.isDirectory) {
+            val wasEmpty = existing.list().isNullOrEmpty()
+            existing.listFiles()?.forEach { report ->
+                if (report.isFile && generatedAtEpochMs - report.lastModified() > STAGED_DIAGNOSTIC_REPORT_KEEP_MS) {
+                    bestEffort { report.delete() }
+                }
+            }
+            // SECLEAD02REVIEW01_A_FRESH_FOLDER_IS_NOT_SWEPT_V1: a folder emptied of old reports goes;
+            // one that was empty already goes only once it is old too (a staging in another
+            // process may have just made it).
+            val oldFolder = generatedAtEpochMs - existing.lastModified() > STAGED_DIAGNOSTIC_REPORT_KEEP_MS
+            if (existing.list().isNullOrEmpty() && (!wasEmpty || oldFolder)) {
+                bestEffort { existing.delete() }
+            }
+        } else if (existing.isFile && generatedAtEpochMs - existing.lastModified() > STAGED_DIAGNOSTIC_REPORT_KEEP_MS) {
             bestEffort { existing.delete() }
         }
     }
+    // SECLEAD02_A_STAGED_REPORT_CANNOT_BE_GUESSED_V1 (security audit run 1, lead 2): the widget
+    // host can make Subshell grant it a content URI it names (Glance's lazy-list template is a
+    // mutable PendingIntent under Subshell's identity), and a report's name was its second, so an
+    // hour of reports was a few thousand guesses away. Each report sits in a folder of its own
+    // with a random name; the file keeps its readable name for the share sheet.
+    val folder = File(directory, UUID.randomUUID().toString())
+    if (!folder.mkdirs()) throw IllegalStateException("Unable to create diagnostic report directory")
     val file = File(
-        directory,
+        folder,
         "subshell-diagnostic-${formatFileTimestamp(generatedAtEpochMs)}.txt",
     )
     FileOutputStream(file).use { output ->
         output.write(reportText.toByteArray(Charsets.UTF_8))
         output.fd.sync()
     }
-    return StagedDiagnosticReport(file = file, text = reportText)
+    StagedDiagnosticReport(file = file, text = reportText)
 }
+
+/** One staging at a time in this process (SECLEAD02REVIEW01). */
+private object DiagnosticReportStaging
 
 /** DIAGAUDIT01_CLEAR_REMOVES_THE_STAGED_REPORTS_V1: Clear leaves no report copy behind. */
 internal fun clearStagedDiagnosticReports(context: Context) {
     File(context.applicationContext.cacheDir, DIAGNOSTIC_REPORT_DIRECTORY).listFiles()?.forEach { existing ->
-        if (existing.isFile) bestEffort { existing.delete() }
+        bestEffort { existing.deleteRecursively() }
     }
 }
 
@@ -333,7 +363,9 @@ internal fun buildPrefilledDiagnosticGitHubIssueUrl(
     val fields = listOf(
         "template" to GITHUB_BUG_REPORT_TEMPLATE,
         "version" to "${environment.appVersionName} (${environment.appVersionCode})",
-        "android" to "Android ${environment.androidRelease} (API ${environment.androidApi})",
+        "android" to "Android ${environment.androidRelease}" +
+            (if (environment.androidCodename != "REL") " preview ${environment.androidCodename}" else "") +
+            " (API ${environment.androidApi})",
         "device" to "${environment.deviceManufacturer} ${environment.deviceModel}".trim(),
         // DIAGISSUE01_THE_REPORT_GOES_WITH_THE_ISSUE_V1: the report itself stays
         // out of the link (browser history, GitHub's link length); the button

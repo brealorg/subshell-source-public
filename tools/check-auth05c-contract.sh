@@ -71,8 +71,10 @@ for token in \
   rg -Fq "$token" "$MAIN_MANIFEST" ||
     fail "AUTH05C_MAIN_MANIFEST_TOKEN_MISSING_${token//[^A-Za-z0-9]/_}"
 done
+# SECHARDEN01_THE_DEBUG_CALLBACK_IS_AN_ALIAS_V1: the debug scheme is taken by an alias whose
+# target names the callback class fully qualified.
 rg -Fq \
-  'android:name="io.github.brealorg.subshell.auth.AuthCallbackActivity"' \
+  'android:targetActivity="io.github.brealorg.subshell.auth.AuthCallbackActivity"' \
   "$DEBUG_MANIFEST" ||
   fail AUTH05C_DEBUG_CALLBACK_COMPONENT_NOT_FULLY_QUALIFIED
 pass AUTH05C_EXPLICIT_COMPONENT_NAMESPACE

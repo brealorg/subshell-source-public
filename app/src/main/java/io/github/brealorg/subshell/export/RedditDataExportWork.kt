@@ -145,7 +145,7 @@ internal class RedditDataExportWorker(
                 username = username,
                 access = access,
                 notifier = notifications,
-                staged = File(File(applicationContext.cacheDir, "export").apply { mkdirs() }, "export-${account.hashCode()}.zip"),
+                staged = File(File(applicationContext.cacheDir, "export").apply { mkdirs() }, "export-${exportStagingName(account)}.zip"),
                 save = { staged, displayName -> saveToDownloads(applicationContext, staged, displayName) },
                 today = LocalDate.now(ZoneOffset.UTC),
                 timeLeft = {
@@ -432,3 +432,13 @@ private const val KEY_LOCATION = "location"
 private const val KEY_ITEMS = "items"
 private const val KEY_INCOMPLETE = "incomplete"
 private const val KEY_MESSAGE = "message"
+
+/**
+ * SECHARDEN03_EACH_ACCOUNT_STAGES_ITS_OWN_EXPORT_V1 (security audit run 1, h12): two accounts whose
+ * ids share a String.hashCode would have shared one staging file; a digest keeps them apart.
+ */
+internal fun exportStagingName(accountStableId: String): String =
+    java.security.MessageDigest.getInstance("SHA-256")
+        .digest(accountStableId.toByteArray(Charsets.UTF_8))
+        .joinToString("") { byte -> "%02x".format(byte) }
+        .take(32)

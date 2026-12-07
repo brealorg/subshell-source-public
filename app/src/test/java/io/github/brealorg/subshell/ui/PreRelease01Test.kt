@@ -108,36 +108,6 @@ class PreRelease01Test {
         assertEquals(SettingsDestination.MEDIA.name, settingsRootAreaOf(SettingsDestination.MEDIA.name, roots))
     }
 
-    // PRERELEASE01_DIAGNOSTICS_FROM_HELP_RETURNS_TO_HELP_V1
-    @Test
-    fun diagnosticsOpenedFromHelpReturnsToHelp() {
-        ensureWorkManagerInitialized(context)
-        val state = SubshellState(initialInteractionSideConfigured = true)
-        state.openSecondary(SecondaryDestination.HELP)
-        state.settingsPageLeavesOnBack = SettingsDestination.DIAGNOSTICS.name
-        state.openSecondaryOverCurrent(SecondaryDestination.SETTINGS)
-        var left = false
-        val repository = SettingsBackupRepository(context, "test")
-        composeRule.setContent {
-            SubshellTheme {
-                SettingsScreen(
-                    state = state,
-                    backupRepository = repository,
-                    onBack = { left = true; state.closeSecondary() },
-                    initialDestinationName = SettingsDestination.DIAGNOSTICS.name,
-                )
-            }
-        }
-        composeRule.waitForIdle()
-        composeRule.onNodeWithContentDescription(text(R.string.all_back)).performClick()
-        composeRule.waitForIdle()
-        assertTrue("Back leaves Settings", left)
-        assertEquals(
-            SecondaryDestination.HELP,
-            (state.currentNavigationRoute as SubshellRoute.Secondary).secondaryDestination,
-        )
-    }
-
     // PRERELEASE01_UNREADABLE_COUNTS_CAN_BE_CLEARED_V1
     @Test
     fun unreadableCountsStillOfferClearAndTurnOff() {

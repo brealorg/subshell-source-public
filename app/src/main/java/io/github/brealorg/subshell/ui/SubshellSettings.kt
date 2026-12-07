@@ -655,8 +655,8 @@ data class SubshellSettings(
         ) + ContentFilterType.entries.map(ContentFilterType::storageKey) +
             // CONTENTFILTER03_COMMUNITY_SCOPED_FILTERS_V1
             ContentFilterType.entries.map(ContentFilterType::scopedStorageKey) +
-            // ISSUE318: the topic list and its exceptions.
-            listOf(CONTENT_FILTER_TOPICS_KEY, CONTENT_FILTER_TOPIC_EXCEPTIONS_KEY)
+            // ISSUE318: the topic list and its exceptions; FEEDFILTER01: the author filter.
+            listOf(CONTENT_FILTER_TOPICS_KEY, CONTENT_FILTER_TOPIC_EXCEPTIONS_KEY, CONTENT_FILTER_AUTHORS_KEY)
 
         /**
          * BACKUP07_ONLY_BACKED_UP_SETTINGS_OVERWRITE_V1

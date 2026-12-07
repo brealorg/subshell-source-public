@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 import io.github.brealorg.subshell.BuildConfig
 import io.github.brealorg.subshell.MainActivity
 import io.github.brealorg.subshell.R
+import io.github.brealorg.subshell.inbox.NotificationLaunchKey
 
 internal const val UPDATE01_ACTION_OPEN_UPDATE =
     "io.github.brealorg.subshell.action.OPEN_UPDATE"
@@ -26,6 +27,32 @@ internal const val UPDATE01_EXTRA_VERSION_NAME =
     "io.github.brealorg.subshell.extra.UPDATE_VERSION_NAME"
 internal const val UPDATE01_EXTRA_RELEASE_URL =
     "io.github.brealorg.subshell.extra.UPDATE_RELEASE_URL"
+internal const val UPDATE_OPEN_SEAL_EXTRA =
+    "io.github.brealorg.subshell.extra.UPDATE_OPEN_SEAL"
+private const val UPDATE_OPEN_SEAL_PURPOSE = "update-open"
+
+/**
+ * SECHARDEN01_ONLY_THE_UPDATE_NOTIFICATION_OPENS_THE_UPDATE_V1 (security audit run 1, h01/h10):
+ * MainActivity is exported, so any app could send OPEN_UPDATE and make Subshell present the
+ * stored update dialog over whatever the reader was doing. The notification's intent carries a
+ * seal of its version code; an intent without it is ignored.
+ */
+internal fun updateOpenSeal(context: Context, versionCode: Int): String =
+    NotificationLaunchKey.seal(
+        context,
+        UPDATE_OPEN_SEAL_PURPOSE,
+        versionCode.toString(),
+    )
+
+internal fun isUpdateOpenSealed(context: Context, intent: Intent): Boolean {
+    val versionCode = intent.getIntExtra(UPDATE01_EXTRA_VERSION_CODE, 0)
+    return NotificationLaunchKey.sealMatches(
+        context,
+        intent.getStringExtra(UPDATE_OPEN_SEAL_EXTRA),
+        UPDATE_OPEN_SEAL_PURPOSE,
+        versionCode.toString(),
+    )
+}
 
 internal object UpdateNotificationCenter {
     internal const val CHANNEL_ID = "subshell_app_updates_v1"
@@ -118,6 +145,7 @@ internal object UpdateNotificationCenter {
             .putExtra(UPDATE01_EXTRA_VERSION_CODE, release.versionCode)
             .putExtra(UPDATE01_EXTRA_VERSION_NAME, release.versionName)
             .putExtra(UPDATE01_EXTRA_RELEASE_URL, release.releaseUrl)
+            .putExtra(UPDATE_OPEN_SEAL_EXTRA, updateOpenSeal(appContext, release.versionCode))
 
         val pendingIntent = PendingIntent.getActivity(
             appContext,

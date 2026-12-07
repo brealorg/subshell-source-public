@@ -51,7 +51,7 @@ class SecAudit07CallbackOriginTest {
     @Test
     fun aResultFromTheCallbackOrLoginWindowIsTakenOnce() {
         val own = Intent().putAuthCallbackResult("accepted")
-        assertEquals(ExternalLaunchToken.value, own.getStringExtra(AUTH_CALLBACK_PROCESS_TOKEN_EXTRA))
+        assertEquals(ExternalLaunchToken.authCallback, own.getStringExtra(AUTH_CALLBACK_PROCESS_TOKEN_EXTRA))
 
         assertEquals("accepted", takeAuthCallbackResult(own))
         assertNull(takeAuthCallbackResult(own))
@@ -78,7 +78,7 @@ class SecAudit07CallbackOriginTest {
         val main = authCallbackMainIntent(ApplicationProvider.getApplicationContext(), "accepted")
         assertEquals(MainActivity::class.java.name, main.component?.className)
         assertTrue(main.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
-        assertEquals(ExternalLaunchToken.value, main.getStringExtra(AUTH_CALLBACK_PROCESS_TOKEN_EXTRA))
+        assertEquals(ExternalLaunchToken.authCallback, main.getStringExtra(AUTH_CALLBACK_PROCESS_TOKEN_EXTRA))
 
         val application = ApplicationProvider.getApplicationContext<android.app.Application>()
         val info: ActivityInfo = application.packageManager.getActivityInfo(

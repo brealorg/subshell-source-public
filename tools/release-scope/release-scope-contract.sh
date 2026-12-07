@@ -120,6 +120,7 @@ grep -Fq 'R8_RELEASE_SHRINKS_WITHOUT_RENAMING_V1' app/build.gradle.kts &&
 grep -Fq -- '-dontobfuscate' app/proguard-rules.pro &&
 grep -Fq 'PERF01_BASELINE_PROFILE_V1' app/build.gradle.kts &&
 grep -Fq 'A11Y01_WAITS_FOR_THE_EMULATOR_TO_SETTLE_V1' tools/a11y-emulator-check.sh &&
+grep -Fq 'INSTRUMENTED01_EVERY_INSTRUMENTED_TEST_RUNS_AT_RELEASE_V1' tools/a11y-emulator-check.sh &&
 grep -Fq 'ISSUE259_BASELINE_PROFILE_IS_A_RELEASE_STEP_V1' tools/perf/record-baseline-profile.sh &&
 [[ -s app/src/main/baseline-prof.txt ]] &&
 grep -Fq 'RELEASETOOL02E_SECRET_SCAN_CONFIG_V1' .gitleaks.toml &&

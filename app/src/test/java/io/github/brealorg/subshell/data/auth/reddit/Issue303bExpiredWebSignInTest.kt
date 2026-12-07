@@ -65,6 +65,7 @@ class Issue303bExpiredWebSignInTest {
             client = fixture.client,
             ioDispatcher = Dispatchers.IO,
             sessionCache = fixture.sessionCache,
+            participantIds = fixture.participantIds,
         ).send(
             MessageReplyRequest(
                 accountStableId = fixture.account,
@@ -86,6 +87,7 @@ class Issue303bExpiredWebSignInTest {
             client = fixture.client,
             ioDispatcher = Dispatchers.IO,
             sessionCache = fixture.sessionCache,
+            participantIds = fixture.participantIds,
         ).stream(
             accountStableId = fixture.account,
             participantUsername = fixture.participant,

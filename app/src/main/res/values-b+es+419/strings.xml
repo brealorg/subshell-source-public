@@ -991,6 +991,7 @@
     <string name="scr_search_by_username_to_start_a_new">Busca por nombre de usuario para iniciar un nuevo Chat directo.</string>
     <string name="scr_u">u/%1$s</string>
     <string name="scr_direct_chat_recipient">Destinatario del Chat directo</string>
+    <string name="scr_filled_in_from_a_link">Completado desde un enlace. Revísalo antes de enviar.</string>
     <string name="scr_change_recipient">Cambiar destinatario</string>
     <string name="scr_edit_post">Editar publicación</string>
     <string name="scr_close_post_editor">Cerrar editor de publicaciones</string>
@@ -1391,7 +1392,7 @@
     <string name="settings_destination_updates_title">Actualizaciones</string>
     <string name="settings_destination_your_version_the_latest_one_and_description">Tu versión, la más reciente y cómo actualizar</string>
     <string name="settings_destination_help_about_title">Ayuda e información</string>
-    <string name="settings_destination_version_help_and_application_information_description">Versión, ayuda, diagnóstico e información de la aplicación</string>
+    <string name="settings_destination_version_help_and_application_information_description">Versión, ayuda e información de la aplicación</string>
     <string name="settings_destination_notification_types_title">Tipos de notificación</string>
     <string name="settings_destination_choose_which_reddit_activity_can_notify_description">Elige qué actividad de Reddit puede notificarte</string>
     <string name="settings_destination_new_posts_title">Publicaciones nuevas</string>
@@ -2785,6 +2786,7 @@
         <item quantity="other">Comentario contraído · %1$d respuestas ocultas</item>
     </plurals>
     <string name="comment_collapsed">Comentario contraído</string>
+    <string name="comment_hidden_by_account_filter">Oculto por tu filtro de cuentas</string>
     <plurals name="gallery_none_saved">
         <item quantity="one">No se pudo guardar ninguno de los %1$d elementos</item>
         <item quantity="many">No se pudo guardar ninguno de los %1$d elementos</item>
@@ -2952,6 +2954,8 @@
     <string name="video_err_msg_the_requested_position_is_outside_the_av">La posición solicitada está fuera de los datos de vídeo disponibles.</string>
     <string name="video_err_title_media3_n_source_parsing_failed">Media3 %1$d · Falló el análisis de la fuente</string>
     <string name="video_err_msg_this_video_cannot_be_played_nthe_video_s">No se puede reproducir este vídeo.\nLa fuente del vídeo devolvió datos que el reproductor no pudo analizar.</string>
+    <string name="video_err_title_media3_4006_decoder_reclaimed">Media3 4006 · Se retiró el decodificador de vídeo</string>
+    <string name="video_err_msg_android_took_the_video_decoder">Este vídeo se detuvo.\nAndroid le dio el decodificador de vídeo a otra app. Vuelve a intentarlo.</string>
     <string name="video_err_title_media3_n_decoding_failed">Media3 %1$d · Falló la decodificación</string>
     <string name="video_err_msg_this_video_cannot_be_played_nthe_device">No se puede reproducir este vídeo.\nEl dispositivo no pudo decodificar este formato de vídeo.</string>
     <string name="video_err_title_media3_n_audio_output_failed">Media3 %1$d · Falló la salida de audio</string>
@@ -3079,6 +3083,7 @@
     <string name="update_install_conflict">Android rechazó la actualización porque no coincide con la app instalada.</string>
     <string name="update_install_storage">No hay suficiente espacio para instalar la actualización.</string>
     <string name="update_install_invalid">Android no pudo leer la actualización descargada.</string>
+    <string name="update_install_not_this_app">La actualización descargada no está firmada como la app instalada, así que no se instaló.</string>
     <string name="update_install_failed">Android no instaló la actualización.</string>
     <string name="update_install_not_started">No se pudo iniciar el instalador de Android. Inténtalo de nuevo.</string>
     <string name="comp_report_lookup_other_account">La cola no está disponible para esta cuenta. Abre un elemento por enlace o ID.</string>
@@ -3616,7 +3621,6 @@
     <string name="set_section_sensitive_content">Contenido sensible</string>
     <string name="set_section_links_sharing">Enlaces y compartir</string>
     <string name="set_section_app_lock">Bloqueo de la app</string>
-    <string name="scr_open_diagnostics">Abrir diagnóstico</string>
     <string name="set_section_feed_content">Feed y contenido</string>
     <string name="set_section_connection">Conexión</string>
     <string name="set_section_developer">Desarrollador</string>
@@ -3765,6 +3769,10 @@
         <item quantity="one">%1$d nuevo</item>
         <item quantity="many">%1$d de nuevos</item>
         <item quantity="other">%1$d nuevos</item>
+    </plurals>
+    <plurals name="comments_folded_by_account_filter">
+        <item quantity="one">%1$d contraído por tu filtro de cuentas</item>
+        <item quantity="other">%1$d contraídos por tu filtro de cuentas</item>
     </plurals>
     <plurals name="scr_inbox_dismissed">
         <item quantity="one">%1$d descartado</item>
@@ -4313,4 +4321,15 @@
         <item quantity="many">%1$d de publicaciones en %2$s te mencionan</item>
         <item quantity="other">%1$d publicaciones en %2$s te mencionan</item>
     </plurals>
+    <!-- FEEDFILTER01: Settings › Content filters, account filter -->
+    <string name="set_account_filter">Filtrar cuentas en Todo y Popular</string>
+    <string name="set_account_filter_description">Oculta publicaciones de cuentas nuevas o con poco karma. Tus comunidades, las personas que sigues y los moderadores siempre se muestran.</string>
+    <string name="set_account_min_comment_karma">Karma mínimo de comentarios</string>
+    <string name="set_account_min_age">Antigüedad mínima de la cuenta</string>
+    <string name="set_account_max_post_karma">Karma máximo de publicaciones</string>
+    <string name="set_account_max_post_karma_description">Oculta cuentas que publican mucho más de lo que conversan.</string>
+    <string name="set_account_no_visible_comments">Ocultar perfiles ocultos con poco karma</string>
+    <string name="set_account_no_visible_comments_description">Una cuenta que no muestra comentarios y tiene menos de 1000 de karma de comentarios. Revisa a cada autor así una vez al día.</string>
+    <string name="set_account_in_comments">También en los comentarios</string>
+    <string name="set_account_in_comments_description">Contrae los comentarios de estas cuentas en todos los hilos fuera de tus comunidades, sin importar desde dónde los abras. Las respuestas a ti siempre se muestran. Toca uno para leerlo. Aquí no se revisan los perfiles ocultos.</string>
 </resources>

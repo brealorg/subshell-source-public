@@ -65,6 +65,7 @@ class Messages02D1MatrixEphemeralProjectionPolicyTest {
                 ownUserId = "@t2_self:reddit.com",
                 ownUsername = "self",
                 participantUsername = "peer",
+                peerUserId = "@t2_peer:reddit.com",
                 json = json,
             ),
         )
@@ -90,6 +91,7 @@ class Messages02D1MatrixEphemeralProjectionPolicyTest {
                 ownUserId = "@t2_self:reddit.com",
                 ownUsername = "self",
                 participantUsername = "peer",
+                peerUserId = "@t2_peer:reddit.com",
                 json = json,
             ),
         )
@@ -126,6 +128,7 @@ class Messages02D1MatrixEphemeralProjectionPolicyTest {
                 ownUserId = "@t2_self:reddit.com",
                 ownUsername = "self",
                 participantUsername = "peer",
+                peerUserId = "@t2_peer:reddit.com",
                 json = json,
             ),
         )
@@ -147,6 +150,7 @@ class Messages02D1MatrixEphemeralProjectionPolicyTest {
                 ownUserId = "@t2_self:reddit.com",
                 ownUsername = "self",
                 participantUsername = "peer",
+                peerUserId = "@t2_peer:reddit.com",
                 json = json,
             ),
         )

@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import io.github.brealorg.subshell.data.auth.AuthAccountSessionCoordinator
 import io.github.brealorg.subshell.data.account.SharedPreferencesRedditFavoriteCommunityStore
 import io.github.brealorg.subshell.data.auth.isBrowserEndedWithoutCallbackToken
@@ -95,44 +96,43 @@ internal class AuthConnectViewModel internal constructor(
             return
         }
         viewModelScope.launch {
+            // SECLEAD07_A_LOGOUT_FINISHES_ITS_CLEANUP_V1 (security audit run 1, lead 7): the account
+            // left the registry before its notifications, cached rows and stores were forgotten,
+            // in this activity's scope; a finished activity or a process death in between left
+            // them for good. A marker is written first, the cleanup cannot be cancelled, and a
+            // marker left behind is finished when the next one starts (see logoutCleanupMarkers).
+            // SECLEAD07REVIEW01_THE_MARKER_NAMES_THE_ACCOUNT_THE_LOGOUT_REMOVES_V1: written under
+            // the logout lock for the account it removes (the coordinator runs on its storage
+            // dispatcher, off the main thread).
+            var leaving: String? = null
             // CONC01_LOGOUT_RETHROWS_CANCELLATION_V1 (OCB-402)
             val logout = try {
-                coordinator.logoutActive()
+                coordinator.logoutActive { account ->
+                    leaving = account
+                    logoutCleanupMarkers.mark(account)
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
                 null
             }
             val cleared = logout?.localSessionCleared == true
-            // ACCOUNT01_REACTION_CACHE_ACCOUNT_SCOPED_V1: account-scoped chat
-            // presentation state goes with the account.
-            if (cleared) {
-                logout.removedAccountStableId?.let { removed ->
-                    runtime.directChatReactionPresentationCache?.removeAccount(removed)
-                    // MED4A_LOGOUT_REMOVES_ACCOUNT_CACHE_V1 (OCB-527)
-                    runtime.accountCacheRemover?.let { remover ->
+            withContext(NonCancellable) {
+                val marked = leaving
+                when {
+                    cleared -> {
+                        logout.removedAccountStableId?.let { removed -> forgetLoggedOutAccount(removed) }
                         withContext(Dispatchers.IO) {
-                            runCatching { remover.removeAccount(removed) }
+                            marked?.let(logoutCleanupMarkers::clear)
+                            logout.removedAccountStableId?.let(logoutCleanupMarkers::clear)
                         }
                     }
-                    // SAVEDAUDIT01_LOGOUT_TAKES_THE_SAVED_LIST_V1
-                    withContext(Dispatchers.IO) {
-                        runCatching {
-                            io.github.brealorg.subshell.data.cache.RedditSavedHistoryCacheStore(
-                                java.io.File(
-                                    application.noBackupFilesDir,
-                                    io.github.brealorg.subshell.data.cache.SAVED_HISTORY_CACHE_DIRECTORY,
-                                ),
-                            ).removeAccount(removed)
-                        }
-                    }
-                    // INBOX08_LOGOUT_FORGETS_ACCOUNT_NOTIFICATIONS_V1 (#147)
-                    forgetInboxNotificationsForAccount(application, removed)
-                    // NOTIFAUDIT01_LOGOUT_FORGETS_COMMUNITY_NOTIFICATIONS_V1
-                    io.github.brealorg.subshell.communityposts.forgetCommunityPostNotificationsForAccount(application, removed)
-                    // REDDITFAV03_LOGOUT_FORGETS_REDDIT_FAVORITES_V1
-                    SharedPreferencesRedditFavoriteCommunityStore(application)
-                        .remove(removed)
+                    // SECLEAD07REVIEW01_A_LOGOUT_THAT_FAILED_LATE_IS_FINISHED_V1: the logout threw,
+                    // perhaps after the account left the registry; the marker is finished as at the
+                    // next start (only when the registry was read).
+                    logout == null && marked != null -> finishMarkedLogouts(coordinator, listOf(marked))
+                    // Not cleared: the account is still signed in; nothing to finish.
+                    else -> withContext(Dispatchers.IO) { marked?.let(logoutCleanupMarkers::clear) }
                 }
             }
             if (cleared) {
@@ -145,6 +145,84 @@ internal class AuthConnectViewModel internal constructor(
                 connectFlow.reset()
             }
             onComplete(cleared)
+        }
+    }
+
+    private val logoutCleanupMarkers = LogoutCleanupMarkers(application)
+
+    // SECLEAD07_A_LOGOUT_FINISHES_ITS_CLEANUP_V1: a logout cut off after the account left the
+    // registry is finished here; a marker whose account is still signed in is dropped.
+    init {
+        viewModelScope.launch {
+            val pending = withContext(Dispatchers.IO) { logoutCleanupMarkers.pending() }
+            if (pending.isEmpty()) return@launch
+            val coordinator = runtime.accountSessionDirectory as? AuthAccountSessionCoordinator ?: return@launch
+            withContext(NonCancellable) { finishMarkedLogouts(coordinator, pending) }
+        }
+    }
+
+    /**
+     * SECLEAD07REVIEW01_AN_UNREAD_REGISTRY_FORGETS_NOBODY_V1: an unreadable registry shows AUTH09's
+     * fallback with no accounts; the markers then wait for a start that can read it, instead of
+     * wiping a signed-in account's data.
+     */
+    private suspend fun finishMarkedLogouts(coordinator: AuthAccountSessionCoordinator, marked: List<String>) {
+        val snapshot = coordinator.hydratedSnapshot()
+        if (!coordinator.registryReadable) return
+        val signedIn = snapshot.accounts.map { it.stableId }.toSet()
+        marked.forEach { account ->
+            if (account !in signedIn) forgetLoggedOutAccount(account)
+            withContext(Dispatchers.IO) { logoutCleanupMarkers.clear(account) }
+        }
+    }
+
+    private suspend fun forgetLoggedOutAccount(removed: String) {
+        // ACCOUNT01_REACTION_CACHE_ACCOUNT_SCOPED_V1: account-scoped chat
+        // presentation state goes with the account.
+        runtime.directChatReactionPresentationCache?.removeAccount(removed)
+        // MED4A_LOGOUT_REMOVES_ACCOUNT_CACHE_V1 (OCB-527)
+        runtime.accountCacheRemover?.let { remover ->
+            withContext(Dispatchers.IO) {
+                runCatching { remover.removeAccount(removed) }
+            }
+        }
+        // SAVEDAUDIT01_LOGOUT_TAKES_THE_SAVED_LIST_V1
+        withContext(Dispatchers.IO) {
+            runCatching {
+                io.github.brealorg.subshell.data.cache.RedditSavedHistoryCacheStore(
+                    java.io.File(
+                        application.noBackupFilesDir,
+                        io.github.brealorg.subshell.data.cache.SAVED_HISTORY_CACHE_DIRECTORY,
+                    ),
+                ).removeAccount(removed)
+            }
+        }
+        // INBOX08_LOGOUT_FORGETS_ACCOUNT_NOTIFICATIONS_V1 (#147)
+        forgetInboxNotificationsForAccount(application, removed)
+        // NOTIFAUDIT01_LOGOUT_FORGETS_COMMUNITY_NOTIFICATIONS_V1
+        io.github.brealorg.subshell.communityposts.forgetCommunityPostNotificationsForAccount(application, removed)
+        // REDDITFAV03_LOGOUT_FORGETS_REDDIT_FAVORITES_V1
+        SharedPreferencesRedditFavoriteCommunityStore(application)
+            .remove(removed)
+        // SECHARDEN03REVIEW01: the stored post drafts go too (a logout finished from its marker after
+        // a process death has no screen to take them); the screen's copy is cleared on its own path.
+        withContext(Dispatchers.IO) {
+            io.github.brealorg.subshell.bestEffort {
+                val store = io.github.brealorg.subshell.data.drafts.ComposerDraftStore(
+                    io.github.brealorg.subshell.data.privateprefs.SealedKeysPreferences.of(application),
+                )
+                val drafts = store.load()
+                val kept = drafts.filterNot { draft -> draft.accountStableId?.trim() == removed.trim() }
+                if (kept.size != drafts.size) {
+                    val _ = store.save(kept)
+                }
+            }
+        }
+        // SECHARDEN03_A_LOGOUT_STOPS_THE_ACCOUNTS_EXPORT_V1 (security audit run 1, h08/h12): an
+        // export started before the logout no longer runs on with the old token.
+        io.github.brealorg.subshell.bestEffort {
+            androidx.work.WorkManager.getInstance(application)
+                .cancelUniqueWork(io.github.brealorg.subshell.export.RedditDataExportScheduler.workName(removed))
         }
     }
 

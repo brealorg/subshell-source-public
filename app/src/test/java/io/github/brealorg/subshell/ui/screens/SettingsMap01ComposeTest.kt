@@ -172,14 +172,28 @@ class SettingsMap01ComposeTest {
         assertOnPage("Gallery captions")
     }
 
+    // DIAGNOSTICSAREA01_DIAGNOSTICS_IS_A_SETTINGS_AREA_V1 (owner 2026-12-03): Diagnostics is
+    // an area of its own in the Settings list, Back returns to the list, and Help & about
+    // no longer holds a second way in.
     @Test
-    fun helpOpensDiagnosticsAndBackReturnsToHelp() {
-        render(SettingsDestination.ABOUT)
-        click("Open diagnostics")
-        assertTrue(composeRule.onAllNodes(hasText(SettingsDestination.DIAGNOSTICS.title)).fetchSemanticsNodes().isNotEmpty())
-        assertTrue(composeRule.onAllNodes(hasText("Open diagnostics")).fetchSemanticsNodes().isEmpty())
+    fun theListOpensDiagnosticsAndBackReturnsToTheList() {
+        render(SettingsDestination.ROOT)
+        click(SettingsDestination.DIAGNOSTICS.title)
+        assertOnPage("Private by design")
         back()
         composeRule.waitForIdle()
-        assertOnPage("Open diagnostics")
+        assertOnPage(SettingsDestination.BACKUP.title, SettingsDestination.DIAGNOSTICS.title)
+    }
+
+    @Test
+    fun helpAndAboutHoldsNoWayIntoDiagnostics() {
+        render(SettingsDestination.ABOUT)
+        val list = composeRule.onAllNodes(hasScrollToNodeAction()).onFirst()
+        val rows = list.fetchSemanticsNode().config[SemanticsProperties.CollectionInfo].rowCount
+        for (index in 0 until rows) {
+            list.performScrollToIndex(index)
+            composeRule.waitForIdle()
+            assertTrue(composeRule.onAllNodes(hasText(SettingsDestination.DIAGNOSTICS.title)).fetchSemanticsNodes().isEmpty())
+        }
     }
 }

@@ -92,7 +92,9 @@ class AndroidLauncherShortcutPublisherTest {
         assertEquals(LauncherShortcutLaunchActivity::class.java.name, feedIntent.component?.className)
         assertEquals("Cats", feed.shortLabel.toString())
         // SEC320: a tap reaches MainActivity through the forwarder, which adds the process token.
-        val forwardedFeed = launcherShortcutForward(application, feedIntent)
+        // SECHARDEN01: a tap counts for a shortcut Subshell published (dynamic or pinned).
+        val published = setOf(feed.id, inboxShortcutId("reddit:alice"))
+        val forwardedFeed = launcherShortcutForward(application, feedIntent) { published }
 
         assertEquals(
             LauncherShortcutTarget.CustomFeed("reddit:alice", "/user/alice/m/cats", requestId = 7L),
@@ -103,7 +105,7 @@ class AndroidLauncherShortcutPublisherTest {
         val inbox = launcherShortcut(application, LauncherShortcutEntry.Inbox("reddit:alice"))
         assertEquals(
             LauncherShortcutTarget.Inbox("reddit:alice", requestId = 9L),
-            takeLauncherShortcutTarget(launcherShortcutForward(application, Intent(inbox.intent)), requestId = 9L),
+            takeLauncherShortcutTarget(launcherShortcutForward(application, Intent(inbox.intent)) { published }, requestId = 9L),
         )
         assertNull(takeLauncherShortcutTarget(Intent(Intent.ACTION_VIEW), requestId = 10L))
     }

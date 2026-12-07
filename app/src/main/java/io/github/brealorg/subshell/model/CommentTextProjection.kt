@@ -31,7 +31,10 @@ private val commentWebUrlRegex = Regex(
 )
 private val commentMarkdownLinkRegex = Regex(
     // One level of balanced parentheses inside the target (#151).
-    "!?\\[([^\\n\\]]+)\\]\\(((?:[^()\\s]|\\([^()\\s]*\\))+)\\)",
+    // SECHARDEN05_A_RUN_OF_BRACKETS_IS_READ_ONCE_V1 (security audit run 1, h18): a label holds no
+    // '[' (the link is the innermost one, as on Reddit), so a long run of '[' is not read again
+    // from each of them.
+    "!?\\[([^\\n\\[\\]]+)\\]\\(((?:[^()\\s]|\\([^()\\s]*\\))+)\\)",
 )
 private val commentRepeatedBlankLinesRegex = Regex("\\n{3,}")
 private const val EMOTE_SHIELD_START = '\uE000'

@@ -5,6 +5,8 @@ import io.github.brealorg.subshell.data.auth.AuthSessionResult
 import io.github.brealorg.subshell.data.auth.normalizedOAuthScopes
 import io.github.brealorg.subshell.data.network.JsonGetRequest
 import io.github.brealorg.subshell.data.network.NetworkEndpoint
+import io.github.brealorg.subshell.data.network.NetworkRateLimit
+import io.github.brealorg.subshell.data.network.NetworkResponseMetadata
 import io.github.brealorg.subshell.data.network.NetworkResult
 import io.github.brealorg.subshell.data.network.SubshellHttpClient
 import io.github.brealorg.subshell.data.network.SubshellNetworkJson
@@ -56,8 +58,18 @@ internal class RedditDataExportReader(
         var client = exportClient(token)
         return RedditDataExportAccess.Granted(
             grantedScopes = normalizedOAuthScopes(session.tokens.scope),
-            fetch = { request ->
-                val current = (capability.ensureAuthorized(accountStableId) as? AuthSessionResult.Authenticated)
+            fetch = fetch@{ request ->
+                val authorization = capability.ensureAuthorized(accountStableId)
+                // SECHARDEN03_A_LOGOUT_STOPS_THE_ACCOUNTS_EXPORT_V1: an account that must sign in
+                // again (it left the directory) reads nothing more with the last token.
+                if (authorization is AuthSessionResult.ReauthenticationRequired) {
+                    return@fetch NetworkResult.HttpFailure(
+                        statusCode = 401,
+                        retryable = false,
+                        metadata = NetworkResponseMetadata(401, 0L, NetworkRateLimit(null, null, null), null),
+                    )
+                }
+                val current = (authorization as? AuthSessionResult.Authenticated)
                     ?.session?.tokens?.accessToken
                 if (current != null && current != token) {
                     token = current

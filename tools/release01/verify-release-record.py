@@ -120,6 +120,12 @@ def apk_identity(
     )
 
 
+EXPECTED_RELEASE_CERT_SHA256 = (
+    "52:E9:62:E7:41:2E:25:DA:80:1E:0A:39:06:E0:BF:B4:"
+    "39:90:0A:1A:A1:5B:A9:F9:3C:95:B4:99:55:BA:F5:84"
+)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--record", required=True)
@@ -203,6 +209,11 @@ def main() -> int:
         fail("apk_version_code_mismatch")
     if fingerprint != normalize_fingerprint(values["SIGNER_CERT_SHA256"]):
         fail("apk_signer_fingerprint_mismatch")
+    # SECHARDEN08_THE_VERIFIER_KNOWS_THE_RELEASE_CERTIFICATE_V1 (security audit run 1, h15): the
+    # record's own fingerprint was the only reference, so a record and APK changed together passed.
+    # The release certificate is pinned here as in prepare-signed-preview.sh and app/build.gradle.kts.
+    if fingerprint != normalize_fingerprint(EXPECTED_RELEASE_CERT_SHA256):
+        fail("apk_signer_is_not_the_release_certificate")
 
     status = command("git", "-C", str(source), "status", "--porcelain").strip()
     if status:

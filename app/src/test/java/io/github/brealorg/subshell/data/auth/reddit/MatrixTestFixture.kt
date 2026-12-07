@@ -45,6 +45,15 @@ internal class MatrixTestFixture(
 
     val sessionCache = RedditChatMatrixSessionCache()
 
+    /** SECLEAD06: Reddit's profile of [participant] names [peerMatrixUserId]'s account. */
+    val participantIds = RedditChatParticipantIdSource { _, name ->
+        if (name.equals(participant, ignoreCase = true)) {
+            RedditChatParticipantIdResult.Found(peerMatrixUserId)
+        } else {
+            RedditChatParticipantIdResult.NotFound
+        }
+    }
+
     val capability: AuthInboxReadCapability = object : AuthInboxReadCapability {
         private val session = StoredOAuthSession(
             provider = OAuthProvider.REDDIT,

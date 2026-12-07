@@ -38,12 +38,12 @@ class RedditUrl04ComposeLinkTest {
     @Test
     fun theSubjectBecomesTheFirstParagraphOfTheChatMessage() {
         assertEquals(
-            NewMessagePrefill("someone", "Hi there\n\nYour bot said hello"),
+            NewMessagePrefill("someone", "Hi there\n\nYour bot said hello", fromLink = true),
             newMessagePrefillFor(RedditTarget.Compose("someone", "Hi there", "Your bot said hello")),
         )
-        assertEquals(NewMessagePrefill("someone", ""), newMessagePrefillFor(RedditTarget.Compose("someone")))
+        assertEquals(NewMessagePrefill("someone", "", fromLink = true), newMessagePrefillFor(RedditTarget.Compose("someone")))
         assertEquals(
-            NewMessagePrefill("someone", "Only text"),
+            NewMessagePrefill("someone", "Only text", fromLink = true),
             newMessagePrefillFor(RedditTarget.Compose("someone", message = "Only text")),
         )
     }
@@ -56,7 +56,7 @@ class RedditUrl04ComposeLinkTest {
 
         val route = state.currentNavigationRoute as SubshellRoute.Secondary
         assertEquals(SecondaryDestination.NEW_MESSAGE, route.secondaryDestination)
-        assertEquals(NewMessagePrefill("someone", "Hi\n\nHello"), state.consumeNewMessagePrefill())
+        assertEquals(NewMessagePrefill("someone", "Hi\n\nHello", fromLink = true), state.consumeNewMessagePrefill())
         assertNull(state.consumeNewMessagePrefill())
     }
 }

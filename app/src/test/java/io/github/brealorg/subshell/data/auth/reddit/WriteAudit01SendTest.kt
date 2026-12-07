@@ -131,6 +131,7 @@ class WriteAudit01SendTest {
                 client = matrix.client,
                 ioDispatcher = Dispatchers.Unconfined,
                 sessionCache = matrix.sessionCache,
+                participantIds = matrix.participantIds,
             ),
             ioDispatcher = Dispatchers.Unconfined,
         )

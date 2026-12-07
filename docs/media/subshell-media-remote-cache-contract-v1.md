@@ -92,7 +92,8 @@ contain this trust anchor or the server private key.
 The runtime proof executes one stable progressive cache identity through the production
 `VideoMediaDataSource` factory:
 
-1. delete the previous media-cache directory and Media3 cache index before factory creation;
+1. empty the cache through the app's own `VideoMediaDataSource.clearCache` (deleting the files
+   under an open cache left its index read-only for every later test; INSTRUMENTED01, 2026-12-05);
 2. read the deterministic MP4 over localhost HTTPS and require upstream bytes plus created cache
    files;
 3. close the HTTPS server completely;
@@ -100,9 +101,10 @@ The runtime proof executes one stable progressive cache identity through the pro
 5. require byte-identical output, cached-byte telemetry, and no additional upstream requests or
    upstream bytes.
 
-The reusable `tools/run-media04a1-https-cache-runtime.sh` gate builds the debug app and
-instrumentation APK offline, selects one ADB target using the mDNS-first policy, installs both
-APKs, runs the single test class and validates the URL-free numeric proof markers from logcat.
+The test runs with every other instrumented test at release step 3a on the API 36 emulator
+(`tools/a11y-emulator-check.sh`, INSTRUMENTED01). Its July harness
+`tools/run-media04a1-https-cache-runtime.sh` was retired on 2026-12-05: nothing called it, and it
+picked the first wireless adb device, the owner's phone.
 
 This test deliberately resets only the debug app's bounded playback cache. Account, settings,
 backup and other application state are outside its scope.

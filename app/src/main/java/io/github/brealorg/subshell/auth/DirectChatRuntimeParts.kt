@@ -14,6 +14,7 @@ import io.github.brealorg.subshell.data.auth.reddit.AuthenticatedRedditDirectCha
 import io.github.brealorg.subshell.data.auth.reddit.AuthenticatedRedditDirectChatStartWriter
 import io.github.brealorg.subshell.data.auth.reddit.AuthenticatedRedditDirectChatTypingWriter
 import io.github.brealorg.subshell.data.auth.reddit.AuthenticatedRedditMessageReplyWriter
+import io.github.brealorg.subshell.data.auth.reddit.OAuthRedditChatParticipantIdSource
 import io.github.brealorg.subshell.data.auth.reddit.RedditChatMatrixLiveReader
 import io.github.brealorg.subshell.data.auth.reddit.RedditChatMatrixMediaWriter
 import io.github.brealorg.subshell.data.auth.reddit.RedditChatMatrixReactionRelationsProbeReader
@@ -86,12 +87,26 @@ internal fun directChatRuntimeParts(
     } else {
         null
     }
+    // SECLEAD06_THE_PEER_IS_BOUND_BY_ITS_ACCOUNT_ID_V1: the Direct Chat peer is the Matrix user of the
+    // participant's Reddit account id, read from Reddit's profile with the account's own session.
+    val directChatParticipantIds = if (directChatMatrixAvailable) {
+        OAuthRedditChatParticipantIdSource(
+            capability = requireNotNull(inboxReadCapability),
+            // WriteTransportPolicy: the writers reach it, so it never resends a call.
+            callFactory = SubshellNetworkTransport.nonRetryingWriteCallFactory,
+            endpoint = NetworkEndpoint.https(RedditOAuth.apiEndpoint),
+            userAgent = requireNotNull(inboxReadSelection).userAgent,
+        )
+    } else {
+        null
+    }
     val directChatLiveReader = if (directChatMatrixAvailable) {
         RedditChatMatrixLiveReader(
             capability = requireNotNull(inboxReadCapability),
             tokenProvider = requireNotNull(directChatMatrixTokenProvider),
             client = SubshellNetworkTransport.nonRetryingMediaWriteClient,
             sessionCache = requireNotNull(directChatMatrixSessionCache),
+            participantIds = requireNotNull(directChatParticipantIds),
         )
     } else {
         null
@@ -146,6 +161,7 @@ internal fun directChatRuntimeParts(
             mediaSource = AndroidRedditMediaUploadSource(appContext),
             client = SubshellNetworkTransport.nonRetryingMediaWriteClient,
             sessionCache = requireNotNull(directChatMatrixSessionCache),
+            participantIds = requireNotNull(directChatParticipantIds),
         )
     } else {
         null
@@ -157,6 +173,7 @@ internal fun directChatRuntimeParts(
             client = SubshellNetworkTransport.nonRetryingMediaWriteClient,
             sessionCache = requireNotNull(directChatMatrixSessionCache),
             mediaWriter = requireNotNull(directChatMediaWriter),
+            participantIds = requireNotNull(directChatParticipantIds),
         )
     } else {
         null

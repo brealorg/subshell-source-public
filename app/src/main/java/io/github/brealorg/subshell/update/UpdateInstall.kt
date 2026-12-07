@@ -1,6 +1,7 @@
 package io.github.brealorg.subshell.update
 
 import io.github.brealorg.subshell.bestEffort
+import io.github.brealorg.subshell.inbox.NotificationLaunchKey
 import io.github.brealorg.subshell.ui.UiText
 import io.github.brealorg.subshell.R
 import androidx.compose.ui.res.stringResource
@@ -107,6 +108,7 @@ internal object UpdateInstallCoordinator {
         context: Context,
         release: UpdateManifestRelease,
         downloader: UpdateApkDownloader = UpdateApkDownloader(),
+        isThisAppsNext: (Context, File, Int) -> Boolean = ::updateApkIsThisAppsNext,
         install: (Context, File) -> Int = ::commitUpdateInstall,
     ): Boolean {
         val current = mutableState.value
@@ -134,6 +136,11 @@ internal object UpdateInstallCoordinator {
                     is UpdateApkDownload.Failed ->
                         mutableState.value = UpdateInstallState.Failed(release.versionCode, UiText.Resource(result.failure.messageRes))
                     is UpdateApkDownload.Verified -> {
+                        // SECHARDEN04_THE_APP_CHECKS_THE_UPDATES_SIGNER_V1
+                        if (!isThisAppsNext(appContext, result.file, release.versionCode)) {
+                            mutableState.value = UpdateInstallState.Failed(release.versionCode, UPDATE_INSTALL_NOT_THIS_APP)
+                            return@launch
+                        }
                         mutableState.value = UpdateInstallState.Installing(release.versionCode)
                         val committed = install(appContext, result.file)
                         // Kept until Android has decided: a process kill while the
@@ -276,6 +283,76 @@ internal fun discardUpdateCopies(context: Context) {
 
 internal const val UPDATE_COPY_DIRECTORY = "update"
 
+internal val UPDATE_INSTALL_NOT_THIS_APP: UiText = UiText.Resource(io.github.brealorg.subshell.R.string.update_install_not_this_app)
+
+/**
+ * SECHARDEN04_THE_APP_CHECKS_THE_UPDATES_SIGNER_V1 (security audit run 1, h10): the manifest and its
+ * apkSha256 come from the same publisher as the APK, so a taken-over GitHub account could serve a
+ * matching pair; Android would then refuse the install. Subshell refuses it first, and binds the
+ * manifest's version code to the APK: the downloaded package must be this app, at the version the
+ * manifest named, signed by a certificate the installed app is signed with (rotation allowed).
+ */
+internal fun updateApkIsThisAppsNext(context: Context, apk: File, expectedVersionCode: Int): Boolean {
+    val packageManager = context.packageManager
+    // SECHARDEN04REVIEW01_AN_ARCHIVE_IS_READ_WITH_BOTH_SIGNATURE_FLAGS_V1 (review): Android 9 fills an
+    // archive's signingInfo only when GET_SIGNATURES is asked too; with one flag every update there
+    // was refused. Both flags, and the old signatures when signingInfo is still missing.
+    @Suppress("DEPRECATION")
+    val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES or android.content.pm.PackageManager.GET_SIGNATURES
+    } else {
+        android.content.pm.PackageManager.GET_SIGNATURES
+    }
+    val archive = packageManager.getPackageArchiveInfo(apk.path, flags) ?: return false
+    val installed = runCatching { packageManager.getPackageInfo(context.packageName, flags) }.getOrNull() ?: return false
+    return updateArchiveMatches(
+        archivePackage = archive.packageName,
+        archiveVersionCode = androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(archive),
+        archiveSigners = signerDigests(archive, history = true),
+        installedPackage = context.packageName,
+        installedSigners = signerDigests(installed, history = false),
+        expectedVersionCode = expectedVersionCode,
+        signersReadable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P,
+    )
+}
+
+/**
+ * The decision of [updateApkIsThisAppsNext]. Before Android 9 an archive's signatures are often not
+ * read at all; there the signer is left to Android's installer, as before.
+ */
+internal fun updateArchiveMatches(
+    archivePackage: String?,
+    archiveVersionCode: Long,
+    archiveSigners: Set<String>,
+    installedPackage: String,
+    installedSigners: Set<String>,
+    expectedVersionCode: Int,
+    signersReadable: Boolean,
+): Boolean {
+    if (archivePackage != installedPackage) return false
+    if (archiveVersionCode != expectedVersionCode.toLong()) return false
+    if (!signersReadable && archiveSigners.isEmpty()) return true
+    return installedSigners.isNotEmpty() && installedSigners.any { it in archiveSigners }
+}
+
+@Suppress("DEPRECATION")
+private fun signerDigests(info: android.content.pm.PackageInfo, history: Boolean): Set<String> {
+    val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && info.signingInfo != null) {
+        val signing = info.signingInfo!!
+        when {
+            signing.hasMultipleSigners() -> signing.apkContentsSigners
+            history -> signing.signingCertificateHistory
+            else -> signing.apkContentsSigners
+        }
+    } else {
+        info.signatures
+    }
+    return signatures.orEmpty().mapTo(mutableSetOf()) { signature ->
+        java.security.MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())
+            .joinToString("") { byte -> "%02x".format(byte) }
+    }
+}
+
 internal val UPDATE_INSTALL_NOT_STARTED: UiText = UiText.Resource(io.github.brealorg.subshell.R.string.update_install_not_started)
 
 internal fun updateInstallFailureMessage(status: Int): UiText = when (status) {
@@ -307,6 +384,7 @@ internal fun commitUpdateInstall(context: Context, apk: File): Int {
             }
             val callback = Intent(context, UpdateInstallResultReceiver::class.java)
                 .setPackage(context.packageName)
+                .putExtra(UPDATE_INSTALL_SEAL_EXTRA, updateInstallSeal(context, sessionId))
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
             session.commit(PendingIntent.getBroadcast(context, sessionId, callback, flags).intentSender)
@@ -318,14 +396,37 @@ internal fun commitUpdateInstall(context: Context, apk: File): Int {
     }
 }
 
+internal const val UPDATE_INSTALL_SEAL_EXTRA = "io.github.brealorg.subshell.extra.UPDATE_INSTALL_SEAL"
+private const val UPDATE_INSTALL_SEAL_PURPOSE = "update-install-answer"
+
+/**
+ * SECLEAD03_ONLY_THE_INSTALLERS_ANSWER_IS_TAKEN_V1 (security audit run 1, lead 3): the receiver
+ * is not exported, but the widget host can reach it with Subshell's identity (Glance's lazy-list
+ * template and its trampoline), and it took any status and confirmation intent: a forged
+ * "waiting for you" became Subshell's own update notification opening the sender's intent, and a
+ * forged failure ended a running update and deleted its APK. The commit's callback carries a seal
+ * of its session id, which Android's installer hands back with its answer; anything without it is
+ * dropped.
+ */
+internal fun updateInstallSeal(context: Context, sessionId: Int): String =
+    NotificationLaunchKey.seal(context, UPDATE_INSTALL_SEAL_PURPOSE, sessionId.toString())
+
+internal fun isUpdateInstallAnswer(context: Context, intent: Intent): Boolean {
+    if (!intent.hasExtra(PackageInstaller.EXTRA_SESSION_ID)) return false
+    val session = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
+    return NotificationLaunchKey.sealMatches(
+        context,
+        intent.getStringExtra(UPDATE_INSTALL_SEAL_EXTRA),
+        UPDATE_INSTALL_SEAL_PURPOSE,
+        session.toString(),
+    )
+}
+
 internal class UpdateInstallResultReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (!isUpdateInstallAnswer(context, intent)) return
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
-        val answered = if (intent.hasExtra(PackageInstaller.EXTRA_SESSION_ID)) {
-            intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
-        } else {
-            null
-        }
+        val answered = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
             val confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
                 ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

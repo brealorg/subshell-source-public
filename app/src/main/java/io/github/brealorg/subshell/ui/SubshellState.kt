@@ -3112,6 +3112,32 @@ class SubshellState(
         return true
     }
 
+    /**
+     * SECHARDEN03_A_LOGGED_OUT_ACCOUNTS_DRAFTS_GO_WITH_IT_V1 (security audit run 1, h08): a logged-out
+     * account's post drafts stayed sealed on the device (only hidden by the active-account filter).
+     * Called after a logout that cleared, for the account that left; one still listed keeps its.
+     */
+    fun forgetLoggedOutAccountDrafts(accountStableId: String) {
+        val account = accountStableId.trim().takeIf(String::isNotEmpty) ?: return
+        if (accountSessionCatalog.any { it.stableId.trim() == account }) return
+        if (postComposerDrafts.removeAll { it.accountStableId?.trim() == account }) persistPostComposerDraftList()
+    }
+
+    /**
+     * SECHARDEN03REVIEW01_THE_ACCOUNT_THAT_LEFT_IS_THE_ONE_FORGOTTEN_V1 (review): the account read
+     * before the logout could differ from the one the coordinator removed under its lock; after a
+     * logout that cleared, every draft owner no longer listed is the one that left.
+     */
+    fun forgetDraftsOfAccountsNoLongerListed() {
+        val listed = accountSessionCatalog.map { it.stableId.trim() }.toSet()
+        if (listed.isEmpty()) return
+        val removed = postComposerDrafts.removeAll { draft ->
+            val owner = draft.accountStableId?.trim()?.takeIf(String::isNotEmpty)
+            owner != null && owner !in listed
+        }
+        if (removed) persistPostComposerDraftList()
+    }
+
     fun deletePostComposerDraft(draftId: String) {
         postComposerDrafts.removeAll { it.id == draftId }
         persistPostComposerDraftList()
@@ -4676,10 +4702,6 @@ class SubshellState(
     internal fun replaceCurrentNewMessageWithConversation(
         item: InboxItem,
     ): Boolean = inboxActivity.replaceCurrentNewMessageWithConversation(item)
-
-    // PRERELEASE01_DIAGNOSTICS_FROM_HELP_RETURNS_TO_HELP_V1: a Settings page opened on its own
-    // (Diagnostics from Help) that leaves Settings on Back.
-    internal var settingsPageLeavesOnBack by mutableStateOf<String?>(null)
 
     internal fun openSecondaryOverCurrent(destination: SecondaryDestination) {
         pushRoute(
@@ -6363,6 +6385,14 @@ class SubshellState(
 
     fun letTopicFilterHideCommunity(community: String) =
         updateTopicFilters(contentFilters.removingTopicException(community))
+
+    // FEEDFILTER01_ACCOUNTS_IN_ALL_AND_POPULAR_ARE_FILTERED_V1
+    fun updateAccountFilter(filter: AccountFilter) {
+        val updated = contentFilters.copy(accounts = filter)
+        if (updated == contentFilters) return
+        contentFilters = updated
+        persistPreference(CONTENT_FILTER_AUTHORS_KEY, filter.encode())
+    }
 
     private fun updateTopicFilters(updated: ContentFilters) {
         if (updated == contentFilters) return

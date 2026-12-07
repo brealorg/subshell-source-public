@@ -47,6 +47,8 @@ internal class RedditChatMatrixMediaWriter(
     private val json: Json = SubshellNetworkJson.providerJson,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val sessionCache: RedditChatMatrixSessionCache = RedditChatMatrixSessionCache(),
+    // SECLEAD06_THE_PEER_IS_BOUND_BY_ITS_ACCOUNT_ID_V1: the production wiring passes the OAuth one.
+    private val participantIds: RedditChatParticipantIdSource = RedditChatParticipantIdSource.Unbound,
 ) {
     // SUBSHELL_MESSAGES02D5C_INITIAL_IMAGE_GIF_V1
     suspend fun prepareMedia(
@@ -73,6 +75,7 @@ internal class RedditChatMatrixMediaWriter(
             json = json,
             ioDispatcher = ioDispatcher,
             sessionCache = sessionCache,
+            participantIds = participantIds,
         ).send(
             request = request,
             expectedProviderAccountId = expectedProviderAccountId,
@@ -103,7 +106,7 @@ internal class RedditChatMatrixMediaWriter(
         }
 
         try {
-            val webTokenResult = when (val result = tokenProvider.token()) {
+            val webTokenResult = when (val result = tokenProvider.token(expectedProviderAccountId)) {
                 is RedditChatWebTokenResult.Success -> result
                 // CHAT01_CHAT_SESSION_FAILURE_STEP_V1: each CHAT_SESSION_REQUIRED
                 // names the step that failed (shown under the error), so a device
@@ -164,7 +167,9 @@ internal class RedditChatMatrixMediaWriter(
                 providerAccountId = expectedProviderAccountId,
                 participantUsername = participant,
             )
-            val roomId = cachedRoomId ?: when (val room = resolveDirectRoom(webToken, identity, participant)) {
+            // SECLEAD06_THE_PEER_IS_BOUND_BY_ITS_ACCOUNT_ID_V1: the room is the one shared with the
+            // participant's own Matrix user, never one whose member took the participant's name.
+            val roomId = cachedRoomId ?: when (val room = resolveBoundDirectRoom(webToken, identity, request.accountStableId, participant)) {
                 is MatrixRoomResolution.Found -> room.roomId.also { resolvedRoom ->
                     sessionCache.rememberRoom(
                         token = webToken,
@@ -180,6 +185,8 @@ internal class RedditChatMatrixMediaWriter(
                     invalidateAuthorization(webToken)
                     return@withContext failed(MessageReplyFailureKind.CHAT_SESSION_REQUIRED, step = CHAT_STEP_ROOM)
                 }
+                MatrixRoomResolution.OAuthSessionRequired ->
+                    return@withContext failed(MessageReplyFailureKind.SESSION)
                 MatrixRoomResolution.TransportFailure ->
                     return@withContext failed(MessageReplyFailureKind.TRANSPORT)
                 MatrixRoomResolution.ProtocolFailure ->
@@ -357,10 +364,25 @@ internal class RedditChatMatrixMediaWriter(
         }
     }
 
+    private suspend fun resolveBoundDirectRoom(
+        token: String,
+        ownUserId: String,
+        accountStableId: String,
+        participantUsername: String,
+    ): MatrixRoomResolution = when (val peer = participantIds.matrixUserIdOf(accountStableId, participantUsername)) {
+        is RedditChatParticipantIdResult.Found -> resolveDirectRoom(token, ownUserId, peer.matrixUserId)
+        RedditChatParticipantIdResult.NotFound -> MatrixRoomResolution.NotFound
+        // SECLEAD06REVIEW01: the OAuth session, not the web token: sign in again, the token stays.
+        RedditChatParticipantIdResult.Session -> MatrixRoomResolution.OAuthSessionRequired
+        RedditChatParticipantIdResult.Protocol -> MatrixRoomResolution.ProtocolFailure
+        RedditChatParticipantIdResult.Transport -> MatrixRoomResolution.TransportFailure
+        is RedditChatParticipantIdResult.Http -> MatrixRoomResolution.HttpFailure(peer.statusCode)
+    }
+
     private fun resolveDirectRoom(
         token: String,
         ownUserId: String,
-        participantUsername: String,
+        peerMatrixUserId: String,
     ): MatrixRoomResolution {
         val filter = REDDIT_CHAT_MATRIX_ROOM_DISCOVERY_FILTER
         val result = matrixGet(
@@ -389,7 +411,7 @@ internal class RedditChatMatrixMediaWriter(
                 roomContainsDirectParticipants(
                     room = roomElement.objectOrNull ?: return@mapNotNull null,
                     ownUserId = ownUserId,
-                    participantUsername = participantUsername,
+                    peerMatrixUserId = peerMatrixUserId,
                 )
             ) roomId else null
         }
@@ -398,7 +420,7 @@ internal class RedditChatMatrixMediaWriter(
         }
 
         // Some initial-sync variants lazily omit member state. Resolve only a bounded set of joined
-        // rooms and require one exact two-party username match; never guess between duplicates.
+        // rooms and require one exact two-party member match; never guess between duplicates.
         val fallbackMatches = mutableListOf<String>()
         joined.keys.take(MAX_MEMBER_FALLBACK_ROOMS).forEach { roomId ->
             val members = matrixGet(
@@ -413,7 +435,7 @@ internal class RedditChatMatrixMediaWriter(
                 memberEventsMatchDirectParticipants(
                     events = memberRoot["chunk"] as? JsonArray ?: JsonArray(emptyList()),
                     ownUserId = ownUserId,
-                    participantUsername = participantUsername,
+                    peerMatrixUserId = peerMatrixUserId,
                 )
             ) {
                 fallbackMatches += roomId
@@ -429,7 +451,7 @@ internal class RedditChatMatrixMediaWriter(
     private fun roomContainsDirectParticipants(
         room: JsonObject,
         ownUserId: String,
-        participantUsername: String,
+        peerMatrixUserId: String,
     ): Boolean {
         val events = mutableListOf<JsonElement>()
         room["state"]?.objectOrNull?.get("events")?.arrayOrNull?.let(events::addAll)
@@ -437,35 +459,15 @@ internal class RedditChatMatrixMediaWriter(
         return memberEventsMatchDirectParticipants(
             events = JsonArray(events),
             ownUserId = ownUserId,
-            participantUsername = participantUsername,
+            peerMatrixUserId = peerMatrixUserId,
         )
     }
 
     private fun memberEventsMatchDirectParticipants(
         events: JsonArray,
         ownUserId: String,
-        participantUsername: String,
-    ): Boolean {
-        val joinedMembers = linkedMapOf<String, String?>()
-        events.forEach { element ->
-            val event = element as? JsonObject ?: return@forEach
-            if (event["type"]?.primitiveOrNull?.contentOrNull != "m.room.member") return@forEach
-            val content = event["content"] as? JsonObject ?: return@forEach
-            val stateKey = event["state_key"]?.primitiveOrNull?.contentOrNull ?: return@forEach
-            val membership = content["membership"]?.primitiveOrNull?.contentOrNull
-            if (membership == "join") {
-                joinedMembers[stateKey] = content["displayname"]?.primitiveOrNull?.contentOrNull
-            } else {
-                joinedMembers.remove(stateKey)
-            }
-        }
-        val ownJoined = ownUserId in joinedMembers
-        val participantJoined = joinedMembers.any { (userId, displayName) ->
-            userId != ownUserId &&
-                displayName?.equals(participantUsername, ignoreCase = true) == true
-        }
-        return ownJoined && participantJoined && joinedMembers.size == 2
-    }
+        peerMatrixUserId: String,
+    ): Boolean = directRoomMembersAre(events, ownUserId, peerMatrixUserId)
 
     private fun uploadMedia(
         token: String,
@@ -715,6 +717,7 @@ internal class RedditChatMatrixMediaWriter(
         data class Found(val roomId: String) : MatrixRoomResolution
         data object NotFound : MatrixRoomResolution
         data object AuthorizationRequired : MatrixRoomResolution
+        data object OAuthSessionRequired : MatrixRoomResolution
         data object TransportFailure : MatrixRoomResolution
         data object ProtocolFailure : MatrixRoomResolution
 
@@ -747,6 +750,31 @@ internal class RedditChatMatrixMediaWriter(
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
         private const val MAX_MEMBER_FALLBACK_ROOMS = 30
     }
+}
+
+/**
+ * SECLEAD06_THE_PEER_IS_BOUND_BY_ITS_ACCOUNT_ID_V1: a direct room has exactly two joined members,
+ * [ownUserId] and [peerMatrixUserId], compared by user id (the member event's state_key, which
+ * the homeserver sets); a member's displayname is its own to write and decides nothing.
+ */
+internal fun directRoomMembersAre(
+    events: JsonArray,
+    ownUserId: String,
+    peerMatrixUserId: String,
+): Boolean {
+    val joinedMembers = linkedSetOf<String>()
+    events.forEach { element ->
+        val event = element as? JsonObject ?: return@forEach
+        if ((event["type"] as? JsonPrimitive)?.contentOrNull != "m.room.member") return@forEach
+        val content = event["content"] as? JsonObject ?: return@forEach
+        val stateKey = (event["state_key"] as? JsonPrimitive)?.contentOrNull?.lowercase() ?: return@forEach
+        if ((content["membership"] as? JsonPrimitive)?.contentOrNull == "join") {
+            joinedMembers += stateKey
+        } else {
+            joinedMembers -= stateKey
+        }
+    }
+    return joinedMembers == setOf(ownUserId.lowercase(), peerMatrixUserId.lowercase())
 }
 
 internal fun matrixUserMatchesRedditProviderId(

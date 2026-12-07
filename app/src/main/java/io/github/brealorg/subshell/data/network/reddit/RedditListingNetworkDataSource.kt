@@ -1,5 +1,7 @@
 package io.github.brealorg.subshell.data.network.reddit
 
+import io.github.brealorg.subshell.accountfilter.AccountFilterFacts
+import io.github.brealorg.subshell.accountfilter.ListingAuthor
 import io.github.brealorg.subshell.topics.CommunityTopics
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -74,7 +76,13 @@ class RedditListingNetworkDataSource(
                 excluding = excluding,
             ),
             deserializer = RedditReadListingDto.serializer(),
-        ).map { listing ->
+        ).also { result ->
+            // FEEDFILTER01_ACCOUNTS_IN_ALL_AND_POPULAR_ARE_FILTERED_V1: the page's authors are
+            // read before the page is stored, so it is filtered before it is shown.
+            if (mixed && AccountFilterFacts.active && result is NetworkResult.Success) {
+                AccountFilterFacts.resolve(httpClient, result.value.listingAuthors())
+            }
+        }.map { listing ->
             if (communityDetail) CommunityTopics.recordKnown(listing.communityTexts())
             listing.toNetworkPage(SubshellNetworkJson.providerJson, clock.epochSeconds())
         }
@@ -321,3 +329,11 @@ private val RedditListingSort.supportsTimePeriod: Boolean
     get() = this == RedditListingSort.TOP || this == RedditListingSort.CONTROVERSIAL
 
 private const val MAX_COMMUNITY_NAME_LENGTH = 100
+
+/** FEEDFILTER01: each post's author, author id and distinguish, as the listing names them. */
+internal fun RedditReadListingDto.listingAuthors(): List<ListingAuthor> = data.children.mapNotNull { child ->
+    val post = (child as? JsonObject)?.get("data") as? JsonObject ?: return@mapNotNull null
+    fun text(key: String) = (post[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+    val name = text("author")?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+    ListingAuthor(name = name, fullname = text("author_fullname"), distinguished = text("distinguished"))
+}

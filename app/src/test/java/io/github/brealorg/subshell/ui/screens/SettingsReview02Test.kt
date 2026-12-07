@@ -12,7 +12,6 @@ class SettingsReview02Test {
     fun aSubpageOpenedStraightGoesBackToThePageThatHoldsItsRow() {
         val expected = mapOf(
             SettingsDestination.VIDEO to SettingsDestination.MEDIA,
-            SettingsDestination.DIAGNOSTICS to SettingsDestination.ABOUT,
             SettingsDestination.CONTENT_FILTERS to SettingsDestination.FEEDS,
             SettingsDestination.SENSITIVE_MEDIA_LAB to SettingsDestination.FEEDS,
             SettingsDestination.NOTIFICATION_TYPES to SettingsDestination.NOTIFICATIONS,

@@ -34,12 +34,16 @@ internal class UpdatePackageReplacedReceiver : BroadcastReceiver() {
         intent: Intent,
         runtimeEnabled: Boolean = UpdateRuntimePolicy.enabled(BuildConfig.APPLICATION_ID, BuildConfig.DEBUG),
         versionCode: Int = BuildConfig.VERSION_CODE,
+        widgetRefresh: (Context) -> Unit = io.github.brealorg.subshell.widget.SubshellWidgets::requestRefresh,
     ) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         val appContext = context.applicationContext
         // APPLOCKAUDIT01_A_FINISHED_UPDATE_LEAVES_NO_COPY_V1 (and its question, if one was shown).
         bestEffort { discardUpdateCopies(appContext) }
         bestEffort { UpdateNotificationCenter.cancelConfirmation(appContext) }
+        // SECHARDEN01_WIDGETS_ARE_DRAWN_AGAIN_AFTER_AN_UPDATE_V1 (security audit run 1): rows an
+        // older version drew carry no seal (SECLEAD01) and only open the app until redrawn.
+        bestEffort { widgetRefresh(appContext) }
         if (!runtimeEnabled) return
 
         UpdateStateStore(appContext).recordPackageReplaced(versionCode)

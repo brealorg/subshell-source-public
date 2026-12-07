@@ -1985,6 +1985,7 @@
     <string name="scr_u">u/%1$s</string>
     <!-- Used in: NewMessageScreen -->
     <string name="scr_direct_chat_recipient">Direct Chat recipient</string>
+    <string name="scr_filled_in_from_a_link">Filled in from a link. Check it before you send.</string>
     <!-- Used in: NewMessageScreen -->
     <string name="scr_change_recipient">Change recipient</string>
     <!-- Used in: Common, PostEditScreen -->
@@ -2787,7 +2788,7 @@
     <!-- Used in: Settings03Navigation -->
     <string name="settings_destination_help_about_title">Help &amp; about</string>
     <!-- Used in: Settings03Navigation -->
-    <string name="settings_destination_version_help_and_application_information_description">Version, help, diagnostics and app information</string>
+    <string name="settings_destination_version_help_and_application_information_description">Version, help and app information</string>
     <!-- Used in: Settings03Navigation -->
     <string name="settings_destination_notification_types_title">Notification types</string>
     <!-- Used in: Settings03Navigation -->
@@ -5535,6 +5536,7 @@
     </plurals>
     <!-- Used in: PostScreen -->
     <string name="comment_collapsed">Comment collapsed</string>
+    <string name="comment_hidden_by_account_filter">Hidden by your account filter</string>
     <!-- TRANSLATE15_PLURALS_2_V1 -->
     <!-- Used in: MediaComponents -->
     <plurals name="gallery_none_saved">
@@ -5807,6 +5809,8 @@
     <!-- Used in: VideoPlaybackFailure -->
     <string name="video_err_msg_this_video_cannot_be_played_nthe_video_s">This video cannot be played.\nThe video source returned data the player could not parse.</string>
     <!-- Used in: VideoPlaybackFailure -->
+    <string name="video_err_title_media3_4006_decoder_reclaimed">Media3 4006 · Video decoder taken back</string>
+    <string name="video_err_msg_android_took_the_video_decoder">This video stopped.\nAndroid gave the video decoder to another app. Try again.</string>
     <string name="video_err_title_media3_n_decoding_failed">Media3 %1$d · Decoding failed</string>
     <!-- Used in: VideoPlaybackFailure -->
     <string name="video_err_msg_this_video_cannot_be_played_nthe_device">This video cannot be played.\nThe device could not decode this video format.</string>
@@ -6044,6 +6048,7 @@
     <string name="update_install_storage">There isn\'t enough storage to install the update.</string>
     <!-- Used in: UpdateInstall -->
     <string name="update_install_invalid">Android couldn\'t read the downloaded update.</string>
+    <string name="update_install_not_this_app">The downloaded update isn\'t signed like the installed app, so it wasn\'t installed.</string>
     <!-- Used in: UpdateInstall -->
     <string name="update_install_failed">Android didn\'t install the update.</string>
     <!-- Used in: UpdateInstall -->
@@ -7099,7 +7104,6 @@
     <string name="set_section_sensitive_content">Sensitive content</string>
     <string name="set_section_links_sharing">Links &amp; sharing</string>
     <string name="set_section_app_lock">App lock</string>
-    <string name="scr_open_diagnostics">Open diagnostics</string>
     <!-- Used in: Settings03Navigation -->
     <!-- Used in: Settings03Navigation -->
     <string name="set_section_feed_content">Feed &amp; content</string>
@@ -7312,6 +7316,10 @@
     <plurals name="post_new_comments">
         <item quantity="one">%1$d new</item>
         <item quantity="other">%1$d new</item>
+    </plurals>
+    <plurals name="comments_folded_by_account_filter">
+        <item quantity="one">%1$d folded by your account filter</item>
+        <item quantity="other">%1$d folded by your account filter</item>
     </plurals>
     <!-- Used in: InboxScreen -->
     <plurals name="scr_inbox_dismissed">
@@ -8168,4 +8176,15 @@
         <item quantity="one">%3$s mentioned you in a post in %2$s</item>
         <item quantity="other">%1$d posts in %2$s mention you</item>
     </plurals>
+    <!-- FEEDFILTER01: Settings › Content filters, account filter -->
+    <string name="set_account_filter">Filter accounts in All and Popular</string>
+    <string name="set_account_filter_description">Hides posts from new or low-karma accounts. Your communities, people you follow and moderators are always shown.</string>
+    <string name="set_account_min_comment_karma">Minimum comment karma</string>
+    <string name="set_account_min_age">Minimum account age</string>
+    <string name="set_account_max_post_karma">Maximum post karma</string>
+    <string name="set_account_max_post_karma_description">Hides accounts that post far more than they talk.</string>
+    <string name="set_account_no_visible_comments">Hide hidden profiles with little karma</string>
+    <string name="set_account_no_visible_comments_description">An account that shows no comments and has under 1,000 comment karma. Checks each such author once a day.</string>
+    <string name="set_account_in_comments">Also in comment sections</string>
+    <string name="set_account_in_comments_description">Folds comments from these accounts in every thread outside your communities, wherever you opened it. Replies to you stay open. Tap to read one. Hidden profiles are not checked here.</string>
 </resources>

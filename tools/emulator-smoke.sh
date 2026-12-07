@@ -7,7 +7,8 @@
 #
 #   tools/emulator-smoke.sh --apk FILE --out DIR [--avd NAME]...
 #
-# Without --avd it runs subshell-api26, subshell-api30 and subshell-api36.
+# Without --avd it runs subshell-api26, subshell-api30, subshell-api36 and
+# subshell-api38.
 # Create them once with:
 #   avdmanager create avd -n subshell-api26 -d pixel_6 \
 #     -k "system-images;android-26;google_apis;x86_64"
@@ -15,6 +16,9 @@
 #     -k "system-images;android-30;google_apis;x86_64"
 #   avdmanager create avd -n subshell-api36 -d pixel_6 \
 #     -k "system-images;android-36;google_apis_ps16k;x86_64"
+#   sdkmanager --channel=1 "system-images;android-38.0-beta1;google_apis_ps16k;x86_64"
+#   avdmanager create avd -n subshell-api38 -d pixel_6 \
+#     -k "system-images;android-38.0-beta1;google_apis_ps16k;x86_64"
 # Exit 0 when every emulator passes, 1 when one fails, 2 on wrong usage.
 #
 # EMU02_EMULATORS_BOOT_WITH_4_GB_V1 (owner 2026-10-21): every emulator boots
@@ -27,6 +31,11 @@
 # Morphe_16KB_API36, which belonged to another project and was deleted in a
 # disk cleanup there. subshell-api36 is Subshell's own, with the same 16 KB
 # page-size Google APIs image.
+#
+# EMU04_ANDROID_18_IS_IN_THE_SMOKE_V1 (owner 2026-12-04): subshell-api38 runs
+# Android 18 (Beta 1 image DP21.261120.006 when added). A preview image
+# reports the previous API level (api=37 in the result line, codename DEV);
+# swap the image for the stable one when Android 18 is released.
 set -u -o pipefail
 
 APK=""
@@ -41,7 +50,7 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 [[ -f "$APK" && -n "$OUT" ]] || { echo "STOP=USAGE: $0 --apk FILE --out DIR [--avd NAME]..." >&2; exit 2; }
-[[ ${#AVDS[@]} -gt 0 ]] || AVDS=(subshell-api26 subshell-api30 subshell-api36)
+[[ ${#AVDS[@]} -gt 0 ]] || AVDS=(subshell-api26 subshell-api30 subshell-api36 subshell-api38)
 mkdir -p "$OUT" || exit 2
 
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"

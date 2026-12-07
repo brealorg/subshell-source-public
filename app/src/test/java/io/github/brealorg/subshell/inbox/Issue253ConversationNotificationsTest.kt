@@ -182,10 +182,19 @@ class Issue253ConversationNotificationsTest {
         assertTrue(ShortcutManagerCompat.getDynamicShortcuts(context).none { it.id.startsWith("conversation:") })
     }
 
+    /** The shown notification's own reply extras (tag, id, seal), as the system hands them back. */
+    private fun shownReplyExtras(): Intent = Intent().also { sent ->
+        val action = replyAction(shown()) ?: return@also
+        shadowOf(action.actionIntent!!).savedIntent.let { saved -> sent.replaceExtras(saved) }
+    }
+
     private fun replyIntent(eventKey: String, launchKey: String?, text: String): Intent {
+        val own = runCatching { shownReplyExtras() }.getOrDefault(Intent())
         val intent = Intent(context, InboxReplyReceiver::class.java)
             .setAction(INBOX_REPLY_ACTION)
+            .apply { own.extras?.let(::putExtras) }
             .putExtra(INBOX_REPLY_EVENT_EXTRA, eventKey)
+            .apply { removeExtra(NOTIFICATION_LAUNCH_KEY_EXTRA) }
             .apply { launchKey?.let { putExtra(NOTIFICATION_LAUNCH_KEY_EXTRA, it) } }
         RemoteInput.addResultsToIntent(
             arrayOf(RemoteInput.Builder(INBOX_REPLY_TEXT_KEY).build()),
@@ -193,6 +202,52 @@ class Issue253ConversationNotificationsTest {
             Bundle().apply { putCharSequence(INBOX_REPLY_TEXT_KEY, text) },
         )
         return intent
+    }
+
+    // SECHARDEN01_A_REPLY_GOES_TO_ITS_OWN_CONVERSATION_V1 (security audit run 1, h03): fill-in
+    // merges extras, so a holder of the Reply action could name another stored conversation.
+    @Test
+    fun aReplyPointedAtAnotherStoredConversationIsNotSent() {
+        post(message)
+        ConversationReplyTargets.put(
+            context,
+            ConversationReplyTarget(
+                eventKey = "event-of-another-conversation",
+                accountStableId = "account-1",
+                inboxItemId = "t4_other",
+                parentFullname = "t4_other",
+                channel = MessageReplyChannel.PRIVATE_MESSAGE_THREAD,
+                notificationId = 4242,
+            ),
+        )
+        InboxReplyReceiver().onReceive(
+            context,
+            replyIntent("event-of-another-conversation", NotificationLaunchKey.value(context), "Wrong place"),
+        )
+
+        assertTrue(enqueued.isEmpty())
+        val messages = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(shown())!!.messages
+        assertTrue(messages.none { it.text.toString() == "Wrong place" })
+    }
+
+    // SECHARDEN01_A_LOCKED_APP_ASKS_BEFORE_A_NOTIFICATION_REPLY_V1 (h04)
+    @Test
+    fun withTheAppLockOnAReplyAsksForTheUnlockOrIsLeftOut() {
+        AppLockSettingsStore.write(context, AppLockSettingsStore.read(context).copy(enabled = true, hideNotificationContent = false))
+        post(message)
+
+        val action = requireNotNull(replyAction(shown()))
+        assertTrue(action.isAuthenticationRequired)
+        val target = ConversationReplyTarget(
+            eventKey = "e",
+            accountStableId = "account-1",
+            inboxItemId = "t4_first",
+            parentFullname = "t4_third",
+            channel = MessageReplyChannel.PRIVATE_MESSAGE_THREAD,
+            notificationId = 7,
+        )
+        assertNull(conversationReplyActionOrNull(context, target, appLockEnabled = true, sdkInt = 30))
+        assertFalse(conversationReplyActionOrNull(context, target, appLockEnabled = false, sdkInt = 30)!!.isAuthenticationRequired)
     }
 
     @Test
@@ -214,7 +269,11 @@ class Issue253ConversationNotificationsTest {
         InboxReplyReceiver().onReceive(context, replyIntent(message.inboxBackgroundEventKey(), launchKey = null, text = "x"))
         InboxReplyReceiver().onReceive(context, replyIntent("unknown-event", NotificationLaunchKey.value(context), "x"))
 
-        assertEquals(before, NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(shown())!!.messages.size)
+        // SECHARDEN01: with the notification's own tag and id each says "not sent" (SEC320REVIEW01),
+        // but neither adds the caller's text or sends anything.
+        val messages = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(shown())!!.messages
+        assertTrue(messages.size >= before)
+        assertTrue(messages.none { it.text.toString() == "x" })
         assertTrue(enqueued.isEmpty())
     }
 
@@ -247,9 +306,9 @@ class Issue253ConversationNotificationsTest {
         }
         context.getSharedPreferences("subshell_conversation_replies", Context.MODE_PRIVATE).edit().clear().commit()
 
-        val intent = replyIntent("event-whose-target-is-gone", NotificationLaunchKey.value(context), "Hello?")
-            .putExtra(INBOX_REPLY_NOTIFICATION_TAG_EXTRA, sent.getStringExtra(INBOX_REPLY_NOTIFICATION_TAG_EXTRA))
-            .putExtra(INBOX_REPLY_NOTIFICATION_ID_EXTRA, sent.getIntExtra(INBOX_REPLY_NOTIFICATION_ID_EXTRA, 0))
+        // SECHARDEN01: the notification's own sealed reply, whose stored target is gone.
+        val intent = replyIntent(message.inboxBackgroundEventKey(), NotificationLaunchKey.value(context), "Hello?")
+        assertEquals(sent.getIntExtra(INBOX_REPLY_NOTIFICATION_ID_EXTRA, 0), intent.getIntExtra(INBOX_REPLY_NOTIFICATION_ID_EXTRA, -1))
         InboxReplyReceiver().onReceive(context, intent)
 
         val messages = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(shown())!!.messages
@@ -276,7 +335,8 @@ class Issue253ConversationNotificationsTest {
         InboxReplyReceiver().onReceive(context, intent)
 
         val messages = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(shown())!!.messages
-        assertTrue(messages.any { it.text.toString() == "Still there?" })
+        // SECHARDEN01_AN_UNPROVEN_REPLY_ADDS_NO_TEXT_V1: an unproven reply adds only Subshell's line.
+        assertTrue(messages.none { it.text.toString() == "Still there?" })
         assertTrue(messages.any { it.text.toString() == context.getString(io.github.brealorg.subshell.R.string.notif_reply_not_sent) })
         assertTrue(enqueued.isEmpty())
     }

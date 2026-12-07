@@ -151,6 +151,9 @@ internal fun forgetInboxNotificationsForAccount(context: Context, accountStableI
     if (account.isEmpty()) return
     bestEffort { InboxNotificationCenter.cancelForAccount(context, account) }
     bestEffort { InboxBackgroundEventStore(context).reset(account) }
+    // SECHARDEN03_LOGOUT_TAKES_THE_ACCOUNTS_CONVERSATIONS_V1
+    bestEffort { ConversationReplyTargets.forgetAccount(context, account) }
+    bestEffort { removeConversationShortcuts(context, account) }
 }
 
 internal class InboxBackgroundEventStore(

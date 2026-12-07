@@ -122,6 +122,8 @@ class AppLockAudit01UpdateTest {
             Intent()
                 .putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_PENDING_USER_ACTION)
                 .putExtra(PackageInstaller.EXTRA_SESSION_ID, 12)
+                // SECLEAD03: the commit's callback carries this; Android's installer hands it back.
+                .putExtra(UPDATE_INSTALL_SEAL_EXTRA, updateInstallSeal(context, 12))
                 .putExtra(Intent.EXTRA_INTENT, question),
         )
 

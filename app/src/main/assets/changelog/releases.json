@@ -2,6 +2,24 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "versionCode": 271,
+      "versionName": "1.0.12",
+      "date": "2026-12-07",
+      "headline": "Subshell 1.0.12: an account filter for All and Popular, a security round, and safer swipes",
+      "highlights": [
+        "Account filter: hides posts in All and Popular from new or low-karma accounts, and can fold their comments outside your communities. Off by default; see Settings › Content filters.",
+        "Safer swipes: only the distance you swipe runs a vote, so a quick flick meant as a scroll no longer votes.",
+        "A security round: widgets, notifications, shortcuts, sign-in and updates act only on what Subshell asked for, cached data is bound to its account, and signing out cleans up.",
+        "Updates are checked before they install: the same app, a newer version and the same signer.",
+        "Diagnostics has its own page in Settings, after Backup & restore, and its reports leave out the noise.",
+        "A link post's preview of a Reddit upload shows the picture again instead of \"Image removed\".",
+        "Bug fixes: a video Android interrupts resumes by itself, a stale sign-in page brings you back to Subshell, only web and mail links leave the app, and more.",
+        "If something does not work for you, tell us on r/subshell or GitHub."
+      ],
+      "notes": [],
+      "releaseUrl": "https://github.com/brealorg/subshell/releases/tag/v1.0.12"
+    },
+    {
       "versionCode": 270,
       "versionName": "1.0.11",
       "date": "2026-12-02",

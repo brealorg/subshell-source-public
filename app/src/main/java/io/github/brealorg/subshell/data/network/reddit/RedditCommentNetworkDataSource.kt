@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.data.network.reddit
 
+import io.github.brealorg.subshell.accountfilter.AccountFilterFacts
 import io.github.brealorg.subshell.data.COMMENTS02_MORE_BATCH_SIZE
 import io.github.brealorg.subshell.data.auth.LIVE03_COMMENT_DEPTH
 import io.github.brealorg.subshell.data.auth.LIVE03_COMMENT_LIMIT
@@ -45,6 +46,25 @@ internal class RedditCommentNetworkDataSource(
     private val clock: EpochSecondsClock = SystemEpochSecondsClock,
 ) {
     suspend fun comments(
+        postId: String,
+        sort: RedditCommentSort,
+        limit: Int = LIVE03_COMMENT_LIMIT,
+        depth: Int = LIVE03_COMMENT_DEPTH,
+        focusedCommentId: String? = null,
+        context: Int = 0,
+    ): NetworkResult<RedditCommentPage> =
+        commentsUnfiltered(postId, sort, limit, depth, focusedCommentId, context).alsoResolveAuthors { it.authorFullnames }
+
+    // FEEDFILTER03_COMMENTS_OUTSIDE_THE_LIMITS_ARE_FOLDED_V1: with the account filter on in
+    // comments, a page's authors are read (one request) before the page is shown.
+    private suspend fun <T> NetworkResult<T>.alsoResolveAuthors(authors: (T) -> Map<String, String>): NetworkResult<T> {
+        if (this is NetworkResult.Success && AccountFilterFacts.activeInComments) {
+            AccountFilterFacts.resolveCommentAuthors(httpClient, authors(value))
+        }
+        return this
+    }
+
+    private suspend fun commentsUnfiltered(
         postId: String,
         sort: RedditCommentSort,
         limit: Int = LIVE03_COMMENT_LIMIT,
@@ -160,7 +180,7 @@ internal class RedditCommentNetworkDataSource(
                 rejectedByReddit = response.json.errors.isNotEmpty(),
                 rejectionCode = response.json.errors.firstOrNull()?.redditErrorCodeOrNull(),
             )
-        }
+        }.alsoResolveAuthors { it.authorFullnames }
     }
 
     /**
@@ -182,7 +202,7 @@ internal class RedditCommentNetworkDataSource(
     ): NetworkResult<RedditMoreChildrenPage> = coroutineScope {
         val reads = childIds.map { childId ->
             async {
-                childId to comments(
+                childId to commentsUnfiltered(
                     postId = postId,
                     sort = sort,
                     depth = depth,
@@ -210,7 +230,7 @@ internal class RedditCommentNetworkDataSource(
         NetworkResult.Success(
             RedditMoreChildrenPage(comments = children, authorFullnames = authorFullnames),
             reads.first().second.let { (it as NetworkResult.Success).metadata },
-        )
+        ).alsoResolveAuthors { it.authorFullnames }
     }
 
     companion object {

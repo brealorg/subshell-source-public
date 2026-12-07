@@ -439,6 +439,7 @@ class VideoPlaybackCoordinator internal constructor(context: Context) {
 
     private val registeredMedia = linkedMapOf<String, RegisteredVideoMedia>()
     private var cancelledLoadReloaded = false
+    private var reclaimedDecoderReloaded = false
 
     // MEDIA04_RELEASED_COORDINATOR_IS_INERT_V1: Compose onDispose handlers and
     // effects can still call in after the ViewModel released the player and
@@ -550,6 +551,25 @@ class VideoPlaybackCoordinator internal constructor(context: Context) {
                     isCurrentPlayerError = player.playerError === error,
                 )
             ) return
+            // DIAGNOISE01_A_RECLAIMED_DECODER_IS_TRIED_AGAIN_V1: Android took the decoder back
+            // (4006, another app needed it); the video is fine, so the same source is loaded
+            // again once, quietly, from where it stopped. A second time is shown with Retry.
+            if (reclaimedDecoderReloadsQuietly(error.errorCode, reclaimedDecoderReloaded)) {
+                reclaimedDecoderReloaded = true
+                MediaPerformanceTrace.mark(
+                    event = "decoder_reclaimed_reload",
+                    mediaId = media.mediaId,
+                    transitionId = activeTransitionId,
+                    details = "source_index=$activeSourceIndex",
+                )
+                loadSource(
+                    media = media,
+                    sourceIndex = activeSourceIndex,
+                    startPositionMs = fallbackStartPositionMs(player.currentPosition),
+                    keepTrackChoices = true,
+                )
+                return
+            }
             val sourceFailure = videoSourceFailure(
                 mediaId = media.mediaId,
                 attemptId = videoFailureAttemptId,
@@ -839,6 +859,7 @@ class VideoPlaybackCoordinator internal constructor(context: Context) {
             clearScrubbingState()
             renderedMediaId = null
             cancelledLoadReloaded = false
+            reclaimedDecoderReloaded = false
             activeMedia = media
             applyRepeatMode()
             holdingDoubleSpeed = false
@@ -1182,6 +1203,7 @@ class VideoPlaybackCoordinator internal constructor(context: Context) {
         )
         // LOW_MEDIA_RETRY_CONTINUES_WHERE_IT_FAILED_V1 (OCB-568)
         cancelledLoadReloaded = false
+        reclaimedDecoderReloaded = false
         loadSource(
             media,
             sourceIndex = 0,

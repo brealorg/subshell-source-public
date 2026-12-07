@@ -52,7 +52,8 @@ class Sec320ShortcutKeyTest {
     fun aTapThroughSubshellsForwarderOpensItsTargetOnce() {
         val launcherTap = launcherShortcutTargetIntent(LauncherShortcutTarget.Inbox(account, requestId = 0L))
             .setClass(context, LauncherShortcutLaunchActivity::class.java)
-        val forwarded = launcherShortcutForward(context, launcherTap)
+        // SECHARDEN01: the launcher's tap names a shortcut Subshell published.
+        val forwarded = launcherShortcutForward(context, launcherTap) { setOf(inboxShortcutId(account)) }
 
         assertEquals(MainActivity::class.java.name, forwarded.component?.className)
         assertEquals(account, takeLauncherShortcutTarget(forwarded, requestId = 3L)?.accountStableId)

@@ -200,6 +200,7 @@ class Step3MediaReplyPipelineTest {
                 client = matrix.client,
                 ioDispatcher = Dispatchers.Unconfined,
                 sessionCache = matrix.sessionCache,
+                participantIds = matrix.participantIds,
             ),
         )
 

@@ -3,7 +3,6 @@ package io.github.brealorg.subshell.shortcuts
 import android.content.Intent
 import io.github.brealorg.subshell.EXTRA_EXTERNAL_LAUNCH_TOKEN
 import io.github.brealorg.subshell.ExternalLaunchToken
-import java.security.MessageDigest
 import io.github.brealorg.subshell.data.account.CustomFeedsUiState
 import io.github.brealorg.subshell.ui.normalizeFavoriteCustomFeedPath
 
@@ -84,9 +83,10 @@ internal fun takeLauncherShortcutTarget(candidate: Intent?, requestId: Long): La
     // SEC320_A_SHORTCUT_TAP_CARRIES_THE_PROCESS_TOKEN_V1 (#320): MainActivity is exported, so
     // a shortcut counts only when LauncherShortcutLaunchActivity (not exported) forwarded it in
     // this process and added the per-process token.
-    val fromSubshell = candidate.getStringExtra(EXTRA_EXTERNAL_LAUNCH_TOKEN)?.let { token ->
-        MessageDigest.isEqual(token.toByteArray(), ExternalLaunchToken.value.toByteArray())
-    } == true
+    val fromSubshell = ExternalLaunchToken.matches(
+        ExternalLaunchToken.shortcut,
+        candidate.getStringExtra(EXTRA_EXTERNAL_LAUNCH_TOKEN),
+    )
     if (candidate.action == LAUNCHER_SHORTCUT_ACTION) {
         candidate.removeExtra(LAUNCHER_SHORTCUT_KIND_EXTRA)
         candidate.removeExtra(LAUNCHER_SHORTCUT_ACCOUNT_EXTRA)

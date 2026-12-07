@@ -32,6 +32,7 @@ class ChatLive02MalformedEventTest {
             ownUserId = "@self:reddit.com",
             ownUsername = "self",
             participantUsername = "peer",
+            peerUserId = "@peer:reddit.com",
         )
 
         assertNotNull(projection)

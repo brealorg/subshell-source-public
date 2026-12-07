@@ -149,11 +149,11 @@ internal class RedditIdentityNetworkDataSource(
 // LOW_NET_AVATAR_CHUNKS_KEEP_WHAT_ARRIVED_V1 (OCB-547): a later chunk's
 // failure keeps the avatars earlier chunks resolved. Ids of the failed chunk
 // are absent from the map, so the caller asks for them again next time.
-private fun partialOr(
-    resolved: Map<String, String?>,
+private fun <V> partialOr(
+    resolved: Map<String, V>,
     metadata: NetworkResponseMetadata?,
-    failure: NetworkResult<Map<String, String?>>,
-): NetworkResult<Map<String, String?>> =
+    failure: NetworkResult<Map<String, V>>,
+): NetworkResult<Map<String, V>> =
     if (resolved.isNotEmpty() && metadata != null) {
         NetworkResult.Success(value = resolved.toMap(), metadata = metadata)
     } else {
@@ -168,13 +168,26 @@ internal suspend fun userDataByAccountIds(
     httpClient: SubshellHttpClient,
     fullnames: Collection<String>,
     clock: EpochSecondsClock = SystemEpochSecondsClock,
-): NetworkResult<Map<String, String?>> {
+): NetworkResult<Map<String, String?>> =
+    accountDataByIds(httpClient, fullnames, clock).map { found ->
+        found.mapValuesTo(linkedMapOf()) { (_, data) -> data.profileImage.httpsImageUrlOrNull() }
+    }
+
+/**
+ * FEEDFILTER01_ONE_REQUEST_READS_A_PAGES_AUTHORS_V1: the same lookup, every field it reads
+ * (measured 2026-12-06: 24 ids, one request, comment/post karma and account age each).
+ */
+internal suspend fun accountDataByIds(
+    httpClient: SubshellHttpClient,
+    fullnames: Collection<String>,
+    clock: EpochSecondsClock = SystemEpochSecondsClock,
+): NetworkResult<Map<String, RedditAccountDataDto>> {
     val ids = fullnames
         .asSequence()
         .mapNotNull { fullname -> fullname.redditAccountFullnameOrNull() }
         .distinct()
         .toList()
-    val resolved = linkedMapOf<String, String?>()
+    val resolved = linkedMapOf<String, RedditAccountDataDto>()
     var metadata: NetworkResponseMetadata? = null
     for (chunk in ids.chunked(MAX_BATCH_ACCOUNT_IDS)) {
         val result = httpClient.getJson(
@@ -192,7 +205,7 @@ internal suspend fun userDataByAccountIds(
                 metadata = result.metadata
                 for ((fullname, data) in result.value) {
                     val key = fullname.redditAccountFullnameOrNull() ?: continue
-                    resolved[key] = data.profileImage.httpsImageUrlOrNull()
+                    resolved[key] = data
                 }
             }
             is NetworkResult.HttpFailure ->
@@ -222,6 +235,9 @@ internal data class RedditAccountDataDto(
     val name: String? = null,
     @SerialName("profile_img") val profileImage: String? = null,
     @SerialName("profile_color") val profileColor: String? = null,
+    @SerialName("comment_karma") val commentKarma: Long? = null,
+    @SerialName("link_karma") val linkKarma: Long? = null,
+    @SerialName("created_utc") val createdUtc: Double? = null,
 )
 
 @Serializable

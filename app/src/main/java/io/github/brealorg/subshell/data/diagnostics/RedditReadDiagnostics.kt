@@ -18,11 +18,16 @@ internal const val READ_EVENT_MORE_REPLIES_FAILED = "more_replies_failed"
 internal const val READ_EVENT_THREAD_FIND = "thread_find"
 internal const val READ_EVENT_RATE_LIMIT_LOW = "rate_limit_low"
 
+// FEEDFILTER04_A_FAILED_AUTHOR_LOOKUP_IS_IN_THE_REPORT_V1: the account filter's lookup is an
+// undocumented endpoint; when it fails the filter shows everything, which looks like working.
+internal const val READ_EVENT_ACCOUNT_FACTS_FAILED = "account_facts_failed"
+
 private val READ_EVENT_KINDS = setOf(
     READ_EVENT_INBOX_TARGET_EMPTY,
     READ_EVENT_MORE_REPLIES_FAILED,
     READ_EVENT_THREAD_FIND,
     READ_EVENT_RATE_LIMIT_LOW,
+    READ_EVENT_ACCOUNT_FACTS_FAILED,
 )
 
 /** A field value: a number, a boolean or a short lowercase token. */

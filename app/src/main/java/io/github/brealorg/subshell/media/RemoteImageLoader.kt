@@ -368,13 +368,17 @@ internal object RemoteImageLoader {
      * as display loading but no size cap and nothing held in memory. Ready
      * carries the leading bytes of the file, for type detection.
      */
-    internal suspend fun downloadToFile(uri: String, file: File): RemoteMediaLoadResult<ByteArray> {
+    internal suspend fun downloadToFile(
+        uri: String,
+        file: File,
+        callFactory: Call.Factory = publicMediaReadCallFactory,
+    ): RemoteMediaLoadResult<ByteArray> {
         failedGalleryImageCandidates(uri)?.let { candidates ->
             var last: RemoteMediaLoadResult<ByteArray> = RemoteMediaLoadResult.Failed(
                 FailureDetails(retryable = false, localKind = LocalFailureKind.VALIDATION),
             )
             for (candidate in candidates) {
-                last = downloadToFile(candidate, file)
+                last = downloadToFile(candidate, file, callFactory)
                 if (last is RemoteMediaLoadResult.Ready) return last
                 if (!(last as RemoteMediaLoadResult.Failed).details.isRemoteMediaGone()) return last
             }
@@ -397,7 +401,7 @@ internal object RemoteImageLoader {
         }
         val result = try {
             withContext(Dispatchers.IO) {
-                loadEncodedBytesFromNetwork(parsed, sink = file)
+                loadEncodedBytesFromNetwork(parsed, callFactory = callFactory, sink = file)
             }
         } catch (cancelled: CancellationException) {
             file.delete()
@@ -406,6 +410,14 @@ internal object RemoteImageLoader {
             RemoteMediaLoadResult.Failed(error.toFailureDetails())
         }
         if (result is RemoteMediaLoadResult.Failed) file.delete()
+        // MEDIAPREVIEWHOST01: saving and sharing read the same copies as display.
+        if (result is RemoteMediaLoadResult.Failed && result.details.isRemoteMediaGone()) {
+            for (copy in redditCopiesOfExternalPreview(uri).orEmpty()) {
+                val fromCopy = downloadToFile(copy, file, callFactory)
+                if (fromCopy is RemoteMediaLoadResult.Ready) return fromCopy
+                if (!(fromCopy as RemoteMediaLoadResult.Failed).details.isRemoteMediaGone()) return fromCopy
+            }
+        }
         return result
     }
 
@@ -421,7 +433,9 @@ internal object RemoteImageLoader {
             is RemoteMediaLoadResult.Failed -> return result
         }
         val drawable = try {
-            RemoteMediaMemoryBudget.shared.withReservation(bytes.size.toLong()) {
+            // SECHARDEN05_AN_ANIMATION_RESERVES_ITS_FRAME_V1 (security audit run 1, h14): the decoded
+            // frame buffer (4 bytes a pixel), not only the encoded bytes, counts in the shared budget.
+            RemoteMediaMemoryBudget.shared.withReservation(decodeReservationBytes(bytes, cover = null)) {
                 withContext(Dispatchers.Default) {
                     decodeRemoteDrawable(bytes)
                 }
@@ -472,7 +486,10 @@ internal object RemoteImageLoader {
             }
             return last
         }
-        goneCache.get(uri)?.let { return RemoteMediaLoadResult.Failed(it) }
+        goneCache.get(uri)?.let { gone ->
+            return loadRedditCopy(uri, callFactory, maxBytes, skipOfflineStore)
+                ?: RemoteMediaLoadResult.Failed(gone)
+        }
         val parsed = remoteImageRequestUrl(uri)
             ?: return RemoteMediaLoadResult.Failed(
                 FailureDetails(
@@ -522,8 +539,33 @@ internal object RemoteImageLoader {
         // report) the dead link again.
         if (result is RemoteMediaLoadResult.Failed && result.details.isRemoteMediaGone()) {
             goneCache.put(uri, result.details)
+            return loadRedditCopy(uri, callFactory, maxBytes, skipOfflineStore) ?: result
         }
         return result
+    }
+
+    /**
+     * MEDIAPREVIEWHOST01_A_REDDIT_UPLOAD_IS_READ_FROM_REDDITS_OWN_HOSTS_V1: Reddit's preview of a
+     * link post can name an image uploaded to Reddit on external-preview.redd.it, which answers
+     * 404, while the same path and signature on preview.redd.it (and the original on i.redd.it)
+     * serve it. A gone external preview of such an upload is read from those; null when [uri] is
+     * not one or every copy is gone too, so the original failure stands.
+     */
+    private suspend fun loadRedditCopy(
+        uri: String,
+        callFactory: Call.Factory,
+        maxBytes: Long,
+        skipOfflineStore: Boolean,
+    ): RemoteMediaLoadResult<ByteArray>? {
+        for (copy in redditCopiesOfExternalPreview(uri) ?: return null) {
+            val result = loadEncodedBytes(copy, callFactory, maxBytes, skipOfflineStore)
+            if (result is RemoteMediaLoadResult.Ready) {
+                if (shouldCacheEncodedImage(result.value.size)) encodedCache.put(uri, result.value)
+                return result
+            }
+            if (!(result as RemoteMediaLoadResult.Failed).details.isRemoteMediaGone()) return result
+        }
+        return null
     }
 
     private suspend fun readDiskCachedImage(uri: String): ByteArray? {
@@ -708,9 +750,23 @@ internal object RemoteImageLoader {
         stillWanted: () -> Boolean,
     ): RemoteMediaLoadResult<ByteArray> {
         val streamed = response.body.byteStream().use { input ->
-            streamToFileKeepingLeadingBytes(input, file, REMOTE_MEDIA_LEADING_BYTES, stillWanted)
+            streamToFileKeepingLeadingBytes(
+                input,
+                file,
+                REMOTE_MEDIA_LEADING_BYTES,
+                maxBytes = REMOTE_MEDIA_SAVE_MAX_BYTES,
+                stillWanted = stillWanted,
+            )
         }
-        return if (streamed.totalBytes == 0L) {
+        return if (streamed.tooLarge) {
+            file.delete()
+            RemoteMediaLoadResult.Failed(
+                FailureDetails(
+                    retryable = false,
+                    protocolKind = NetworkProtocolFailureKind.BODY_TOO_LARGE,
+                ),
+            )
+        } else if (streamed.totalBytes == 0L) {
             RemoteMediaLoadResult.Failed(
                 FailureDetails(
                     retryable = false,
@@ -820,6 +876,7 @@ internal object RemoteImageLoader {
     // Display only: the whole body is held in memory before a bounded decode.
     // Sharing and saving stream to a file instead (downloadToFile).
     private const val REMOTE_IMAGE_MAX_BYTES = 40L * 1_024L * 1_024L
+    private const val REMOTE_MEDIA_SAVE_MAX_BYTES = 200L * 1_024L * 1_024L
     private const val REMOTE_GIF_MAX_BYTES = 100L * 1_024L * 1_024L
     private const val REMOTE_GONE_CACHE_ENTRIES = 256
     private const val REMOTE_MEDIA_LEADING_BYTES = 16
@@ -829,13 +886,14 @@ internal object RemoteImageLoader {
     private const val REMOTE_IMAGE_USER_AGENT = "subshell-media/1.0"
 }
 
-internal class StreamedFile(val totalBytes: Long, val leadingBytes: ByteArray)
+internal class StreamedFile(val totalBytes: Long, val leadingBytes: ByteArray, val tooLarge: Boolean = false)
 
 /** Copies [input] into [file] without holding it in memory, keeping its first [leadingCount] bytes. */
 internal fun streamToFileKeepingLeadingBytes(
     input: InputStream,
     file: File,
     leadingCount: Int,
+    maxBytes: Long = Long.MAX_VALUE,
     stillWanted: () -> Boolean = { true },
 ): StreamedFile {
     val leading = ByteArray(leadingCount)
@@ -852,8 +910,11 @@ internal fun streamToFileKeepingLeadingBytes(
                 buffer.copyInto(leading, leadingSize, 0, take)
                 leadingSize += take
             }
-            output.write(buffer, 0, read)
             totalBytes += read
+            // SECHARDEN05_A_SAVED_FILE_HAS_A_SIZE_LIMIT_V1 (security audit run 1, h14): a host that
+            // keeps sending filled the app's storage until the read timeout.
+            if (totalBytes > maxBytes) return StreamedFile(totalBytes = totalBytes, leadingBytes = ByteArray(0), tooLarge = true)
+            output.write(buffer, 0, read)
         }
         output.fd.sync()
     }
@@ -931,6 +992,24 @@ internal val publicMediaReadCallFactory: Call.Factory by lazy(LazyThreadSafetyMo
     (SubshellNetworkTransport.mediaReadCallFactory as OkHttpClient).newBuilder()
         .dns(PublicPreviewDns)
         .build()
+}
+
+private val REDDIT_UPLOAD_FILE_NAME = Regex("[a-z0-9]+\\.(jpe?g|png|gif|webp)")
+
+/**
+ * MEDIAPREVIEWHOST01: preview.redd.it (same path and query, so the same signature) and
+ * i.redd.it (the original) for an external-preview.redd.it address whose one path segment is
+ * a Reddit upload's name; null for any other address. A real external page's preview has a
+ * longer mixed-case name and is left alone.
+ */
+internal fun redditCopiesOfExternalPreview(uri: String): List<String>? {
+    val url = remoteImageRequestUrl(uri) ?: return null
+    if (!url.host.equals("external-preview.redd.it", ignoreCase = true)) return null
+    val name = url.pathSegments.singleOrNull()?.takeIf { REDDIT_UPLOAD_FILE_NAME.matches(it) } ?: return null
+    return listOf(
+        url.newBuilder().host("preview.redd.it").build().toString(),
+        "https://i.redd.it/$name",
+    )
 }
 
 /** i.redd.it addresses to try for a failed gallery image, or null for any other address. */

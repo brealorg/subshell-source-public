@@ -92,6 +92,7 @@ class Messages02C7MatrixLiveProjectionPolicyTest {
                 ownUserId = "@t2_self:reddit.com",
                 ownUsername = "self_user",
                 participantUsername = "peer_user",
+                peerUserId = "@t2_peer:reddit.com",
                 json = json,
             ),
         )
@@ -118,6 +119,7 @@ class Messages02C7MatrixLiveProjectionPolicyTest {
                 ownUserId = "@t2_self:reddit.com",
                 ownUsername = "self_user",
                 participantUsername = "peer_user",
+                peerUserId = "@t2_peer:reddit.com",
                 json = json,
             ),
         )

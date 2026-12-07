@@ -3,6 +3,7 @@ package io.github.brealorg.subshell.ui.screens
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
@@ -112,9 +114,10 @@ class SettingsReview02ComposeTest {
         assertTrue(composeRule.onAllNodes(hasText("Full screen")).fetchSemanticsNodes().isNotEmpty())
     }
 
-    // SETTINGSREVIEW02_EVERY_HELP_SCREEN_OPENS_DIAGNOSTICS_V1: Help & about from the menu.
+    // DIAGNOSTICSAREA01_DIAGNOSTICS_IS_A_SETTINGS_AREA_V1: Help from the menu holds no way into
+    // Diagnostics either (was SETTINGSREVIEW02_EVERY_HELP_SCREEN_OPENS_DIAGNOSTICS_V1).
     @Test
-    fun helpFromTheMenuOpensDiagnostics() {
+    fun helpFromTheMenuHoldsNoWayIntoDiagnostics() {
         ensureWorkManagerInitialized(context)
         val account = AccountSessionSummary(
             stableId = "reddit:test",
@@ -134,9 +137,13 @@ class SettingsReview02ComposeTest {
         composeRule.waitForIdle()
         state.openSecondary(SecondaryDestination.HELP)
         composeRule.waitForIdle()
-        composeRule.onAllNodes(hasText("Open diagnostics") and hasClickAction()).onFirst().performScrollTo().performClick()
-        composeRule.waitForIdle()
-        assertEquals(SecondaryDestination.SETTINGS, state.secondaryDestination)
-        assertTrue(composeRule.onAllNodes(hasText(SettingsDestination.DIAGNOSTICS.title)).fetchSemanticsNodes().isNotEmpty())
+        assertEquals(SecondaryDestination.HELP, state.secondaryDestination)
+        val list = composeRule.onAllNodes(hasScrollToNodeAction()).onFirst()
+        val rows = list.fetchSemanticsNode().config[SemanticsProperties.CollectionInfo].rowCount
+        for (index in 0 until rows) {
+            list.performScrollToIndex(index)
+            composeRule.waitForIdle()
+            assertTrue(composeRule.onAllNodes(hasText(SettingsDestination.DIAGNOSTICS.title)).fetchSemanticsNodes().isEmpty())
+        }
     }
 }

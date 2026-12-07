@@ -214,6 +214,8 @@ private fun videoSourceErrorCopy(
         errorCode == 2008 -> VideoPlaybackErrorCopy(UiText.Resource(R.string.video_err_title_media3_2008_read_position_out_of_range), UiText.Resource(R.string.video_err_msg_the_requested_position_is_outside_the_av))
         errorCode != null && errorCode in 3000..3999 ->
             VideoPlaybackErrorCopy(UiText.Resource(R.string.video_err_title_media3_n_source_parsing_failed, errorCode), UiText.Resource(R.string.video_err_msg_this_video_cannot_be_played_nthe_video_s))
+        errorCode == io.github.brealorg.subshell.ui.error.MEDIA3_DECODER_RECLAIMED ->
+            VideoPlaybackErrorCopy(UiText.Resource(R.string.video_err_title_media3_4006_decoder_reclaimed), UiText.Resource(R.string.video_err_msg_android_took_the_video_decoder))
         errorCode != null && errorCode in 4000..4999 ->
             VideoPlaybackErrorCopy(UiText.Resource(R.string.video_err_title_media3_n_decoding_failed, errorCode), UiText.Resource(R.string.video_err_msg_this_video_cannot_be_played_nthe_device))
         errorCode != null && errorCode in 5000..5999 ->
@@ -224,3 +226,11 @@ private fun videoSourceErrorCopy(
         else -> VideoPlaybackErrorCopy(UiText.Resource(R.string.video_err_title_playback_error), UiText.Resource(R.string.video_err_msg_this_video_cannot_be_played_nno_further))
     }
 }
+
+/**
+ * DIAGNOISE01_A_RECLAIMED_DECODER_IS_TRIED_AGAIN_V1: whether a player error is answered by
+ * loading the same source again, quietly: only Android taking the decoder back (4006), and
+ * only once per video until the reader retries.
+ */
+internal fun reclaimedDecoderReloadsQuietly(media3ErrorCode: Int, reloadedBefore: Boolean): Boolean =
+    media3ErrorCode == io.github.brealorg.subshell.ui.error.MEDIA3_DECODER_RECLAIMED && !reloadedBefore

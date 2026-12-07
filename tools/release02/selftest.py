@@ -225,6 +225,36 @@ assert remote_calls == ["upload", "create"], remote_calls
 # RELEASETOOLREVIEW01_BUILD_TOOLS_SORT_BY_NUMBER_V1: 36.1.0 is newer than 9.0.0.
 assert sorted(["9.0.0", "36.1.0", "35.0.1"], key=module._natural_key)[-1] == "36.1.0"
 
+# SECHARDEN08_A_TAG_ON_ANOTHER_COMMIT_STOPS_THE_RELEASE_V1: a tag that already exists must
+# point to the release's public target; annotated tags are followed.
+import json as _json
+import subprocess as _subprocess
+
+
+def fake_run(answers):
+    def run(argv, *, cwd=None, check=True):
+        body = answers[argv[2]]
+        if body is None:
+            return _subprocess.CompletedProcess(argv, 1, "", "HTTP 404: Not Found")
+        return _subprocess.CompletedProcess(argv, 0, _json.dumps(body), "")
+    return run
+
+
+real_run = module.run
+module.run = fake_run({"repos/r/git/ref/tags/v1": None})
+assert module.gh_tag_commit("r", "v1") is None
+module.run = fake_run({"repos/r/git/ref/tags/v1": {"object": {"type": "commit", "sha": "3" * 40}}})
+assert module.gh_tag_commit("r", "v1") == "3" * 40
+module.run = fake_run({
+    "repos/r/git/ref/tags/v1": {"object": {"type": "tag", "sha": "9" * 40}},
+    "repos/r/git/tags/" + "9" * 40: {"object": {"type": "commit", "sha": "4" * 40}},
+})
+assert module.gh_tag_commit("r", "v1") == "4" * 40
+expect_error(lambda: module.require_tag_free_or_on_target("r", "v1", "3" * 40), "REMOTE_TAG_ON_ANOTHER_COMMIT")
+module.run = fake_run({"repos/r/git/ref/tags/v1": {"object": {"type": "commit", "sha": "3" * 40}}})
+module.require_tag_free_or_on_target("r", "v1", "3" * 40)
+module.run = real_run
+print("PASS=SECHARDEN08_A_TAG_ON_ANOTHER_COMMIT_STOPS_THE_RELEASE")
 print("PASS=RELEASETOOLREVIEW01_EXISTING_ONLY_NEVER_CREATES_OR_UPLOADS")
 print("PASS=RELEASETOOLREVIEW01_BUILD_TOOLS_SORT_BY_NUMBER")
 print("PASS=RELEASETOOL02A_CANONICAL_PUBLIC_ASSET_NAMES")

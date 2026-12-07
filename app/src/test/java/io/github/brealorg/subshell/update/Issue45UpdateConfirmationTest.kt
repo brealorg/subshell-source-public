@@ -69,7 +69,7 @@ class Issue45UpdateConfirmationTest {
     fun reset() = UpdateInstallCoordinator.resetForTest()
 
     private fun handToInstaller() {
-        assertTrue(UpdateInstallCoordinator.start(context, release, UpdateApkDownloader(github)) { _, _ -> 7 })
+        assertTrue(UpdateInstallCoordinator.start(context, release, UpdateApkDownloader(github), isThisAppsNext = { _, _, _ -> true }) { _, _ -> 7 })
         waitFor { UpdateInstallCoordinator.state.value is UpdateInstallState.Installing }
         waitFor { UpdateInstallCoordinator.state.value == UpdateInstallState.Installing(255) }
     }
@@ -103,20 +103,20 @@ class Issue45UpdateConfirmationTest {
     fun aNewUpdateStartsOverInsteadOfBeingRefused() {
         handToInstaller()
         // Still with Android, not yet asking the reader: one at a time.
-        assertFalse(UpdateInstallCoordinator.start(context, release, UpdateApkDownloader(github)) { _, _ -> 8 })
+        assertFalse(UpdateInstallCoordinator.start(context, release, UpdateApkDownloader(github), isThisAppsNext = { _, _, _ -> true }) { _, _ -> 8 })
         UpdateInstallCoordinator.installerAnswered(PackageInstaller.STATUS_PENDING_USER_ACTION, prompt)
         // Waiting for a reader who never answered: Update starts again.
-        assertTrue(UpdateInstallCoordinator.start(context, release, UpdateApkDownloader(github)) { _, _ -> 8 })
+        assertTrue(UpdateInstallCoordinator.start(context, release, UpdateApkDownloader(github), isThisAppsNext = { _, _, _ -> true }) { _, _ -> 8 })
         waitFor { UpdateInstallCoordinator.state.value == UpdateInstallState.Installing(255) }
     }
 
     @Test
     fun aLateAnswerForAnAbandonedSessionIsNotAboutTheNewUpdate() {
         // Session 7 waits for the reader and is abandoned by a new Update (session 8).
-        assertTrue(UpdateInstallCoordinator.start(context, release, UpdateApkDownloader(github)) { _, _ -> 7 })
+        assertTrue(UpdateInstallCoordinator.start(context, release, UpdateApkDownloader(github), isThisAppsNext = { _, _, _ -> true }) { _, _ -> 7 })
         waitFor { UpdateInstallCoordinator.state.value == UpdateInstallState.Installing(255) }
         UpdateInstallCoordinator.installerAnswered(PackageInstaller.STATUS_PENDING_USER_ACTION, prompt, 7)
-        assertTrue(UpdateInstallCoordinator.start(context, release, UpdateApkDownloader(github)) { _, _ -> 8 })
+        assertTrue(UpdateInstallCoordinator.start(context, release, UpdateApkDownloader(github), isThisAppsNext = { _, _, _ -> true }) { _, _ -> 8 })
         waitFor { UpdateInstallCoordinator.state.value == UpdateInstallState.Installing(255) }
         Thread.sleep(100)
 
@@ -137,7 +137,7 @@ class Issue45UpdateConfirmationTest {
         val left = installer.createSession(params)
         assertTrue(installer.mySessions.any { it.sessionId == left })
 
-        assertTrue(UpdateInstallCoordinator.start(context, release, UpdateApkDownloader(github)) { _, _ -> 9 })
+        assertTrue(UpdateInstallCoordinator.start(context, release, UpdateApkDownloader(github), isThisAppsNext = { _, _, _ -> true }) { _, _ -> 9 })
         waitFor { UpdateInstallCoordinator.state.value == UpdateInstallState.Installing(255) }
 
         assertFalse(installer.mySessions.any { it.sessionId == left })
@@ -149,7 +149,7 @@ class Issue45UpdateConfirmationTest {
         val counting = OkHttpClient.Builder().addInterceptor { chain -> downloads++; chain.proceed(chain.request()) }.addInterceptor(github.interceptors.first()).build()
         val kept = java.io.File(java.io.File(context.noBackupFilesDir, "update"), "update-0.91-beta.apk")
 
-        assertTrue(UpdateInstallCoordinator.start(context, release, UpdateApkDownloader(counting)) { _, _ -> 7 })
+        assertTrue(UpdateInstallCoordinator.start(context, release, UpdateApkDownloader(counting), isThisAppsNext = { _, _, _ -> true }) { _, _ -> 7 })
         waitFor { UpdateInstallCoordinator.state.value == UpdateInstallState.Installing(255) }
         Thread.sleep(100)
         assertEquals(1, downloads)
@@ -158,7 +158,7 @@ class Issue45UpdateConfirmationTest {
         // The process is killed: only the file is left. Update takes it from disk.
         UpdateInstallCoordinator.resetForTest()
         assertTrue(kept.isFile)
-        assertTrue(UpdateInstallCoordinator.start(context, release, UpdateApkDownloader(counting)) { _, _ -> 8 })
+        assertTrue(UpdateInstallCoordinator.start(context, release, UpdateApkDownloader(counting), isThisAppsNext = { _, _, _ -> true }) { _, _ -> 8 })
         waitFor { UpdateInstallCoordinator.state.value == UpdateInstallState.Installing(255) }
         Thread.sleep(100)
         assertEquals("no second download", 1, downloads)
@@ -175,7 +175,7 @@ class Issue45UpdateConfirmationTest {
         val dir = java.io.File(context.noBackupFilesDir, "update").apply { mkdirs() }
         java.io.File(dir, "update-0.91-beta.apk").writeBytes(ByteArray(1024) { 1 })
 
-        assertTrue(UpdateInstallCoordinator.start(context, release, UpdateApkDownloader(counting)) { _, _ -> 7 })
+        assertTrue(UpdateInstallCoordinator.start(context, release, UpdateApkDownloader(counting), isThisAppsNext = { _, _, _ -> true }) { _, _ -> 7 })
         waitFor { UpdateInstallCoordinator.state.value == UpdateInstallState.Installing(255) }
         assertEquals(1, downloads)
     }

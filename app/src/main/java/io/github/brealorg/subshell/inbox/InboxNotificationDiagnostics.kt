@@ -98,7 +98,9 @@ private fun notificationChannelImportance(context: Context): Map<String, String>
     val manager = context.getSystemService(NotificationManager::class.java) ?: return emptyMap()
     return DIAGNOSED_CHANNEL_IDS.associateWith { id ->
         when (runCatching { manager.getNotificationChannel(id) }.getOrNull()?.importance) {
-            null -> "missing"
+            // DIAGNOISE01_AN_UNUSED_CHANNEL_IS_NOT_MISSING_V1: a channel is made with its
+            // first notification, so none yet is not a fault.
+            null -> "not_created_yet"
             NotificationManager.IMPORTANCE_NONE -> "none"
             NotificationManager.IMPORTANCE_MIN -> "min"
             NotificationManager.IMPORTANCE_LOW -> "low"

@@ -22,6 +22,17 @@
 # test, and names such an ANR APP_STARTUP_ANR instead of a bare
 # INSTRUMENTATION_DID_NOT_REPORT.
 #
+# INSTRUMENTED01_EVERY_INSTRUMENTED_TEST_RUNS_AT_RELEASE_V1 (owner 2026-12-05):
+# on the same emulator and the same APKs the check then runs every other
+# instrumented test (`-e notClass` the accessibility class). The land only
+# compiles them; until 2026-12-05 nothing ran them and 14 of 61 had gone red
+# unseen. Writes $OUT/instrumented-result.env and prints
+#   INSTRUMENTED_RESULT=PASS      every test passed
+#   INSTRUMENTED_RESULT=FAILURES  the tests ran and at least one failed
+#   INSTRUMENTED_RESULT=FAILED    they could not run (or the check stopped first)
+# The release recipe stops on FAILURES; the accessibility result stays
+# non-blocking.
+#
 # Writes $OUT/a11y-result.env and prints
 #   A11Y_RESULT=PASS      every surface had no accessibility error
 #   A11Y_RESULT=FINDINGS  the tests ran and at least one surface had errors
@@ -56,7 +67,7 @@ EMULATOR="$SDK/emulator/emulator"
 AAPT2="$(ls "$SDK"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)"
 SERIAL="emulator-$PORT"
 
-finish() {
+record_a11y() {
     local result="$1" reason="$2"
     {
         echo "A11Y_RESULT=$result"
@@ -65,6 +76,21 @@ finish() {
         echo "A11Y_AVD=$AVD"
     } >"$OUT/a11y-result.env"
     echo "A11Y_RESULT=$result reason=$reason"
+}
+record_instrumented() {
+    local result="$1" reason="$2"
+    {
+        echo "INSTRUMENTED_RESULT=$result"
+        echo "INSTRUMENTED_REASON=$reason"
+        echo "INSTRUMENTED_COMMIT=$COMMIT"
+        echo "INSTRUMENTED_AVD=$AVD"
+    } >"$OUT/instrumented-result.env"
+    echo "INSTRUMENTED_RESULT=$result reason=$reason"
+}
+# Before either run: both checks failed for the same reason.
+finish() {
+    record_a11y FAILED "$2"
+    record_instrumented FAILED "$2"
     exit 0
 }
 
@@ -118,11 +144,27 @@ adb -s "$SERIAL" logcat -d -s SubshellA11y:I >"$OUT/warnings.txt" 2>/dev/null
 adb -s "$SERIAL" logcat -d -s ActivityManager:E >"$OUT/activity-errors.txt" 2>/dev/null
 
 if grep -qE '^OK \([0-9]+ tests?\)' "$OUT/instrument.txt"; then
-    finish PASS "$(grep -oE '^OK \([0-9]+ tests?\)' "$OUT/instrument.txt")"
+    record_a11y PASS "$(grep -oE '^OK \([0-9]+ tests?\)' "$OUT/instrument.txt")"
 elif grep -qE '^Tests run: [0-9]+,  Failures: [0-9]+' "$OUT/instrument.txt"; then
-    finish FINDINGS "$(grep -oE '^Tests run: [0-9]+,  Failures: [0-9]+' "$OUT/instrument.txt")"
+    record_a11y FINDINGS "$(grep -oE '^Tests run: [0-9]+,  Failures: [0-9]+' "$OUT/instrument.txt")"
 elif grep -A2 -F "ANR in $APP_PACKAGE" "$OUT/activity-errors.txt" | grep -qF "failed to complete startup"; then
-    finish FAILED APP_STARTUP_ANR
+    record_a11y FAILED APP_STARTUP_ANR
 else
-    finish FAILED INSTRUMENTATION_DID_NOT_REPORT
+    record_a11y FAILED INSTRUMENTATION_DID_NOT_REPORT
 fi
+
+# INSTRUMENTED01_EVERY_INSTRUMENTED_TEST_RUNS_AT_RELEASE_V1: the rest, from a
+# clean app (the accessibility run left its state behind).
+adb -s "$SERIAL" shell pm clear "$APP_PACKAGE" >/dev/null 2>&1
+adb -s "$SERIAL" logcat -c
+adb -s "$SERIAL" shell am instrument -w -r -e notClass "$TEST_CLASS" \
+    "$TEST_PACKAGE/androidx.test.runner.AndroidJUnitRunner" >"$OUT/instrumented.txt" 2>&1
+adb -s "$SERIAL" logcat -d -s ActivityManager:E >"$OUT/instrumented-activity-errors.txt" 2>/dev/null
+if grep -qE '^OK \([0-9]+ tests?\)' "$OUT/instrumented.txt"; then
+    record_instrumented PASS "$(grep -oE '^OK \([0-9]+ tests?\)' "$OUT/instrumented.txt")"
+elif grep -qE '^Tests run: [0-9]+,  Failures: [0-9]+' "$OUT/instrumented.txt"; then
+    record_instrumented FAILURES "$(grep -oE '^Tests run: [0-9]+,  Failures: [0-9]+' "$OUT/instrumented.txt")"
+else
+    record_instrumented FAILED INSTRUMENTATION_DID_NOT_REPORT
+fi
+exit 0

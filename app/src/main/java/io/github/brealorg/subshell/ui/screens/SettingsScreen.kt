@@ -437,13 +437,6 @@ fun SettingsScreen(
     }
 
     val returnToSettings = returnToSettings@{
-        // PRERELEASE01_DIAGNOSTICS_FROM_HELP_RETURNS_TO_HELP_V1: a page opened on its own from
-        // outside Settings (Help's Diagnostics) leaves Settings on Back.
-        if (state.settingsPageLeavesOnBack == destination.name) {
-            state.settingsPageLeavesOnBack = null
-            onBack()
-            return@returnToSettings
-        }
         val target = settingsDestinationBackTarget(
             destination = destination,
             returnDestination = returnDestination,
@@ -515,9 +508,13 @@ fun SettingsScreen(
         if (languagesDialogVisible) {
             ShownLanguagesSettingDialog(state, onClose = { languagesDialogVisible = false })
         }
+        // FEEDFILTER01_ACCOUNTS_IN_ALL_AND_POPULAR_ARE_FILTERED_V1
+        var accountDialogKey by rememberSaveable { mutableStateOf<String?>(null) }
+        accountDialogKey?.let { key -> AccountFilterChoiceDialog(state, key, onClose = { accountDialogKey = null }) }
         ContentFiltersScreen(
             moreFilterRows = {
                 item("shown-languages") { ShownLanguagesRow(state, onClick = { languagesDialogVisible = true }) }
+                accountFilterItems(state, isVisible = { true }, onChoose = { accountDialogKey = it })
             },
             behaviourRows = {
                 item("filtered-posts-summary") { FilteredPostsSummaryRow(state) }
@@ -576,13 +573,6 @@ fun SettingsScreen(
         HelpScreen(
             onBack = returnToSettings,
             modifier = pageModifier,
-            // SETTINGSMAP01_DIAGNOSTICS_IS_UNDER_HELP_V1
-            onOpenDiagnostics = {
-                openSettingsDestination(
-                    target = SettingsDestination.DIAGNOSTICS,
-                    returnTo = SettingsDestination.ABOUT,
-                )
-            },
         )
         return
     }
@@ -1007,6 +997,9 @@ fun SettingsScreen(
             onDismiss = { choiceDialogKey = null },
         )
         "shown-languages" -> ShownLanguagesSettingDialog(state, onClose = { choiceDialogKey = null })
+        // FEEDFILTER01_ACCOUNTS_IN_ALL_AND_POPULAR_ARE_FILTERED_V1
+        ACCOUNT_FILTER_COMMENT_KARMA, ACCOUNT_FILTER_AGE, ACCOUNT_FILTER_POST_KARMA ->
+            AccountFilterChoiceDialog(state, choiceDialogKey!!, onClose = { choiceDialogKey = null })
         "comment-actions" -> SettingsSingleChoiceDialog(
             title = stringResource(R.string.set_action_placement),
             options = CommentActionPreference.entries,
@@ -1919,6 +1912,7 @@ fun SettingsScreen(
                 if (searchResult.isItemVisible("filtered-posts-summary")) item("filtered-posts-summary") {
                     FilteredPostsSummaryRow(state)
                 }
+                accountFilterItems(state, isVisible = searchResult::isItemVisible, onChoose = { choiceDialogKey = it })
             }
 
             // SETTINGSMAP01_SENSITIVE_CONTENT_IS_ONE_SECTION_V1: NSFW posts, NSFW media and
@@ -3449,7 +3443,7 @@ fun SettingsScreen(
                 }
                 if (searchResult.isItemVisible("diagnostics")) item("diagnostics") {
                     NavigationRow(
-                        icon = Symbols.Info,
+                        icon = Symbols.BugReport,
                         title = stringResource(R.string.set_diagnostics),
                         description = stringResource(R.string.set_inspect_local_app_events_and_create_a),
                         onClick = {
@@ -3542,6 +3536,7 @@ private fun settingsDestinationIcon(destination: SettingsDestination): ImageVect
         SettingsDestination.PRIVACY -> Symbols.Security
         SettingsDestination.VIDEO -> Symbols.Movie
         SettingsDestination.BACKUP -> Symbols.Backup
+        SettingsDestination.DIAGNOSTICS -> Symbols.BugReport
         SettingsDestination.ADVANCED -> Symbols.Tune
         SettingsDestination.UPDATES -> Symbols.Download
         SettingsDestination.ABOUT -> Symbols.Info
@@ -4102,6 +4097,142 @@ private fun ShownLanguagesSettingDialog(state: SubshellState, onClose: () -> Uni
         },
         onDismiss = onClose,
     )
+}
+
+// FEEDFILTER01_ACCOUNTS_IN_ALL_AND_POPULAR_ARE_FILTERED_V1 (owner 2026-12-06): off by default;
+// the limits are greyed out while it is off (the switch-and-dependents pattern of Android settings).
+private const val ACCOUNT_FILTER_COMMENT_KARMA = "account-filter-comment-karma"
+private const val ACCOUNT_FILTER_AGE = "account-filter-age"
+private const val ACCOUNT_FILTER_POST_KARMA = "account-filter-post-karma"
+
+private fun androidx.compose.foundation.lazy.LazyListScope.accountFilterItems(
+    state: SubshellState,
+    isVisible: (String) -> Boolean,
+    onChoose: (String) -> Unit,
+) {
+    if (isVisible("account-filter")) item("account-filter") {
+        val filter = state.contentFilters.accounts
+        ToggleRow(
+            icon = Symbols.PersonOff,
+            title = stringResource(R.string.set_account_filter),
+            description = stringResource(R.string.set_account_filter_description),
+            checked = filter.enabled,
+            onCheckedChange = { enabled -> state.updateAccountFilter(filter.copy(enabled = enabled)) },
+        )
+    }
+    if (isVisible(ACCOUNT_FILTER_COMMENT_KARMA)) item(ACCOUNT_FILTER_COMMENT_KARMA) {
+        val filter = state.contentFilters.accounts
+        ValueSettingRow(
+            icon = Symbols.Comment,
+            title = stringResource(R.string.set_account_min_comment_karma),
+            description = "",
+            value = accountKarmaLabel(filter.minCommentKarma.toLong()),
+            onClick = { onChoose(ACCOUNT_FILTER_COMMENT_KARMA) },
+            enabled = filter.enabled,
+        )
+    }
+    if (isVisible(ACCOUNT_FILTER_AGE)) item(ACCOUNT_FILTER_AGE) {
+        val filter = state.contentFilters.accounts
+        ValueSettingRow(
+            icon = Symbols.AccountCircle,
+            title = stringResource(R.string.set_account_min_age),
+            description = "",
+            value = accountAgeLabel(filter.minAccountAgeDays),
+            onClick = { onChoose(ACCOUNT_FILTER_AGE) },
+            enabled = filter.enabled,
+        )
+    }
+    if (isVisible(ACCOUNT_FILTER_POST_KARMA)) item(ACCOUNT_FILTER_POST_KARMA) {
+        val filter = state.contentFilters.accounts
+        ValueSettingRow(
+            icon = Symbols.TrendingUp,
+            title = stringResource(R.string.set_account_max_post_karma),
+            description = stringResource(R.string.set_account_max_post_karma_description),
+            value = accountKarmaLabel(filter.maxPostKarma),
+            onClick = { onChoose(ACCOUNT_FILTER_POST_KARMA) },
+            enabled = filter.enabled,
+        )
+    }
+    if (isVisible("account-filter-no-visible-comments")) item("account-filter-no-visible-comments") {
+        val filter = state.contentFilters.accounts
+        ToggleRow(
+            icon = Symbols.VisibilityOff,
+            title = stringResource(R.string.set_account_no_visible_comments),
+            description = stringResource(R.string.set_account_no_visible_comments_description),
+            checked = filter.noVisibleComments,
+            onCheckedChange = { on -> state.updateAccountFilter(filter.copy(noVisibleComments = on)) },
+            enabled = filter.enabled,
+        )
+    }
+    // FEEDFILTER03_COMMENTS_OUTSIDE_THE_LIMITS_ARE_FOLDED_V1
+    if (isVisible("account-filter-in-comments")) item("account-filter-in-comments") {
+        val filter = state.contentFilters.accounts
+        ToggleRow(
+            icon = Symbols.Forum,
+            title = stringResource(R.string.set_account_in_comments),
+            description = stringResource(R.string.set_account_in_comments_description),
+            checked = filter.inComments,
+            onCheckedChange = { on -> state.updateAccountFilter(filter.copy(inComments = on)) },
+            enabled = filter.enabled,
+        )
+    }
+}
+
+@Composable
+private fun accountKarmaLabel(value: Long): String =
+    if (value <= 0L) {
+        stringResource(R.string.row_label_off)
+    } else {
+        java.text.NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0]).format(value)
+    }
+
+@Composable
+private fun accountAgeLabel(days: Int): String =
+    if (days <= 0) {
+        stringResource(R.string.row_label_off)
+    } else {
+        androidx.compose.ui.res.pluralStringResource(R.plurals.profile_age_days, days, days)
+    }
+
+@Composable
+private fun AccountFilterChoiceDialog(state: SubshellState, key: String, onClose: () -> Unit) {
+    val filter = state.contentFilters.accounts
+    when (key) {
+        ACCOUNT_FILTER_COMMENT_KARMA -> SettingsSingleChoiceDialog(
+            title = stringResource(R.string.set_account_min_comment_karma),
+            options = io.github.brealorg.subshell.ui.AccountFilter.COMMENT_KARMA_OPTIONS,
+            selected = filter.minCommentKarma,
+            label = { accountKarmaLabel(it.toLong()) },
+            onSelect = { value ->
+                state.updateAccountFilter(filter.copy(minCommentKarma = value))
+                onClose()
+            },
+            onDismiss = onClose,
+        )
+        ACCOUNT_FILTER_AGE -> SettingsSingleChoiceDialog(
+            title = stringResource(R.string.set_account_min_age),
+            options = io.github.brealorg.subshell.ui.AccountFilter.ACCOUNT_AGE_OPTIONS,
+            selected = filter.minAccountAgeDays,
+            label = { accountAgeLabel(it) },
+            onSelect = { value ->
+                state.updateAccountFilter(filter.copy(minAccountAgeDays = value))
+                onClose()
+            },
+            onDismiss = onClose,
+        )
+        ACCOUNT_FILTER_POST_KARMA -> SettingsSingleChoiceDialog(
+            title = stringResource(R.string.set_account_max_post_karma),
+            options = io.github.brealorg.subshell.ui.AccountFilter.POST_KARMA_OPTIONS,
+            selected = filter.maxPostKarma,
+            label = { accountKarmaLabel(it) },
+            onSelect = { value ->
+                state.updateAccountFilter(filter.copy(maxPostKarma = value))
+                onClose()
+            },
+            onDismiss = onClose,
+        )
+        else -> onClose()
+    }
 }
 
 // CONTENTFILTER04_FILTERED_SUMMARY_V1

@@ -125,8 +125,12 @@ fun NewMessageScreen(
     val composerFocusRequester = remember(accountStableId) { FocusRequester() }
     // REDDITURL04_COMPOSE_LINK_V1: a compose link chose the recipient and
     // wrote the first message; take it once for this account.
+    // SECHARDEN05_A_LINK_FILLED_MESSAGE_SAYS_SO_V1 (security audit run 1, h13): a link in a post or
+    // comment chose the recipient and wrote the message; the recipient card says so.
+    var filledFromLink by rememberSaveable(accountStableId) { mutableStateOf(false) }
     LaunchedEffect(accountStableId, prefillPending) {
         val prefill = consumePrefill() ?: return@LaunchedEffect
+        filledFromLink = prefill.fromLink
         recipientQuery = prefill.recipientUsername
         selectedRecipient = RedditPeopleSearchItem(
             username = prefill.recipientUsername,
@@ -308,12 +312,14 @@ fun NewMessageScreen(
                 val recipient = selectedRecipient ?: return@Column
                 SelectedRecipientSurface(
                     person = recipient,
+                    filledFromLink = filledFromLink,
                     enabled =
                         !startInProgress &&
                             !outcomeUnknown &&
                             !handoffPending,
                     onClear = {
                         selectedRecipient = null
+                        filledFromLink = false
                         onResetDirectChatStartState()
                     },
                 )
@@ -590,6 +596,7 @@ private fun RecipientResult(
 @Composable
 private fun SelectedRecipientSurface(
     person: RedditPeopleSearchItem,
+    filledFromLink: Boolean,
     enabled: Boolean,
     onClear: () -> Unit,
 ) {
@@ -617,7 +624,9 @@ private fun SelectedRecipientSurface(
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
-                    text = stringResource(R.string.scr_direct_chat_recipient),
+                    text = stringResource(
+                        if (filledFromLink) R.string.scr_filled_in_from_a_link else R.string.scr_direct_chat_recipient,
+                    ),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

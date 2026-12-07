@@ -94,7 +94,7 @@ class LowSmall2aTest {
         fun shortcut() = Intent(LAUNCHER_SHORTCUT_ACTION)
             .putExtra(LAUNCHER_SHORTCUT_KIND_EXTRA, "inbox")
             .putExtra(LAUNCHER_SHORTCUT_ACCOUNT_EXTRA, "reddit:redreader_compatibility:t2_me")
-            .putExtra(EXTRA_EXTERNAL_LAUNCH_TOKEN, ExternalLaunchToken.value)
+            .putExtra(EXTRA_EXTERNAL_LAUNCH_TOKEN, ExternalLaunchToken.shortcut)
         assertNotNull(takeLauncherShortcutTarget(shortcut(), requestId = 1L))
         val fromRecents = shortcut().addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
         assertNull(takeLauncherShortcutTarget(fromRecents, requestId = 2L))

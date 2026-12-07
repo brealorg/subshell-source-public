@@ -6,7 +6,6 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
-import java.security.MessageDigest
 import io.github.brealorg.subshell.ExternalLaunchToken
 import io.github.brealorg.subshell.MainActivity
 import io.github.brealorg.subshell.data.auth.AuthCallbackFailureKind
@@ -30,7 +29,15 @@ class AuthCallbackActivity : ComponentActivity() {
             // SEC320_A_STRAY_CALLBACK_LEAVES_THE_APP_ALONE_V1 (#320): a callback that answers no
             // waiting sign-in starts nothing; CLEAR_TOP would close an open login window.
             val resultToken = externalCallbackResultToken(result)
-            if (resultToken != null) startActivity(authCallbackMainIntent(this@AuthCallbackActivity, resultToken))
+            when {
+                resultToken != null -> startActivity(authCallbackMainIntent(this@AuthCallbackActivity, resultToken))
+                // SEC320REVIEW02_A_LATE_ANSWER_RETURNS_TO_SUBSHELL_V1: Allow in a browser tab
+                // left from a cancelled or earlier sign-in left the reader on the browser's
+                // dead page. Subshell comes forward as from its launcher icon: no result, no
+                // CLEAR_TOP, so a waiting sign-in and its login window stay as they are.
+                strayCallbackReturnsToSubshell(result) ->
+                    startActivity(subshellResumeIntent(this@AuthCallbackActivity))
+            }
             finish()
         }
     }
@@ -79,6 +86,25 @@ internal fun externalCallbackResultToken(result: AuthCallbackResult?): String? =
     else -> result.toResultToken()
 }
 
+/**
+ * SEC320REVIEW02_A_LATE_ANSWER_RETURNS_TO_SUBSHELL_V1: Reddit's answer to a sign-in that is no
+ * longer waiting (cancelled) or to an earlier one (another state) brings Subshell back; an
+ * answer for another address, or no address, is not Subshell's and starts nothing.
+ */
+internal fun strayCallbackReturnsToSubshell(result: AuthCallbackResult?): Boolean =
+    result is AuthCallbackResult.Rejected &&
+        (
+            result.kind == AuthCallbackFailureKind.NO_PENDING_AUTHORIZATION ||
+                result.kind == AuthCallbackFailureKind.STATE_MISMATCH
+            )
+
+/** Subshell's own task as its launcher icon opens it: the task as it was, nothing handed on. */
+internal fun subshellResumeIntent(context: Context): Intent =
+    Intent(Intent.ACTION_MAIN)
+        .addCategory(Intent.CATEGORY_LAUNCHER)
+        .setClass(context, MainActivity::class.java)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
 internal const val AUTH_CALLBACK_RESULT_EXTRA = "io.github.brealorg.subshell.auth.CALLBACK_RESULT"
 internal const val AUTH_CALLBACK_PROCESS_TOKEN_EXTRA = "io.github.brealorg.subshell.auth.CALLBACK_PROCESS_TOKEN"
 
@@ -90,7 +116,7 @@ internal const val AUTH_CALLBACK_PROCESS_TOKEN_EXTRA = "io.github.brealorg.subsh
  */
 internal fun Intent.putAuthCallbackResult(resultToken: String): Intent =
     putExtra(AUTH_CALLBACK_RESULT_EXTRA, resultToken)
-        .putExtra(AUTH_CALLBACK_PROCESS_TOKEN_EXTRA, ExternalLaunchToken.value)
+        .putExtra(AUTH_CALLBACK_PROCESS_TOKEN_EXTRA, ExternalLaunchToken.authCallback)
 
 internal fun takeAuthCallbackResult(intent: Intent?): String? {
     val candidate = intent ?: return null
@@ -99,9 +125,6 @@ internal fun takeAuthCallbackResult(intent: Intent?): String? {
     candidate.removeExtra(AUTH_CALLBACK_RESULT_EXTRA)
     candidate.removeExtra(AUTH_CALLBACK_PROCESS_TOKEN_EXTRA)
     if (result == null || processToken == null) return null
-    val fromThisProcess = MessageDigest.isEqual(
-        processToken.toByteArray(Charsets.UTF_8),
-        ExternalLaunchToken.value.toByteArray(Charsets.UTF_8),
-    )
+    val fromThisProcess = ExternalLaunchToken.matches(ExternalLaunchToken.authCallback, processToken)
     return result.takeIf { fromThisProcess }
 }

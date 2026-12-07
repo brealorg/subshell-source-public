@@ -38,7 +38,6 @@ private const val MEDIA04A1_LOG_TAG = "subshell-cache"
 private const val MEDIA04A1_KEYSTORE_ASSET = "subshell_media04a1_test_server.p12"
 private const val MEDIA04A1_KEYSTORE_PASSWORD = "subshell-test"
 private const val MEDIA04A1_CACHE_KEY = "subshell:media04a1:https-progressive-fixture:v1"
-private const val MEDIA04A1_CACHE_DATABASE = "exoplayer_internal.db"
 
 @RunWith(AndroidJUnit4::class)
 class VideoMediaHttpsCacheInstrumentedTest {
@@ -50,10 +49,13 @@ class VideoMediaHttpsCacheInstrumentedTest {
         val fixtureSha256 = sha256(fixture)
         val cacheDirectory = File(context.cacheDir, VIDEO_MEDIA_CACHE_DIRECTORY)
 
-        // The instrumentation process is started after a force-stop, before the media coordinator.
-        // Reset both cache files and their index so the first request is provably cold.
-        assertTrue(cacheDirectory.deleteRecursively() || !cacheDirectory.exists())
-        context.deleteDatabase(MEDIA04A1_CACHE_DATABASE)
+        // INSTRUMENTED01_A_TEST_EMPTIES_THE_CACHE_THROUGH_THE_APP_V1: the cache is one
+        // SimpleCache per process with its index database open. Deleting its files under
+        // it (as this test did when a harness ran it alone after a force-stop) left the
+        // index read-only for every later test in the same run. The app's own Clear
+        // makes the first request provably cold whether or not the cache is open yet.
+        VideoMediaDataSource.clearCache(context)
+        assertEquals(0L, VideoMediaDataSource.cacheStatus(context).bytesUsed)
 
         val telemetryBefore = VideoMediaDataSource.telemetrySnapshot()
         val server = LocalHttpsFixtureServer(
@@ -82,6 +84,10 @@ class VideoMediaHttpsCacheInstrumentedTest {
             telemetryAfterFirst.upstreamBytesRead - telemetryBefore.upstreamBytesRead >= fixture.size,
         )
         assertTrue("The cold read must create cache files", cacheBytesAfterFirst > 0L)
+        assertTrue(
+            "The cold read must store the whole fixture",
+            VideoMediaDataSource.cacheStatus(context).bytesUsed >= fixture.size,
+        )
         assertEquals(
             "The cold request must not bypass the cache",
             telemetryBefore.cacheIgnoredEvents,

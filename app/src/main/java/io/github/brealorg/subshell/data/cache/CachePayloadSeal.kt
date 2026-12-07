@@ -38,6 +38,21 @@ internal interface CachePayloadSeal {
 
     fun open(stored: String, place: String): String
 
+    /**
+     * SECHARDEN09_A_ROW_IS_BOUND_TO_ITS_ACCOUNT_V1: the prefix [sealForAccount] writes now ("e3:" for
+     * the app's seal; a seal that binds no account writes what [seal] writes).
+     */
+    val accountBoundPrefix: String get() = currentPrefix
+
+    /** Whether [sealForAccount] binds the account (only the app's envelope seal). */
+    val bindsAccounts: Boolean get() = false
+
+    /** Seals a row that belongs to [account]: the account is bound in beside the place. */
+    fun sealForAccount(plain: String, place: String, account: String): String = seal(plain, place)
+
+    /** Opens a row of [account]: an account-bound value with its account, anything older as [open] does. */
+    fun openForAccount(stored: String, place: String, account: String): String = open(stored, place)
+
     object Plain : CachePayloadSeal {
         override val encrypts: Boolean = false
         override val currentPrefix: String = ""
@@ -55,8 +70,21 @@ internal interface CachePayloadSeal {
         const val ENVELOPE_PREFIX = "e2:"
         const val UNAVAILABLE_PREFIX = "e0:"
 
-        /** Whether [text] is a sealed value of either kind (not plain text and not the "could not seal" marker). */
-        fun isSealed(text: String): Boolean = text.startsWith(SEALED_PREFIX) || text.startsWith(ENVELOPE_PREFIX)
+        /**
+         * e3: the e2 envelope with the row's account bound in beside its place (SECHARDEN09), for the
+         * cache rows whose account is known when they are opened.
+         */
+        const val ACCOUNT_BOUND_PREFIX = "e3:"
+
+        /** Whether [text] is a sealed value of any kind (not plain text and not the "could not seal" marker). */
+        fun isSealed(text: String): Boolean =
+            text.startsWith(SEALED_PREFIX) || text.startsWith(ENVELOPE_PREFIX) || text.startsWith(ACCOUNT_BOUND_PREFIX)
+
+        /**
+         * SECHARDEN09_A_ROW_IS_BOUND_TO_ITS_ACCOUNT_V1: the associated data of an e3 value: the place,
+         * a NUL (no place or account id holds one) and the account.
+         */
+        fun accountBoundPlace(place: String, account: String): String = place + "\u0000" + account.trim()
 
         /** The Keystore alias of the cache key; the sign-in uses another one. */
         const val CACHE_KEY_ALIAS = "io.github.brealorg.subshell.cache.v1"

@@ -66,6 +66,7 @@ class Step3MatrixMediaWriterTest {
         client = fixture.client,
         ioDispatcher = Dispatchers.IO,
         sessionCache = fixture.sessionCache,
+        participantIds = fixture.participantIds,
     )
 
     private fun request(text: String = "", participant: String? = fixture.participant) = MessageReplyRequest(

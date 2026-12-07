@@ -75,7 +75,7 @@ internal fun isShareIntent(intent: Intent?): Boolean =
     (intent?.action == Intent.ACTION_SEND || intent?.action == Intent.ACTION_SEND_MULTIPLE) &&
         (
             intent.component?.className == ShareIntoSubshellComponent.ALIAS_CLASS ||
-                intent.getStringExtra(EXTRA_EXTERNAL_LAUNCH_TOKEN) == ExternalLaunchToken.value
+                ExternalLaunchToken.matches(ExternalLaunchToken.share, intent.getStringExtra(EXTRA_EXTERNAL_LAUNCH_TOKEN))
             )
 
 /**
@@ -132,7 +132,9 @@ internal fun sharedStreams(intent: Intent): List<Uri> = when (intent.action) {
  */
 internal fun isForeignSharedStream(context: Context, uri: Uri): Boolean =
     uri.scheme.equals(ContentResolver.SCHEME_CONTENT, ignoreCase = true) &&
-        !uri.authority.equals("${context.packageName}.files", ignoreCase = true)
+        // SECHARDEN01_A_USER_PREFIX_DOES_NOT_HIDE_OUR_PROVIDER_V1 (h02): Android resolves
+        // content://0@<package>.files/… to the same provider, so the user prefix is dropped first.
+        uri.authority?.substringAfterLast('@')?.equals("${context.packageName}.files", ignoreCase = true) != true
 
 // COMPOSER16_PASTED_IMAGE_COPIED_V1: also used for pasted images (owner-approved cross-lane change).
 internal fun copySharedImage(context: Context, uri: Uri): ComposerMediaAttachment? {

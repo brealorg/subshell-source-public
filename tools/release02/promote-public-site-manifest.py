@@ -444,6 +444,16 @@ def verify_remote_release(
         fail("REMOTE_RELEASE_ASSET_SET_MISMATCH")
     if by_name[apk_name].get("digest") != f"sha256:{state['APK_SHA256']}":
         fail("REMOTE_APK_DIGEST_MISMATCH")
+    # SECHARDEN08_STAGE_B_CHECKS_EVERY_ASSET_V1 (security audit run 1, h15): a state from Stage A
+    # since this change names the other two assets' digests too.
+    for field, name in (("SIDECAR_SHA256", f"{apk_name}.sha256"), ("PUBLIC_RECORD_SHA256", "release-record.txt")):
+        expected = state.get(field)
+        if expected is None:
+            continue
+        if not SHA256_RE.fullmatch(expected):
+            fail(f"STATE_{field}_INVALID")
+        if by_name[name].get("digest") != f"sha256:{expected}":
+            fail(f"REMOTE_{field}_MISMATCH")
     if any(asset.get("state") != "uploaded" for asset in by_name.values()):
         fail("REMOTE_RELEASE_ASSET_NOT_UPLOADED")
 

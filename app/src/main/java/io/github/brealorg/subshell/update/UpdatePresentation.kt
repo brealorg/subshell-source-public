@@ -102,6 +102,10 @@ internal fun consumeUpdatePresentationIntent(
             if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) {
                 return true
             }
+            // SECHARDEN01_ONLY_THE_UPDATE_NOTIFICATION_OPENS_THE_UPDATE_V1
+            val sealed = isUpdateOpenSealed(context, intent)
+            intent.removeExtra(UPDATE_OPEN_SEAL_EXTRA)
+            if (!sealed) return true
             val expectedVersion =
                 intent.getIntExtra(UPDATE01_EXTRA_VERSION_CODE, 0)
             val release =

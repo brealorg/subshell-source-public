@@ -78,6 +78,8 @@ data class ContentFilters(
     // (CommunityTopics), and communities the reader keeps out of that match.
     val topics: Set<String> = emptySet(),
     val topicExceptions: Set<String> = emptySet(),
+    // FEEDFILTER01_ACCOUNTS_IN_ALL_AND_POPULAR_ARE_FILTERED_V1
+    val accounts: AccountFilter = AccountFilter(),
 ) {
     val size: Int
         get() = words.size + communities.size + users.size + domains.size + flairs.size + scoped.size + topics.size
@@ -179,6 +181,7 @@ data class ContentFilters(
     }.toMap() + mapOf(
         CONTENT_FILTER_TOPICS_KEY to encodeContentFilterEntries(topics),
         CONTENT_FILTER_TOPIC_EXCEPTIONS_KEY to encodeContentFilterEntries(topicExceptions),
+        CONTENT_FILTER_AUTHORS_KEY to accounts.encode(),
     )
 
     private fun withEntries(type: ContentFilterType, entries: Set<String>): ContentFilters = when (type) {
@@ -215,6 +218,7 @@ data class ContentFilters(
                     .map { normalizeContentFilterValue(ContentFilterType.COMMUNITY, it) }
                     .filter(::isValidContentFilterCommunity)
                     .toCollection(linkedSetOf()),
+                accounts = AccountFilter.decode(values[CONTENT_FILTER_AUTHORS_KEY]),
             )
         }
     }
@@ -226,10 +230,13 @@ data class ContentFilters(
 const val CONTENT_FILTER_TOPICS_KEY = "content_filter_topics"
 const val CONTENT_FILTER_TOPIC_EXCEPTIONS_KEY = "content_filter_topic_exceptions"
 
+// FEEDFILTER01: the account filter for All and Popular, backed up with the other filters.
+const val CONTENT_FILTER_AUTHORS_KEY = "content_filter_authors"
+
 /** Every key that holds a content filter list, for storage, backup and the free-text rule. */
 val CONTENT_FILTER_STORAGE_KEYS: List<String>
     get() = ContentFilterType.entries.flatMap { type -> listOf(type.storageKey, type.scopedStorageKey) } +
-        listOf(CONTENT_FILTER_TOPICS_KEY, CONTENT_FILTER_TOPIC_EXCEPTIONS_KEY)
+        listOf(CONTENT_FILTER_TOPICS_KEY, CONTENT_FILTER_TOPIC_EXCEPTIONS_KEY, CONTENT_FILTER_AUTHORS_KEY)
 
 internal fun normalizeTopicFilterValue(rawValue: String): String =
     contentFilterInputWithoutControlCharacters(rawValue).trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")

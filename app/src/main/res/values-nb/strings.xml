@@ -293,7 +293,7 @@
     <string name="settings_destination_updates_title">Oppdateringer</string>
     <string name="settings_destination_your_version_the_latest_one_and_description">Din versjon, den nyeste og oppdatering</string>
     <string name="settings_destination_help_about_title">Hjelp og om appen</string>
-    <string name="settings_destination_version_help_and_application_information_description">Versjon, hjelp, diagnostikk og appinformasjon</string>
+    <string name="settings_destination_version_help_and_application_information_description">Versjon, hjelp og appinformasjon</string>
     <string name="settings_destination_notification_types_title">Varseltyper</string>
     <string name="settings_destination_choose_which_reddit_activity_can_notify_description">Velg hvilken Reddit-aktivitet som kan varsle deg</string>
     <string name="settings_destination_new_posts_title">Nye innlegg</string>
@@ -1431,6 +1431,7 @@
     <string name="scr_search_by_username_to_start_a_new">Søk etter brukernavn for å starte en ny Direkte Chat.</string>
     <string name="scr_u">u/%1$s</string>
     <string name="scr_direct_chat_recipient">Mottaker i Direkte Chat</string>
+    <string name="scr_filled_in_from_a_link">Fylt ut fra en lenke. Sjekk før du sender.</string>
     <string name="scr_change_recipient">Bytt mottaker</string>
     <string name="scr_edit_post">Rediger innlegg</string>
     <string name="scr_close_post_editor">Lukk innleggsredigering</string>
@@ -2770,6 +2771,7 @@
         <item quantity="other">Kommentar foldet sammen · %1$d svar skjult</item>
     </plurals>
     <string name="comment_collapsed">Kommentar foldet sammen</string>
+    <string name="comment_hidden_by_account_filter">Skjult av kontofilteret ditt</string>
     <plurals name="gallery_none_saved">
         <item quantity="one">Ingen av de %1$d elementene kunne lagres</item>
         <item quantity="other">Ingen av de %1$d elementene kunne lagres</item>
@@ -2925,6 +2927,8 @@
     <string name="video_err_title_media3_n_source_parsing_failed">Media3 %1$d · Tolking av kilden mislyktes</string>
     <string name="video_err_msg_this_video_cannot_be_played_nthe_video_s">Denne videoen kan ikke spilles av.
 Videokilden sendte data som avspilleren ikke kunne tolke.</string>
+    <string name="video_err_title_media3_4006_decoder_reclaimed">Media3 4006 · Videodekoderen ble tatt tilbake</string>
+    <string name="video_err_msg_android_took_the_video_decoder">Denne videoen stoppet.\nAndroid ga videodekoderen til en annen app. Prøv igjen.</string>
     <string name="video_err_title_media3_n_decoding_failed">Media3 %1$d · Dekoding mislyktes</string>
     <string name="video_err_msg_this_video_cannot_be_played_nthe_device">Denne videoen kan ikke spilles av.\nEnheten kunne ikke dekode dette videoformatet.</string>
     <string name="video_err_title_media3_n_audio_output_failed">Media3 %1$d · Lydutgangen mislyktes</string>
@@ -3049,6 +3053,7 @@ Videokilden sendte data som avspilleren ikke kunne tolke.</string>
     <string name="update_install_conflict">Android avviste oppdateringen fordi den ikke passer med den installerte appen.</string>
     <string name="update_install_storage">Det er ikke nok lagringsplass til å installere oppdateringen.</string>
     <string name="update_install_invalid">Android kunne ikke lese den nedlastede oppdateringen.</string>
+    <string name="update_install_not_this_app">Den nedlastede oppdateringen er ikke signert som appen du har, så den ble ikke installert.</string>
     <string name="update_install_failed">Android installerte ikke oppdateringen.</string>
     <string name="update_install_not_started">Kunne ikke starte installasjonsprogrammet i Android. Prøv igjen.</string>
     <string name="comp_report_lookup_other_account">Køen er ikke tilgjengelig for denne kontoen. Åpne et element med lenke eller ID.</string>
@@ -3583,7 +3588,6 @@ Videokilden sendte data som avspilleren ikke kunne tolke.</string>
     <string name="set_section_sensitive_content">Sensitivt innhold</string>
     <string name="set_section_links_sharing">Lenker og deling</string>
     <string name="set_section_app_lock">Applås</string>
-    <string name="scr_open_diagnostics">Åpne diagnostikk</string>
     <string name="set_section_feed_content">Feed og innhold</string>
     <string name="set_section_connection">Tilkobling</string>
     <string name="set_section_developer">Utvikler</string>
@@ -3717,6 +3721,10 @@ Videokilden sendte data som avspilleren ikke kunne tolke.</string>
     <plurals name="post_new_comments">
         <item quantity="one">%1$d ny</item>
         <item quantity="other">%1$d nye</item>
+    </plurals>
+    <plurals name="comments_folded_by_account_filter">
+        <item quantity="one">%1$d foldet av kontofilteret ditt</item>
+        <item quantity="other">%1$d foldet av kontofilteret ditt</item>
     </plurals>
     <plurals name="scr_inbox_dismissed">
         <item quantity="one">%1$d skjult</item>
@@ -4240,4 +4248,15 @@ Videokilden sendte data som avspilleren ikke kunne tolke.</string>
         <item quantity="one">%3$s nevnte deg i et innlegg i %2$s</item>
         <item quantity="other">%1$d innlegg i %2$s nevner deg</item>
     </plurals>
+    <!-- FEEDFILTER01: Settings › Content filters, account filter -->
+    <string name="set_account_filter">Filtrer kontoer i Alle og Populær</string>
+    <string name="set_account_filter_description">Skjuler innlegg fra nye kontoer eller kontoer med lite karma. Dine fellesskap, folk du følger og moderatorer vises alltid.</string>
+    <string name="set_account_min_comment_karma">Minste kommentar-karma</string>
+    <string name="set_account_min_age">Minste kontoalder</string>
+    <string name="set_account_max_post_karma">Største innleggs-karma</string>
+    <string name="set_account_max_post_karma_description">Skjuler kontoer som poster langt mer enn de deltar i samtaler.</string>
+    <string name="set_account_no_visible_comments">Skjul skjulte profiler med lite karma</string>
+    <string name="set_account_no_visible_comments_description">En konto som ikke viser noen kommentarer og har under 1 000 kommentar-karma. Sjekker hver slik forfatter én gang i døgnet.</string>
+    <string name="set_account_in_comments">Også i kommentarfelt</string>
+    <string name="set_account_in_comments_description">Folder sammen kommentarer fra disse kontoene i alle tråder utenfor fellesskapene dine, uansett hvor du åpnet dem. Svar til deg vises alltid. Trykk for å lese en. Skjulte profiler sjekkes ikke her.</string>
 </resources>

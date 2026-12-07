@@ -73,6 +73,8 @@ internal class RedditChatMatrixStartWriter(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val sessionCache: RedditChatMatrixSessionCache = RedditChatMatrixSessionCache(),
     private val mediaWriter: RedditChatMatrixMediaWriter? = null,
+    // SECLEAD06_THE_PEER_IS_BOUND_BY_ITS_ACCOUNT_ID_V1: the production wiring passes the OAuth one.
+    private val participantIds: RedditChatParticipantIdSource = RedditChatParticipantIdSource.Unbound,
 ) : AuthenticatedRedditDirectChatStartWriter {
     private val startMutex = Mutex()
 
@@ -147,7 +149,7 @@ internal class RedditChatMatrixStartWriter(
             return failed("session", DirectChatStartFailureKind.SESSION)
         }
 
-        val webTokenResult = when (val result = tokenProvider.token()) {
+        val webTokenResult = when (val result = tokenProvider.token(redditIdentity.providerAccountId)) {
             is RedditChatWebTokenResult.Success -> result
             RedditChatWebTokenResult.NoRedditWebSession,
             is RedditChatWebTokenResult.Failed,
@@ -211,10 +213,27 @@ internal class RedditChatMatrixStartWriter(
             Log.d(START_LOG_TAG, "stage=room result=cached")
             cachedRoom
         } else {
+            // SECLEAD06_THE_PEER_IS_BOUND_BY_ITS_ACCOUNT_ID_V1: the chat goes to the participant's own
+            // Matrix user (from Reddit's profile of the username); the directory only confirms it
+            // is on chat, its display_name (member-written) decides nothing.
+            val boundMatrixUserId = when (val peer = participantIds.matrixUserIdOf(account, participant)) {
+                is RedditChatParticipantIdResult.Found -> peer.matrixUserId
+                RedditChatParticipantIdResult.NotFound ->
+                    return failed("participant", DirectChatStartFailureKind.USER_NOT_FOUND)
+                RedditChatParticipantIdResult.Session ->
+                    return failed("participant", DirectChatStartFailureKind.SESSION)
+                RedditChatParticipantIdResult.Transport ->
+                    return failed("participant", DirectChatStartFailureKind.TRANSPORT)
+                is RedditChatParticipantIdResult.Http ->
+                    return failed("participant", DirectChatStartFailureKind.HTTP, peer.statusCode)
+                RedditChatParticipantIdResult.Protocol ->
+                    return failed("participant", DirectChatStartFailureKind.PROTOCOL)
+            }
             val targetMatrixUserId = when (
                 val directory = resolveParticipantMatrixUserId(
                     token = webToken,
                     participantUsername = participant,
+                    boundMatrixUserId = boundMatrixUserId,
                 )
             ) {
                 is MatrixDirectoryResolution.Found -> directory.userId
@@ -420,6 +439,7 @@ internal class RedditChatMatrixStartWriter(
     private fun resolveParticipantMatrixUserId(
         token: String,
         participantUsername: String,
+        boundMatrixUserId: String,
     ): MatrixDirectoryResolution {
         val result = execute(
             matrixPost(
@@ -435,19 +455,10 @@ internal class RedditChatMatrixStartWriter(
                     ?: return MatrixDirectoryResolution.ProtocolFailure
                 val matches = results.mapNotNull { element ->
                     val candidate = element as? JsonObject ?: return@mapNotNull null
-                    val displayName = (candidate["display_name"] as? JsonPrimitive)
+                    (candidate["user_id"] as? JsonPrimitive)
                         ?.contentOrNull
-                        ?: return@mapNotNull null
-                    if (
-                        redditChatNormalizedDirectoryName(displayName)
-                            .equals(participantUsername, ignoreCase = true)
-                    ) {
-                        (candidate["user_id"] as? JsonPrimitive)
-                            ?.contentOrNull
-                            ?.takeIf(::redditChatMatrixUserIdShape)
-                    } else {
-                        null
-                    }
+                        ?.takeIf(::redditChatMatrixUserIdShape)
+                        ?.takeIf { userId -> userId.equals(boundMatrixUserId, ignoreCase = true) }
                 }.distinct()
                 when (matches.size) {
                     0 -> MatrixDirectoryResolution.NotFound
@@ -727,15 +738,6 @@ internal fun directChatStartFailureKindForMediaReply(
 internal fun redditChatMatrixEventIdShape(value: String): Boolean =
     value.startsWith("$") &&
         value.none(Char::isWhitespace)
-
-internal fun redditChatNormalizedDirectoryName(value: String): String {
-    val trimmed = value.trim()
-    return if (trimmed.startsWith("u/", ignoreCase = true)) {
-        trimmed.drop(2).trim()
-    } else {
-        trimmed
-    }
-}
 
 // CHATSEND01_OUTCOME_UNKNOWN_V1: the first message of a chat answered
 // 5xx/408/421/425 may have been stored, and a resend uses a new transaction id.

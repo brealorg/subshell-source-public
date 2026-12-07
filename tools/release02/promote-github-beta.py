@@ -419,6 +419,37 @@ def verify_private_source_not_public(repo: str, source_commit: str) -> None:
         fail("PRIVATE_APP_SOURCE_COMMIT_IS_PUBLIC")
 
 
+def gh_tag_commit(repo: str, tag: str) -> str | None:
+    """The commit an existing tag points to (annotated tags followed), or None when there is none."""
+    result = run(["gh", "api", f"repos/{repo}/git/ref/tags/{tag}"], check=False)
+    if result.returncode != 0:
+        combined = f"{result.stdout}\n{result.stderr}".lower()
+        if "404" in combined or "not found" in combined:
+            return None
+        fail("REMOTE_TAG_LOOKUP_FAILED")
+    try:
+        target = json.loads(result.stdout)["object"]
+        for _ in range(4):
+            if target["type"] == "commit":
+                return target["sha"]
+            if target["type"] != "tag":
+                fail("REMOTE_TAG_TARGET_INVALID")
+            followed = run(["gh", "api", f"repos/{repo}/git/tags/{target['sha']}"])
+            target = json.loads(followed.stdout)["object"]
+    except (KeyError, TypeError, json.JSONDecodeError):
+        fail("REMOTE_TAG_JSON_INVALID")
+    fail("REMOTE_TAG_CHAIN_TOO_LONG")
+    raise AssertionError("unreachable")
+
+
+def require_tag_free_or_on_target(repo: str, tag: str, public_target: str) -> None:
+    """SECHARDEN08_A_TAG_ON_ANOTHER_COMMIT_STOPS_THE_RELEASE_V1 (security audit run 1, h15):
+    gh release create reuses a tag that already exists, wherever it points."""
+    existing = gh_tag_commit(repo, tag)
+    if existing is not None and existing != public_target:
+        fail("REMOTE_TAG_ON_ANOTHER_COMMIT")
+
+
 def release_create(
     *,
     repo: str,
@@ -428,6 +459,7 @@ def release_create(
     notes_file: Path,
     assets: dict[str, Path],
 ) -> None:
+    require_tag_free_or_on_target(repo, tag, public_target)
     argv = [
         "gh",
         "release",
@@ -527,6 +559,7 @@ def write_state(
     release_reused: bool,
     uploaded_assets: list[str],
     remote_apk: Path,
+    expected_assets: dict[str, tuple[str, int]] | None = None,
 ) -> Path:
     path = output / "promotion-state.env"
     lines = [
@@ -550,8 +583,16 @@ def write_state(
         "REMOTE_APK_VERIFIED=YES",
         "PRIVATE_APP_SOURCE_PUBLIC=NO",
         "NEXT_STAGE=PUBLIC_SITE_PROMOTION",
-        "",
     ]
+    # SECHARDEN08_STAGE_B_CHECKS_EVERY_ASSET_V1 (h15): the sidecar and the public record's
+    # digests go to Stage B, which checked only the APK's on resume.
+    if expected_assets is not None:
+        apk_name = f"Subshell-{record['VERSION_NAME']}.apk"
+        lines += [
+            f"SIDECAR_SHA256={expected_assets[f'{apk_name}.sha256'][0]}",
+            f"PUBLIC_RECORD_SHA256={expected_assets['release-record.txt'][0]}",
+        ]
+    lines.append("")
     atomic_write(path, "\n".join(lines))
     return path
 
@@ -749,6 +790,7 @@ def main() -> int:
         release_reused=release_reused,
         uploaded_assets=uploaded_assets,
         remote_apk=remote_apk,
+        expected_assets=expected_assets,
     )
 
     print("RELEASETOOL02A_PUBLIC_PROMOTION_VERSION=1")

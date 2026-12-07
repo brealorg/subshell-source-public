@@ -44,5 +44,5 @@ cache keys, or network telemetry. Telemetry remains coarse, numeric or enum-base
 
 `VideoNetworkQualityProfilesInstrumentedTest` observes the real Android default-network snapshot
 and executes a deterministic matrix for unmetered, metered, offline-preservation and local-media
-independence. `tools/run-media04d-network-quality-runtime.sh` installs the verified debug and test
-APKs using the mDNS-first device policy and requires the explicit runtime pass marker.
+independence. It runs with every other instrumented test on the API 36 emulator at release step 3a
+(INSTRUMENTED01); the July harness, which installed onto the first wireless device, was retired.

@@ -36,9 +36,10 @@ exact custom scheme and host before Android WebView attempts to render it. The c
 then validates the exact redirect URI and state from the pending transaction. It accepts only
 Reddit's observed empty-fragment sentinel `#_`; any other callback fragment remains invalid.
 
-The exported alias `AuthRedReaderCompatibilityCallback` remains as a fallback for callbacks
-delivered by Android or a browser. It routes into the existing non-exported, no-history
-`AuthCallbackActivity` and the same callback processor.
+There is no exported callback for this scheme. The alias `AuthRedReaderCompatibilityCallback`
+was removed by SECAUDIT07: any app or web link could deliver a callback through it and end a
+sign-in in progress. `Step3RedReaderCallbackManifestTest` pins that Android offers no
+`redreader://` link to Subshell.
 
 Every pending authorization and stored callback binds:
 
@@ -53,8 +54,7 @@ mode and fingerprint. Stored sessions and account IDs remain isolated by client 
 
 The compatibility WebView consumes only the exact `redreader://rr_oauth_redir` navigation in
 process, so its normal login path does not depend on browser support or Android default-handler
-selection. The exported alias remains as a fallback and does not attempt to override another
-app's default-handler selection.
+selection, and it never competes with another app for the scheme.
 
 ## Network identity
 
@@ -65,9 +65,9 @@ identifier is contacted.
 
 ## Runtime proof
 
-`tools/run-auth06b-redreader-compatibility-runtime.sh` builds the debug and Android
-test APKs, resolves the exact custom-scheme alias, installs only the debug lane, and
-runs `Auth06bRedReaderCompatibilityInstrumentedTest`.
+`Auth06bRedReaderCompatibilityInstrumentedTest` runs with every other instrumented test at
+release step 3a (INSTRUMENTED01). The July harness that also resolved the custom-scheme alias
+on a device was retired on 2026-12-05 (`docs/quality/retired-checkers.md`).
 
 The runtime proves encrypted local persistence, process reopen, exact callback
 acceptance, native-callback rejection, mode/fingerprint binding, localhost token and

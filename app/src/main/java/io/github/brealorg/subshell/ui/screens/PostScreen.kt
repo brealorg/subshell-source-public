@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.ui.screens
 
+import io.github.brealorg.subshell.accountfilter.AccountFilterFacts
 import io.github.brealorg.subshell.ui.UiText
 import io.github.brealorg.subshell.ui.noticeInfo
 import androidx.compose.ui.res.pluralStringResource
@@ -666,10 +667,77 @@ fun PostScreen(
     ) {
         mutableStateOf(redditCommentsState.contentRevision)
     }
+    // FEEDFILTER03_COMMENTS_OUTSIDE_THE_LIMITS_ARE_FOLDED_V1: a comment the account filter
+    // hides is folded with its replies. Each comment is decided once per visit, when it is
+    // first shown (its page's authors were read before it), so nothing folds while read;
+    // the focused comment's path is never folded, and a tap opens one for the visit.
+    // FEEDFILTERREVIEW01_WHAT_WAS_SHOWN_OUTLIVES_THE_SCREEN_V1: the decisions live beyond this
+    // composition (a profile opened over the thread and Back keep them), per visit and setting.
+    val accountFilterSetting = state.contentFilters.accounts
+    val accountFilterDecisions = remember(post.id, state.postVisitId, accountStableId, accountFilterSetting) {
+        AccountFilterFacts.commentDecisions("$accountStableId|${post.id}|${state.postVisitId}|${accountFilterSetting.encode()}")
+    }
+    var accountFilterOpenedToken by rememberSaveable(post.id, state.postVisitId) { mutableStateOf("") }
+    val accountFilterCollapsedIds = remember(viewportSortedComments, accountFilterOpenedToken, focusedCommentId, accountFilterDecisions) {
+        // FEEDFILTERREVIEW01_A_SETTING_TURNED_OFF_OPENS_THE_THREAD_V1
+        if (!AccountFilterFacts.activeInComments) return@remember emptySet()
+        val opened = decodeCommentIdToken(accountFilterOpenedToken)
+        // FEEDFILTERREVIEW01_THE_READERS_OWN_BRANCH_IS_NEVER_FOLDED_V1: the path down to the
+        // reader's own comments stays open, so they and the replies to them are seen.
+        val readerPaths = commentAncestorIdsForTargets(
+            viewportSortedComments,
+            buildSet {
+                fun mine(comments: List<Comment>) {
+                    comments.forEach { comment ->
+                        if (AccountFilterFacts.isReader(comment.author)) add(comment.id)
+                        mine(comment.children)
+                    }
+                }
+                mine(viewportSortedComments)
+            },
+        )
+        val protectedIds = commentFocusedPathIds(comments = viewportSortedComments, focusedCommentId = focusedCommentId) + readerPaths
+        buildSet {
+            fun visit(comments: List<Comment>, parentAuthor: String?) {
+                comments.forEach { comment ->
+                    if (comment.isMoreRepliesNode) return@forEach
+                    val hidden = accountFilterDecisions.getOrPut(comment.id) {
+                        AccountFilterFacts.hidesComment(comment, post.community, parentAuthor)
+                    }
+                    if (hidden && comment.id !in opened && comment.id !in protectedIds) add(comment.id)
+                    visit(comment.children, comment.author)
+                }
+            }
+            // FEEDFILTERREVIEW01_A_REPLY_TO_THE_READERS_POST_IS_A_REPLY_TO_THE_READER_V1
+            visit(viewportSortedComments, post.author)
+        }
+    }
+    // FEEDFILTERREVIEW01_THE_COUNT_IS_WHAT_THE_READER_SEES_V1: only folded rows the reader can see,
+    // not those inside a branch that is folded already.
+    val accountFilterFoldedRows = remember(viewportSortedComments, accountFilterCollapsedIds, state.collapsedCommentIds.size) {
+        val manual = state.collapsedCommentIds.toSet()
+        var rows = 0
+        fun walk(comments: List<Comment>) {
+            comments.forEach { comment ->
+                when {
+                    comment.id in accountFilterCollapsedIds -> rows += 1
+                    comment.id in manual -> Unit
+                    else -> walk(comment.children)
+                }
+            }
+        }
+        walk(viewportSortedComments)
+        rows
+    }
+    val openAccountFilteredComments: (Set<String>) -> Unit = { ids ->
+        if (ids.isNotEmpty()) {
+            accountFilterOpenedToken = encodeCommentIdToken(decodeCommentIdToken(accountFilterOpenedToken) + ids)
+        }
+    }
     // UIPOST05: rebuilt only when the list changes, not on every recomposition;
     // rows read this set instead of searching the session-wide list.
-    val collapsedCommentIds by remember(state) {
-        derivedStateOf { state.collapsedCommentIds.toSet() }
+    val collapsedCommentIds by remember(state, accountFilterCollapsedIds) {
+        derivedStateOf { state.collapsedCommentIds.toSet() + accountFilterCollapsedIds }
     }
     val mainCommentRows = remember(viewportSortedComments, collapsedCommentIds) {
         visibleCommentRows(
@@ -2119,6 +2187,13 @@ fun PostScreen(
             snapshotFlow { listState.isScrollInProgress }.first { scrolling -> !scrolling }
         }
         val rowsBefore = latestCommentRows
+        // FEEDFILTERREVIEW01_NEW_REPLIES_UNDER_A_FILTERED_COMMENT_SAY_WHY_V1: a new reply opens the
+        // path the account filter folded too, as it does a collapsed one.
+        // Only a new reply the filter lets through opens the path; a filtered new one does not.
+        val shownNewIds = newIds.filterTo(linkedSetOf()) { id -> accountFilterDecisions[id] != true }
+        openAccountFilteredComments(
+            commentAncestorIdsForTargets(viewportSortedComments, shownNewIds).filterTo(linkedSetOf()) { it in accountFilterCollapsedIds },
+        )
         state.revealNewCommentPaths(
             ancestorIds = ancestorIds,
             siblingBranchIds = siblingBranchesToCollapse,
@@ -2126,7 +2201,7 @@ fun PostScreen(
         )
         holdReadingRow(
             rowsBefore,
-            visibleCommentRows(viewportSortedComments, state.collapsedCommentIds.toSet()),
+            visibleCommentRows(viewportSortedComments, state.collapsedCommentIds.toSet() + accountFilterCollapsedIds),
             "new_comment_reveal",
         )
     }
@@ -2154,7 +2229,7 @@ fun PostScreen(
             comments = viewportSortedComments,
             targetIds = setOf(targetId),
         )
-        val collapsedTargetAncestors = targetAncestorIds.intersect(state.collapsedCommentIds)
+        val collapsedTargetAncestors = targetAncestorIds.intersect(collapsedCommentIds)
         uiDebugLog(
             COMMENT_NAV_LOG_TAG,
             "phase=hydration_target_continuity post=${post.id} target=$targetId revision=$revision before=true after=$targetVisibleAfter collapsedAncestors=${collapsedTargetAncestors.size}",
@@ -2167,7 +2242,11 @@ fun PostScreen(
         }
         hydrationContinuityRevision = null
     }
-    val toggleComment: (String) -> Unit = { id ->
+    val toggleComment: (String) -> Unit = toggle@{ id ->
+        if (id in accountFilterCollapsedIds) {
+            openAccountFilteredComments(setOf(id))
+            return@toggle
+        }
         val manuallyCollapsedIds = decodeCommentIdToken(manuallyCollapsedIdsToken).toMutableSet()
         if (id in state.collapsedCommentIds) {
             manuallyCollapsedIds.remove(id)
@@ -2893,7 +2972,8 @@ fun PostScreen(
             val collapsedAncestors = commentAncestorIdsForTargets(
                 comments = viewportSortedComments,
                 targetIds = setOf(targetId),
-            ).filter { id -> id in state.collapsedCommentIds }.toSet()
+            ).toSet().also { ancestors -> openAccountFilteredComments((ancestors + targetId) intersect accountFilterCollapsedIds) }
+                .filter { id -> id in state.collapsedCommentIds }.toSet()
             if (collapsedAncestors.isNotEmpty()) {
                 manuallyCollapsedIdsToken = encodeCommentIdToken(
                     decodeCommentIdToken(manuallyCollapsedIdsToken) - collapsedAncestors,
@@ -3409,64 +3489,80 @@ fun PostScreen(
                                     },
                                 )
                             } else {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 4.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        pluralStringResource(R.plurals.comments_count, post.comments, post.comments),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    if (newIds.isNotEmpty()) {
-                                        NewCommentBadge(pluralStringResource(R.plurals.post_new_comments, newIds.size, newIds.size))
-                                        Spacer(Modifier.width(6.dp))
-                                    }
-                                    Box {
-                                        TextButton(onClick = { sortMenu = true }) {
-                                            // LOWUI7_LABELS_SAY_WHAT_A_CONTROL_DOES_V1 (OCB-240)
-                                            val sortLabel = stringResource(sort.labelRes)
-                                            val sortDescription = stringResource(R.string.post_sort_comments_description, sortLabel)
-                                            Text(
-                                                sortLabel,
-                                                modifier = Modifier.semantics {
-                                                    contentDescription = sortDescription
-                                                },
-                                            )
-                                            Icon(
-                                                Symbols.KeyboardArrowDown,
-                                                contentDescription = null,
-                                            )
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 4.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            pluralStringResource(R.plurals.comments_count, post.comments, post.comments),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        if (newIds.isNotEmpty()) {
+                                            NewCommentBadge(pluralStringResource(R.plurals.post_new_comments, newIds.size, newIds.size))
+                                            Spacer(Modifier.width(6.dp))
                                         }
-                                        DropdownMenu(
-                                            expanded = sortMenu,
-                                            onDismissRequest = { sortMenu = false },
-                                        ) {
-                                            RedditCommentSort.entries.forEach { option ->
-                                                // ISSUE219_COMMENT_SORT_MENU_MARKS_THE_CURRENT_SORT_V1:
-                                                // as the community time-period menu.
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(option.labelRes)) },
-                                                    modifier = Modifier.semantics { selected = option == sort },
-                                                    trailingIcon = if (option == sort) {
-                                                        { Icon(Symbols.Check, contentDescription = null) }
-                                                    } else {
-                                                        null
-                                                    },
-                                                    onClick = {
-                                                        manualSortName = option.name
-                                                        sortMenu = false
+                                        Box {
+                                            TextButton(onClick = { sortMenu = true }) {
+                                                // LOWUI7_LABELS_SAY_WHAT_A_CONTROL_DOES_V1 (OCB-240)
+                                                val sortLabel = stringResource(sort.labelRes)
+                                                val sortDescription = stringResource(R.string.post_sort_comments_description, sortLabel)
+                                                Text(
+                                                    sortLabel,
+                                                    modifier = Modifier.semantics {
+                                                        contentDescription = sortDescription
                                                     },
                                                 )
+                                                Icon(
+                                                    Symbols.KeyboardArrowDown,
+                                                    contentDescription = null,
+                                                )
+                                            }
+                                            DropdownMenu(
+                                                expanded = sortMenu,
+                                                onDismissRequest = { sortMenu = false },
+                                            ) {
+                                                RedditCommentSort.entries.forEach { option ->
+                                                    // ISSUE219_COMMENT_SORT_MENU_MARKS_THE_CURRENT_SORT_V1:
+                                                    // as the community time-period menu.
+                                                    DropdownMenuItem(
+                                                        text = { Text(stringResource(option.labelRes)) },
+                                                        modifier = Modifier.semantics { selected = option == sort },
+                                                        trailingIcon = if (option == sort) {
+                                                            { Icon(Symbols.Check, contentDescription = null) }
+                                                        } else {
+                                                            null
+                                                        },
+                                                        onClick = {
+                                                            manualSortName = option.name
+                                                            sortMenu = false
+                                                        },
+                                                    )
+                                                }
                                             }
                                         }
+                                        IconButton(onClick = openThreadFind) {
+                                            Icon(
+                                                Symbols.Search,
+                                                contentDescription = stringResource(R.string.scr_find_in_thread),
+                                            )
+                                        }
                                     }
-                                    IconButton(onClick = openThreadFind) {
-                                        Icon(
-                                            Symbols.Search,
-                                            contentDescription = stringResource(R.string.scr_find_in_thread),
+                                    // FEEDFILTER04_THE_THREAD_SAYS_HOW_MANY_ARE_FOLDED_V1: its own line under the
+                                    // header, so it never squeezes beside the new-comments badge.
+                                    if (accountFilterFoldedRows > 0) {
+                                        Text(
+                                            pluralStringResource(
+                                                R.plurals.comments_folded_by_account_filter,
+                                                accountFilterFoldedRows,
+                                                accountFilterFoldedRows,
+                                            ),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
                                         )
                                     }
                                 }
@@ -3578,6 +3674,7 @@ fun PostScreen(
                             },
                             newCommentIds = newIds,
                             collapsed = row.comment.id in collapsedCommentIds,
+                            hiddenByAccountFilter = row.comment.id in accountFilterCollapsedIds,
                             threadVisual = branchRailVisualByCommentId[row.comment.id],
                             parentConnectorVisual =
                                 parentConnectorVisualByCommentId[row.comment.id],
@@ -3940,6 +4037,7 @@ private fun CommentRow(
     onDelete: (Comment) -> Unit,
     findHighlight: MarkdownHighlight? = null,
     collapsed: Boolean = comment.id in state.collapsedCommentIds,
+    hiddenByAccountFilter: Boolean = false,
     replyTargetCommentId: String? = null,
 ) {
     val focused = comment.id == focusedCommentId
@@ -4621,9 +4719,26 @@ private fun CommentRow(
                 when {
                     // COMMENTROWAUDIT01_EACH_COUNT_HAS_ITS_OWN_GRAMMAR_V1: one plural per number
                     // ("1 respuesta nueva · 2 ocultas").
+                    // FEEDFILTERREVIEW01_NEW_REPLIES_UNDER_A_FILTERED_COMMENT_SAY_WHY_V1
+                    newReplies > 0 && hiddenByAccountFilter -> stringResource(
+                        R.string.join_middot,
+                        stringResource(R.string.comment_hidden_by_account_filter),
+                        stringResource(
+                            R.string.join_middot,
+                            pluralStringResource(R.plurals.comment_new_replies, newReplies, newReplies),
+                            pluralStringResource(R.plurals.comment_replies_hidden, hiddenReplies, hiddenReplies),
+                        ),
+                    )
                     newReplies > 0 -> stringResource(
                         R.string.join_middot,
                         pluralStringResource(R.plurals.comment_new_replies, newReplies, newReplies),
+                        pluralStringResource(R.plurals.comment_replies_hidden, hiddenReplies, hiddenReplies),
+                    )
+                    // FEEDFILTER03: says why it is folded.
+                    hiddenByAccountFilter && hiddenReplies == 0 -> stringResource(R.string.comment_hidden_by_account_filter)
+                    hiddenByAccountFilter -> stringResource(
+                        R.string.join_middot,
+                        stringResource(R.string.comment_hidden_by_account_filter),
                         pluralStringResource(R.plurals.comment_replies_hidden, hiddenReplies, hiddenReplies),
                     )
                     hiddenReplies == 0 -> stringResource(R.string.comment_collapsed)

@@ -180,9 +180,17 @@ internal class InboxWidgetActions(private val context: Context) {
     fun openApp(): Intent = mainActivityIntent(context)
 
     // SEC320_A_SHORTCUT_TAP_CARRIES_THE_PROCESS_TOKEN_V1: through the shortcut forwarder.
-    fun openInbox(accountStableId: String): Intent =
-        launcherShortcutTargetIntent(LauncherShortcutTarget.Inbox(accountStableId, requestId = 0L))
+    // SECHARDEN01_A_SHORTCUT_TAP_NAMES_SUBSHELLS_OWN_TARGET_V1: the header is no published
+    // shortcut, so it carries a seal of its target.
+    fun openInbox(accountStableId: String): Intent {
+        val target = LauncherShortcutTarget.Inbox(accountStableId, requestId = 0L)
+        return launcherShortcutTargetIntent(target)
+            .putExtra(
+                io.github.brealorg.subshell.shortcuts.LAUNCHER_SHORTCUT_SEAL_EXTRA,
+                io.github.brealorg.subshell.shortcuts.launcherShortcutTargetSeal(context, target),
+            )
             .setClass(context, io.github.brealorg.subshell.shortcuts.LauncherShortcutLaunchActivity::class.java)
+    }
 
     fun openItem(accountStableId: String, itemId: String): Intent =
         inboxWidgetItemIntent(context, accountStableId, itemId)

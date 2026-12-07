@@ -13,8 +13,19 @@ internal class InAppRedditUriHandler(
     private val onRedditLink: (String) -> Unit,
 ) : UriHandler {
     override fun openUri(uri: String) {
-        if (isInAppRedditLink(uri)) onRedditLink(uri.trim()) else platform.openUri(uri)
+        when {
+            isInAppRedditLink(uri) -> onRedditLink(uri.trim())
+            // SECHARDEN05_ONLY_WEB_AND_MAIL_LINKS_LEAVE_THE_APP_V1 (security audit run 1, h13): every
+            // caller filters today; a later one that does not cannot hand intent:, file: or a
+            // custom scheme from content to the platform.
+            leavesForThePlatform(uri) -> platform.openUri(uri)
+        }
     }
+}
+
+internal fun leavesForThePlatform(uri: String): Boolean {
+    val scheme = uri.trim().substringBefore(':', missingDelimiterValue = "").lowercase()
+    return scheme == "https" || scheme == "http" || scheme == "mailto"
 }
 
 internal fun isInAppRedditLink(uri: String): Boolean =

@@ -80,7 +80,9 @@ internal fun videoPlaybackFailureDetails(errorCode: Int?): FailureDetails {
         else -> null
     }
     return FailureDetails(
-        retryable = errorCode == null || errorCode !in 4000..6999,
+        // DIAGNOISE01_A_RECLAIMED_DECODER_IS_TRIED_AGAIN_V1: 4006 = Android took the
+        // decoder back for another app; the video itself plays.
+        retryable = errorCode == null || errorCode == MEDIA3_DECODER_RECLAIMED || errorCode !in 4000..6999,
         localKind = localKind,
     ).withMediaCode(errorCode?.let(::videoPlaybackCodeLabel))
 }
@@ -132,3 +134,6 @@ internal fun videoPlaybackErrorPresentation(
         failureDetails = details,
     )
 }
+
+/** Media3 `ERROR_CODE_DECODING_RESOURCES_RECLAIMED`. */
+internal const val MEDIA3_DECODER_RECLAIMED = 4006

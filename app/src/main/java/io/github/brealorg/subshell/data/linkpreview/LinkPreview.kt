@@ -169,7 +169,7 @@ internal fun parseLinkPreviewDocument(
         metadata.firstOrNull { (candidate, _) -> candidate == key }?.second?.ifBlank { null }
     }
 
-    val documentTitle = TITLE_TAG.find(head)?.groupValues?.get(1)?.let(::decodeHtmlText)
+    val documentTitle = htmlDocumentTitle(head)?.let(::decodeHtmlText)
     val title = metadataValue("og:title", "twitter:title")
         ?: documentTitle?.ifBlank { null }
     val imageUrl = metadataValue(
@@ -244,6 +244,11 @@ internal fun isBlockedPreviewAddress(address: InetAddress): Boolean {
     if (ipv4Mapped || ipv4Compatible || nat64) return isBlockedIpv4(bytes.copyOfRange(12, 16))
     val sixToFour = bytes[0] == 0x20.toByte() && bytes[1] == 0x02.toByte()
     if (sixToFour) return isBlockedIpv4(bytes.copyOfRange(2, 6))
+    // SECHARDEN05_SPECIAL_PURPOSE_RANGES_ARE_BLOCKED_V1: Teredo (2001::/32) tunnels to an IPv4
+    // address of its own; no preview needs it.
+    val teredo = bytes[0] == 0x20.toByte() && bytes[1] == 0x01.toByte() &&
+        bytes[2] == 0x00.toByte() && bytes[3] == 0x00.toByte()
+    if (teredo) return true
     return false
 }
 
@@ -273,6 +278,11 @@ private fun isBlockedIpv4(bytes: ByteArray): Boolean {
         (first == 172 && second in 16..31) ||
         (first == 192 && second == 168) ||
         (first == 198 && second in 18..19) ||
+        // SECHARDEN05_SPECIAL_PURPOSE_RANGES_ARE_BLOCKED_V1 (h14): IETF protocol assignments and
+        // the documentation ranges.
+        (first == 192 && second == 0 && (bytes[2].toInt() and 0xff) in setOf(0, 2)) ||
+        (first == 198 && second == 51 && (bytes[2].toInt() and 0xff) == 100) ||
+        (first == 203 && second == 0 && (bytes[2].toInt() and 0xff) == 113) ||
         first >= 224
 }
 
@@ -344,7 +354,42 @@ private suspend fun Call.awaitResponse(): Response =
     }
 
 private val META_TAG = Regex("""(?is)<meta\b(?:[^>"']|"[^"]*"|'[^']*')*>""")
-private val TITLE_TAG = Regex("(?is)<title\\b[^>]*>(.*?)</title\\s*>")
+/**
+ * SECHARDEN05_A_TITLE_IS_READ_IN_ONE_PASS_V1 (security audit run 1, h14): the title regex was
+ * quadratic over a 512 KiB head of repeated unclosed `<title>` tags. Same reading, one pass: the
+ * first `<title…>` and the first `</title>` (spaces allowed before `>`) after it.
+ */
+internal fun htmlDocumentTitle(head: String): String? {
+    fun tagAt(index: Int, name: String): Boolean =
+        head.regionMatches(index, name, 0, name.length, ignoreCase = true)
+
+    var index = head.indexOf('<')
+    var contentStart = -1
+    while (index >= 0) {
+        if (tagAt(index, "<title")) {
+            val after = index + "<title".length
+            val next = head.getOrNull(after)
+            if (next == null || !(next.isLetterOrDigit() || next == '_')) {
+                val close = head.indexOf('>', after)
+                if (close < 0) return null
+                contentStart = close + 1
+                break
+            }
+        }
+        index = head.indexOf('<', index + 1)
+    }
+    if (contentStart < 0) return null
+    var end = head.indexOf('<', contentStart)
+    while (end >= 0) {
+        if (tagAt(end, "</title")) {
+            var cursor = end + "</title".length
+            while (cursor < head.length && head[cursor].isWhitespace()) cursor++
+            if (cursor < head.length && head[cursor] == '>') return head.substring(contentStart, end)
+        }
+        end = head.indexOf('<', end + 1)
+    }
+    return null
+}
 private val HTML_ATTRIBUTE = Regex(
     """(?is)([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))""",
 )

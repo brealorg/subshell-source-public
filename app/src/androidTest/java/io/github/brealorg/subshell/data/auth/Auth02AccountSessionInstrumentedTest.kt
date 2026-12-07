@@ -33,8 +33,17 @@ private const val AUTH02_REDIRECT_URI = "subshell-auth-test://oauth/callback"
 
 @RunWith(AndroidJUnit4::class)
 class Auth02AccountSessionInstrumentedTest {
+    // INSTRUMENTED01_ONE_TEST_WRITES_THEN_READS_AFTER_A_RESTART_V1: the two halves ran as separate
+    // tests with a force-stop between them, driven by a July harness nothing called any more;
+    // alone the second half could not pass. The second half builds new objects over the same
+    // files, which is the restart this test proves.
     @Test
-    fun writeTwoAccountRegistryAndRejectFixtureCollisionBeforeExternalRestart() {
+    fun twoAccountRegistrySurvivesARestartWithOneRefreshAndScopedLogout() {
+        writeTwoAccountRegistryAndRejectFixtureCollisionBeforeExternalRestart()
+        restoreActiveAccountRefreshSwitchAndScopedLogoutAfterExternalRestart()
+    }
+
+    private fun writeTwoAccountRegistryAndRejectFixtureCollisionBeforeExternalRestart() {
         runBlocking {
             val instrumentation = InstrumentationRegistry.getInstrumentation()
             val context = instrumentation.targetContext
@@ -49,6 +58,8 @@ class Auth02AccountSessionInstrumentedTest {
             enqueueTokenAndIdentity(server, TOKEN_ALICE_JSON, IDENTITY_ALICE_JSON)
             enqueueTokenAndIdentity(server, TOKEN_BOB_JSON, IDENTITY_BOB_JSON)
             enqueueTokenAndIdentity(server, TOKEN_COLLISION_JSON, IDENTITY_ROOT_JSON)
+            // INSTRUMENTED01: the refused sign-in's grant is revoked.
+            server.enqueue(FixtureResponse(status = "204 No Content", body = "", headers = emptyMap()))
 
             val configuration = auth02Configuration(server.port)
             val tokenClient = auth02TokenClient(configuration, clock)
@@ -111,9 +122,11 @@ class Auth02AccountSessionInstrumentedTest {
             assertEquals(2, requireNotNull(store.accountRegistry()).accounts.size)
             assertNull(store.session())
 
-            assertTrue(server.awaitRequestCount(expected = 6, timeoutMs = 5_000L))
+            // INSTRUMENTED01: the refused sign-in's grant is revoked at Reddit (seventh).
+            assertTrue(server.awaitRequestCount(expected = 7, timeoutMs = 5_000L))
             val requests = server.requestsSnapshot()
-            assertEquals(6, requests.size)
+            assertEquals(requests.joinToString { it.requestLine }, 7, requests.size)
+            assertTrue(requests[6].requestLine.startsWith("POST /api/v1/revoke_token"))
             assertTrue(requests[1].requestLine.startsWith("GET /api/v1/me"))
             assertEquals("Bearer access-alice", requests[1].headers["authorization"])
             assertEquals("Bearer access-bob", requests[3].headers["authorization"])
@@ -139,7 +152,8 @@ class Auth02AccountSessionInstrumentedTest {
     @Test
     fun coldDirectorySnapshotDoesNotDecryptBeforeAsyncHydration() {
         runBlocking {
-            val context = InstrumentationRegistry.getInstrumentation().context
+            // INSTRUMENTED01: the app's context; the test APK's has no applicationContext.
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
             val cipher = Auth02CountingPassthroughCipher()
             val store = EncryptedAuthSessionStore(
                 context = context,
@@ -176,8 +190,7 @@ class Auth02AccountSessionInstrumentedTest {
         }
     }
 
-    @Test
-    fun restoreActiveAccountRefreshSwitchAndScopedLogoutAfterExternalRestart() {
+    private fun restoreActiveAccountRefreshSwitchAndScopedLogoutAfterExternalRestart() {
         runBlocking {
             val instrumentation = InstrumentationRegistry.getInstrumentation()
             val context = instrumentation.targetContext

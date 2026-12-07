@@ -241,7 +241,10 @@ class SettingsBackupStore(
     ) {
         val allTombstones = mergeTombstones(tombstones)
         val local = listSnapshots().associateBy(SettingsSnapshot::id)
-        local.keys.filter(allTombstones::containsKey).forEach { id -> snapshotFile(id).delete() }
+        // SECHARDEN07_THE_FOLDER_NEVER_DELETES_A_SAFETY_SNAPSHOT_V1 (security audit run 1, h11): a
+        // folder writer could plant the id of the safety snapshot a sync takes first; it stays.
+        local.filter { (id, snapshot) -> id in allTombstones && snapshot.kind != SnapshotKind.SAFETY }
+            .keys.forEach { id -> snapshotFile(id).delete() }
         snapshots
             .filterNot { it.id in allTombstones }
             .filter { incoming ->

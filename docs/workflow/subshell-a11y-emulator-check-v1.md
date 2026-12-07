@@ -60,3 +60,34 @@ cat "$OUT/a11y-check/a11y-result.env" 2>/dev/null || echo "A11Y_RESULT=FAILED (n
 
 The release report records the `A11Y_RESULT` line. The recipe for 0.85
 (`worklog/beta15/`) is left as it ran.
+
+## Every instrumented test (INSTRUMENTED01, owner 2026-12-05)
+
+On the same emulator and APKs the script then clears the app and runs every
+other instrumented test (`am instrument -e notClass` the accessibility class)
+and writes `<out>/instrumented-result.env`:
+
+- `INSTRUMENTED_RESULT=PASS` — every test passed;
+- `INSTRUMENTED_RESULT=FAILURES` — they ran and at least one failed
+  (`instrumented.txt`);
+- `INSTRUMENTED_RESULT=FAILED` — they could not run, or the check stopped
+  before them (build, boot, install).
+
+Unlike the accessibility result, `FAILURES` stops the release: the recipe's
+`3a-emulators.sh` ends with `stop INSTRUMENTED_TESTS_FAILED` (from
+`worklog/v112/` on). The land only compiles the instrumented tests, so this
+is where they run. Why: on 2026-12-05 14 of 61 had gone red unseen (July
+harness halves, stale prototype texts, a cache test that deleted an open
+database); the slice that added this made them all pass.
+
+A run in a lane, without a release, on any AVD:
+
+```bash
+./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --offline --no-daemon --no-configuration-cache
+adb -s emulator-NNNN install -r -t app/build/outputs/apk/debug/app-debug.apk
+adb -s emulator-NNNN install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb -s emulator-NNNN shell am instrument -w io.github.brealorg.subshell.debug.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+Always name the emulator's serial: a `connected*` Gradle task or a bare
+`adb` would use the phone.

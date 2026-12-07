@@ -31,6 +31,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -299,9 +300,25 @@ fun HomeScreen(
     // communities, the topic filter hides a community by what it says it is;
     // it counts in the same "hidden by filters" row.
     val topicRevision = io.github.brealorg.subshell.topics.CommunityTopics.revision
+    val accountRevision = io.github.brealorg.subshell.accountfilter.AccountFilterFacts.revision
+    // FEEDFILTER04_A_POST_ON_SCREEN_IS_NEVER_HIDDEN_LATER_V1: facts that arrive after a post was
+    // on screen (a lookup that failed for its page, a day that ran out, a restart) never take it
+    // away; they hide only posts the reader has not reached. A new setting applies to all.
+    // FEEDFILTERREVIEW01_WHAT_WAS_SHOWN_OUTLIVES_THE_SCREEN_V1: kept beyond this composition.
+    val accountSeenPostIds = remember(pagingKey, state.contentFilters.accounts) {
+        io.github.brealorg.subshell.accountfilter.AccountFilterFacts.seenPostIds(
+            "$pagingKey|${state.contentFilters.accounts.encode()}",
+        )
+    }
     val filtersHide: (io.github.brealorg.subshell.model.Post) -> Boolean =
-        remember(state.contentFilters, state.feedSource, topicRevision) {
-            io.github.brealorg.subshell.ui.homeFiltersHide(state.contentFilters, state.feedSource)
+        remember(state.contentFilters, state.feedSource, topicRevision, accountRevision, accountSeenPostIds) {
+            io.github.brealorg.subshell.ui.homeFiltersHide(
+                state.contentFilters,
+                state.feedSource,
+                accountHides = { post ->
+                    post.id !in accountSeenPostIds && io.github.brealorg.subshell.accountfilter.AccountFilterFacts.hides(post)
+                },
+            )
         }
     val postsWithoutFilteredPosts = remember(
         postsAfterCommunityMutes,
@@ -553,6 +570,20 @@ fun HomeScreen(
         ),
         itemKeys = feedItemKeys,
     )
+    // FEEDFILTERREVIEW01_EVERY_POST_OF_A_GRID_ROW_IS_SEEN_V1: a Grid row is keyed by its first post.
+    val accountRowPostIds = remember(visiblePosts, postLayout, gridColumns.count) {
+        if (postLayout == PostLayout.GRID) {
+            visiblePosts.chunked(gridColumns.count.coerceAtLeast(1)).associate { row -> row.first().id to row.map { it.id } }
+        } else {
+            emptyMap()
+        }
+    }
+    val currentAccountRowPostIds by rememberUpdatedState(accountRowPostIds)
+    LaunchedEffect(listState, accountSeenPostIds) {
+        snapshotFlow {
+            if (filteredRevealed) emptyList() else listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String }
+        }.collect { keys -> keys.forEach { key -> accountSeenPostIds.addAll(currentAccountRowPostIds[key] ?: listOf(key)) } }
+    }
     val captureCurrentScroll = {
         captureFeedScrollAnchor(
             state = state,

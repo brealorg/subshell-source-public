@@ -176,7 +176,7 @@ class Issue286UpdatesScreenTest {
         var handed: File? = null
 
         assertTrue(
-            UpdateInstallCoordinator.start(context, release, UpdateApkDownloader(github)) { _, file ->
+            UpdateInstallCoordinator.start(context, release, UpdateApkDownloader(github), isThisAppsNext = { _, _, _ -> true }) { _, file ->
                 handed = file
                 installed += file.readBytes()
                 1
@@ -189,7 +189,7 @@ class Issue286UpdatesScreenTest {
         // #58: the checked copy stays until Android has decided.
         assertTrue(kept.exists())
         // One at a time.
-        assertFalse(UpdateInstallCoordinator.start(context, release, UpdateApkDownloader(github)) { _, _ -> 1 })
+        assertFalse(UpdateInstallCoordinator.start(context, release, UpdateApkDownloader(github), isThisAppsNext = { _, _, _ -> true }) { _, _ -> 1 })
 
         UpdateInstallCoordinator.installerAnswered(PackageInstaller.STATUS_PENDING_USER_ACTION)
         assertEquals(UpdateInstallState.Installing(255), UpdateInstallCoordinator.state.value)

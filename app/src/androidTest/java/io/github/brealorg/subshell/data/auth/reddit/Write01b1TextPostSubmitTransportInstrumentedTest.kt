@@ -57,7 +57,8 @@ class Write01b1TextPostSubmitTransportInstrumentedTest {
                         accessToken = WRITE01B1_ACCESS_TOKEN,
                         refreshToken = "write01b1-refresh",
                         tokenType = "bearer",
-                        scope = "identity mysubreddits read submit",
+                        // INSTRUMENTED01: a text post needs the comment scopes plus history.
+                        scope = RedditOAuth.liveTextPostWriteScopes.sorted().joinToString(" "),
                         expiresAtEpochMs = 9_000_000L,
                     ),
                     identity = AuthAccountIdentity(
@@ -89,6 +90,7 @@ class Write01b1TextPostSubmitTransportInstrumentedTest {
                     ),
                 ),
             )
+            server.enqueue(MARKS_READ_BACK_NOT_FOUND)
             val created = submitter.submit(
                 AuthenticatedTextPostSubmitRequest(
                     accountStableId = accountId,
@@ -117,7 +119,12 @@ class Write01b1TextPostSubmitTransportInstrumentedTest {
             )
             assertEquals(60_000L, created.metadata.rateLimit.resetAfterMs)
 
-            val exactRequest = server.requestsSnapshot().single()
+            // INSTRUMENTED01: after the submit the post is read back from Reddit
+            // (rebind to the server's copy), so two requests.
+            val submitRequests = server.requestsSnapshot()
+            assertEquals(submitRequests.joinToString { it.requestLine }, 2, submitRequests.size)
+            assertTrue(submitRequests[1].requestLine.startsWith("GET /comments/created123?"))
+            val exactRequest = submitRequests.first()
             assertEquals("POST /api/submit HTTP/1.1", exactRequest.requestLine)
             assertEquals(
                 "Bearer $WRITE01B1_ACCESS_TOKEN",
@@ -158,7 +165,7 @@ class Write01b1TextPostSubmitTransportInstrumentedTest {
                 kind = AuthenticatedTextPostSubmitFailureKind.AUTHORIZATION_REQUIRED,
                 retryable = false,
             )
-            assertEquals(1, server.requestsSnapshot().size)
+            assertEquals(2, server.requestsSnapshot().size)
 
             server.enqueue(
                 FixtureResponse(
@@ -241,6 +248,7 @@ class Write01b1TextPostSubmitTransportInstrumentedTest {
                     delayMs = 400L,
                 ),
             )
+            server.enqueue(MARKS_READ_BACK_NOT_FOUND)
             val inFlight = async(Dispatchers.IO) {
                 submitter.submit(
                     AuthenticatedTextPostSubmitRequest(
@@ -253,7 +261,7 @@ class Write01b1TextPostSubmitTransportInstrumentedTest {
             }
             assertTrue(
                 "WRITE01-B1 delayed request did not reach localhost",
-                server.awaitRequestCount(expected = 5, timeoutMs = 5_000L),
+                server.awaitRequestCount(expected = 6, timeoutMs = 5_000L),
             )
             val duplicate = submitter.submit(
                 AuthenticatedTextPostSubmitRequest(
@@ -273,17 +281,18 @@ class Write01b1TextPostSubmitTransportInstrumentedTest {
             server.close()
             server.assertHealthy()
             val recordedRequests = server.requestsSnapshot()
-            assertEquals(5, recordedRequests.size)
-            assertEquals("Rate limited", decodeForm(recordedRequests[1].body)["title"])
+            assertEquals(recordedRequests.joinToString { it.requestLine }, 7, recordedRequests.size)
+            assertTrue(recordedRequests[6].requestLine.startsWith("GET /comments/"))
+            assertEquals("Rate limited", decodeForm(recordedRequests[2].body)["title"])
             assertEquals(
                 "HTTP unknown outcome",
-                decodeForm(recordedRequests[2].body)["title"],
+                decodeForm(recordedRequests[3].body)["title"],
             )
             assertEquals(
                 "Malformed unknown outcome",
-                decodeForm(recordedRequests[3].body)["title"],
+                decodeForm(recordedRequests[4].body)["title"],
             )
-            assertEquals("Only once", decodeForm(recordedRequests[4].body)["title"])
+            assertEquals("Only once", decodeForm(recordedRequests[5].body)["title"])
             assertEquals(
                 listOf(
                     accountId,
@@ -299,7 +308,7 @@ class Write01b1TextPostSubmitTransportInstrumentedTest {
 
             Log.i(
                 WRITE01B1_LOG_TAG,
-                "WRITE01B1_HTTPS_REQUESTS=5 EXACT_API_SUBMIT_FORM=true " +
+                "WRITE01B1_HTTPS_REQUESTS=7 EXACT_API_SUBMIT_FORM=true " +
                     "KIND_SELF=true PINNED_ACCOUNT=true API_RATE_LIMIT=true " +
                     "HTTP_OUTCOME_UNKNOWN=true MALFORMED_OUTCOME_UNKNOWN=true " +
                     "DUPLICATE_GUARD=true AUTOMATIC_CONNECTION_RETRY=false " +
@@ -408,3 +417,12 @@ private const val RATE_LIMIT_JSON = """
   }
 }
 """
+
+// INSTRUMENTED01: after a post is created the submitter reads it back from Reddit for
+// Reddit's own marks (WRITEAUDIT01); a failed read keeps the post as submitted. The test
+// answers that read with 404, so the marks stay unset.
+private val MARKS_READ_BACK_NOT_FOUND = FixtureResponse(
+    status = "404 Not Found",
+    body = "{}",
+    headers = mapOf("Content-Type" to "application/json; charset=utf-8"),
+)

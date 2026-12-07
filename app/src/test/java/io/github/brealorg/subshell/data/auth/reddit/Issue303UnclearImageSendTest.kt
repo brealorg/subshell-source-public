@@ -57,6 +57,7 @@ class Issue303UnclearImageSendTest {
             client = fixture.client,
             ioDispatcher = Dispatchers.IO,
             sessionCache = fixture.sessionCache,
+            participantIds = fixture.participantIds,
         ).send(
             MessageReplyRequest(
                 accountStableId = fixture.account,

@@ -28,8 +28,17 @@ private const val AUTH01_REDIRECT_URI = "subshell-auth-test://oauth/callback"
 
 @RunWith(AndroidJUnit4::class)
 class Auth01OAuthSessionInstrumentedTest {
+    // INSTRUMENTED01_ONE_TEST_WRITES_THEN_READS_AFTER_A_RESTART_V1: the two halves ran as separate
+    // tests with a force-stop between them, driven by a July harness; in the suite the second
+    // half passed only when JUnit happened to run it after the first. The second half builds
+    // new objects over the same files, which is the restart this test proves.
     @Test
-    fun writeEncryptedSessionBeforeExternalProcessRestart() {
+    fun encryptedSessionSurvivesARestartThenRefreshesAndRevokes() {
+        writeEncryptedSessionBeforeExternalProcessRestart()
+        restoreRefreshAndRevokeAfterExternalProcessRestart()
+    }
+
+    private fun writeEncryptedSessionBeforeExternalProcessRestart() {
         runBlocking {
             val instrumentation = InstrumentationRegistry.getInstrumentation()
             val context = instrumentation.targetContext
@@ -111,8 +120,7 @@ class Auth01OAuthSessionInstrumentedTest {
         }
     }
 
-    @Test
-    fun restoreRefreshAndRevokeAfterExternalProcessRestart() {
+    private fun restoreRefreshAndRevokeAfterExternalProcessRestart() {
         runBlocking {
             val instrumentation = InstrumentationRegistry.getInstrumentation()
             val context = instrumentation.targetContext

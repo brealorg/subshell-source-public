@@ -68,8 +68,9 @@ class SettingsMap01Test {
     }
 
     // SETTINGSMAP01_ADVANCED_IS_A_DEBUG_AREA_V1: in a release build it held only Diagnostics.
+    // DIAGNOSTICSAREA01_DIAGNOSTICS_IS_A_SETTINGS_AREA_V1: Diagnostics is an area after Backup.
     @Test
-    fun aReleaseBuildListsElevenAreasWithoutAdvanced() {
+    fun aReleaseBuildListsTwelveAreasWithDiagnosticsAndWithoutAdvanced() {
         assertEquals(
             listOf(
                 SettingsDestination.ACCOUNTS,
@@ -81,6 +82,7 @@ class SettingsMap01Test {
                 SettingsDestination.NOTIFICATIONS,
                 SettingsDestination.PRIVACY,
                 SettingsDestination.BACKUP,
+                SettingsDestination.DIAGNOSTICS,
                 SettingsDestination.UPDATES,
                 SettingsDestination.ABOUT,
             ),
@@ -95,12 +97,12 @@ class SettingsMap01Test {
             SettingsDestination.MEDIA,
             settingsDestinationBackTarget(SettingsDestination.VIDEO, SettingsDestination.MEDIA),
         )
-        // SETTINGSMAP01_DIAGNOSTICS_IS_UNDER_HELP_V1: Diagnostics returns to Help, and Help
-        // must not then return to itself.
+        // DIAGNOSTICSAREA01_DIAGNOSTICS_IS_A_SETTINGS_AREA_V1: an area goes back to the list.
         assertEquals(
-            SettingsDestination.ABOUT,
-            settingsDestinationBackTarget(SettingsDestination.DIAGNOSTICS, SettingsDestination.ABOUT),
+            SettingsDestination.ROOT,
+            settingsDestinationBackTarget(SettingsDestination.DIAGNOSTICS, SettingsDestination.ROOT),
         )
+        assertEquals(SettingsDestination.ROOT, settingsDestinationParent(SettingsDestination.DIAGNOSTICS))
         assertEquals(
             SettingsDestination.ROOT,
             settingsDestinationBackTarget(SettingsDestination.ABOUT, SettingsDestination.ABOUT),

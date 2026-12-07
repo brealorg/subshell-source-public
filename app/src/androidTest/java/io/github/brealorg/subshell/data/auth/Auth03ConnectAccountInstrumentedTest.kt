@@ -31,8 +31,17 @@ private const val AUTH03_REDIRECT_URI = "subshell-auth-test://oauth/callback"
 
 @RunWith(AndroidJUnit4::class)
 class Auth03ConnectAccountInstrumentedTest {
+    // INSTRUMENTED01_ONE_TEST_WRITES_THEN_READS_AFTER_A_RESTART_V1: the two halves ran as separate
+    // tests with a force-stop between them, driven by a July harness nothing called any more;
+    // alone the second half could not pass. The second half builds new objects over the same
+    // files, which is the restart this test proves.
     @Test
-    fun writePendingConnectFlowWithCancelMismatchProviderErrorAndProcessSafeCallback() {
+    fun pendingConnectCallbackSurvivesARestartAndFailuresKeepTheAccount() {
+        writePendingConnectFlowWithCancelMismatchProviderErrorAndProcessSafeCallback()
+        restoreConnectThenPreserveAccountAcrossExchangeIdentityErrorsAndRetry()
+    }
+
+    private fun writePendingConnectFlowWithCancelMismatchProviderErrorAndProcessSafeCallback() {
         runBlocking {
             val instrumentation = InstrumentationRegistry.getInstrumentation()
             val context = instrumentation.targetContext
@@ -138,12 +147,13 @@ class Auth03ConnectAccountInstrumentedTest {
         }
     }
 
-    @Test
-    fun restoreConnectThenPreserveAccountAcrossExchangeIdentityErrorsAndRetry() {
+    private fun restoreConnectThenPreserveAccountAcrossExchangeIdentityErrorsAndRetry() {
         runBlocking {
             val instrumentation = InstrumentationRegistry.getInstrumentation()
             val context = instrumentation.targetContext
-            val clock = Auth03MutableClock(4_000_000L)
+            // INSTRUMENTED01: one minute after the write; a waiting sign-in now lives
+            // ten minutes (DEFAULT_PENDING_AUTH_LIFETIME_MS), and 4_000_000 was 16.7.
+            val clock = Auth03MutableClock(3_060_000L)
             val store = EncryptedAuthSessionStore(
                 context = context,
                 cipher = AndroidKeystoreAesGcmCipher(AUTH03_TEST_KEY_ALIAS),
@@ -153,10 +163,11 @@ class Auth03ConnectAccountInstrumentedTest {
 
             enqueueSuccess(server, TOKEN_ALICE_JSON, IDENTITY_ALICE_JSON)
             val runtime = auth03Runtime(server, store, clock)
-            assertEquals(
-                ConnectAccountPhase.AWAITING_CALLBACK,
-                runtime.flow.uiState.value.phase,
-            )
+            // INSTRUMENTED01: a new controller starts IDLE without reading storage (the
+            // store is read off the main thread); the callback kept across the restart is
+            // found and finished by resumeStoredCallbackIfPresent.
+            assertEquals(ConnectAccountPhase.IDLE, runtime.flow.uiState.value.phase)
+            assertTrue(runtime.flow.hasStoredCallback())
 
             runtime.flow.resumeStoredCallbackIfPresent()
             assertEquals(ConnectAccountPhase.CONNECTED, runtime.flow.uiState.value.phase)
@@ -203,6 +214,10 @@ class Auth03ConnectAccountInstrumentedTest {
             )
             server.enqueue(jsonFixture(TOKEN_IDENTITY_FAILURE_JSON))
             server.enqueue(httpFailureFixture())
+            // INSTRUMENTED01: a token whose identity cannot be read is revoked at Reddit.
+            server.enqueue(
+                FixtureResponse(status = "204 No Content", body = "", headers = emptyMap()),
+            )
             assertTrue(
                 OAuthCallbackProcessor(store, clock).process(
                     "$AUTH03_REDIRECT_URI?code=identity-error&state=${encodeAuth03(identityState)}"
@@ -246,9 +261,11 @@ class Auth03ConnectAccountInstrumentedTest {
                 it.source == AccountSessionSource.AUTHENTICATED
             })
 
-            assertTrue(server.awaitRequestCount(expected = 7, timeoutMs = 5_000L))
+            // INSTRUMENTED01: eight with the revoke of the token whose identity failed.
+            assertTrue(server.awaitRequestCount(expected = 8, timeoutMs = 5_000L))
             val requests = server.requestsSnapshot()
-            assertEquals(7, requests.size)
+            assertEquals(requests.joinToString { it.requestLine }, 8, requests.size)
+            assertEquals(1, requests.count { it.requestLine.startsWith("POST /api/v1/revoke_token") })
             assertTrue(requests[0].requestLine.startsWith("POST /api/v1/access_token"))
             assertTrue(requests[1].requestLine.startsWith("GET /api/v1/me"))
             assertEquals("Bearer access-alice-auth03", requests[1].headers["authorization"])

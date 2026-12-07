@@ -57,6 +57,7 @@ class Step3MatrixWritersTest {
         client = fixture.client,
         ioDispatcher = Dispatchers.IO,
         sessionCache = fixture.sessionCache,
+        participantIds = fixture.participantIds,
     )
 
     // Typing (messages02d2b).
@@ -276,6 +277,7 @@ class Step3MatrixWritersTest {
         client = fixture.client,
         ioDispatcher = Dispatchers.IO,
         sessionCache = fixture.sessionCache,
+        participantIds = fixture.participantIds,
         mediaWriter = RedditChatMatrixMediaWriter(
             tokenProvider = fixture.tokenSource,
             mediaSource = RedditMediaUploadSource { _, _ ->
@@ -285,6 +287,7 @@ class Step3MatrixWritersTest {
             client = fixture.client,
             ioDispatcher = Dispatchers.IO,
             sessionCache = fixture.sessionCache,
+            participantIds = fixture.participantIds,
         ),
     )
 

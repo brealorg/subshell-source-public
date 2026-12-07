@@ -21,13 +21,13 @@ import org.robolectric.shadows.ShadowLooper
  * exported (the release alias too), and a callback that was not the sign-in's answer still
  * started MainActivity with CLEAR_TOP. That closed an open RedReader login window and left
  * Accounts on "Waiting for Reddit". A callback that answers no waiting sign-in now starts
- * nothing.
+ * nothing over the task (SEC320REVIEW02: at most Subshell as its launcher icon opens it).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class Sec320StrayCallbackTest {
     @Test
-    fun aStrayCallbackStartsNothing() {
+    fun aStrayCallbackStartsNothingOverTheTask() {
         val callback = Robolectric.buildActivity(
             AuthCallbackActivity::class.java,
             Intent(Intent.ACTION_VIEW, Uri.parse("subshell-auth-test://oauth/callback?state=x&code=y")),
@@ -40,7 +40,14 @@ class Sec320StrayCallbackTest {
         ShadowLooper.idleMainLooper()
 
         assertTrue(callback.isFinishing)
-        assertNull("nothing started over the task", shadowOf(callback).nextStartedActivity)
+        // SEC320REVIEW02: a late answer may bring Subshell forward as its launcher icon does,
+        // never with CLEAR_TOP (which closed the login window) and never with a result.
+        // No sign-in waits here, so Subshell comes back instead of leaving the browser's page.
+        val started = checkNotNull(shadowOf(callback).nextStartedActivity) { "Subshell brought back" }
+        assertEquals(0, started.flags and Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        assertNull("no result handed on", started.extras)
+        assertEquals(Intent.ACTION_MAIN, started.action)
+        assertNull("only once", shadowOf(callback).nextStartedActivity)
     }
 
     @Test

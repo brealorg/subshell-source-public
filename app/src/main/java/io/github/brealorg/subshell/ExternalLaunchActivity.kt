@@ -34,7 +34,19 @@ class ExternalLaunchActivity : Activity() {
  * ACTION_SEND to the exported MainActivity cannot carry it (OCB-570 kept).
  */
 internal object ExternalLaunchToken {
-    val value: String = UUID.randomUUID().toString()
+    // SECHARDEN01_EACH_LAUNCH_PROOF_HAS_ITS_OWN_TOKEN_V1 (security audit run 1, h01): one value
+    // per kind of proof, so a future path that forwards one of them by mistake does not also
+    // prove the other two.
+    val share: String = UUID.randomUUID().toString()
+    val shortcut: String = UUID.randomUUID().toString()
+    val authCallback: String = UUID.randomUUID().toString()
+
+    fun matches(expected: String, candidate: String?): Boolean =
+        candidate != null &&
+            java.security.MessageDigest.isEqual(
+                candidate.toByteArray(Charsets.UTF_8),
+                expected.toByteArray(Charsets.UTF_8),
+            )
 }
 
 internal const val EXTRA_EXTERNAL_LAUNCH_TOKEN = "io.github.brealorg.subshell.extra.EXTERNAL_LAUNCH_TOKEN"
@@ -45,7 +57,7 @@ internal fun externalLaunchForward(context: Context, source: Intent): Intent {
     return Intent(source).apply {
         component = ComponentName(context, MainActivity::class.java)
         removeExtra(EXTRA_EXTERNAL_LAUNCH_TOKEN)
-        if (throughShareTarget) putExtra(EXTRA_EXTERNAL_LAUNCH_TOKEN, ExternalLaunchToken.value)
+        if (throughShareTarget) putExtra(EXTRA_EXTERNAL_LAUNCH_TOKEN, ExternalLaunchToken.share)
         // Subshell's own task, its existing MainActivity (onNewIntent); a shared
         // image keeps the read grant this activity was given, and a replay
         // from history stays marked as one (LOW_SHARE_IS_NOT_REPLAYED, OCB-572).

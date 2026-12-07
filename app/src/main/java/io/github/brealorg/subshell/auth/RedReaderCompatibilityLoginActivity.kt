@@ -23,12 +23,15 @@ import io.github.brealorg.subshell.MainActivity
 import android.webkit.CookieManager
 import android.webkit.WebStorage
 import io.github.brealorg.subshell.data.auth.AUTH_CALLBACK_CANCELLED_TOKEN
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.auth.reddit.RedditOAuth
+import io.github.brealorg.subshell.inbox.NotificationLaunchKey
 
 class RedReaderCompatibilityLoginActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private var callbackHandled = false
     private var authorizationResumes = 0
+    private var freshWindow = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,21 +50,23 @@ class RedReaderCompatibilityLoginActivity : ComponentActivity() {
             returnToMain(INTERRUPTED_RESULT_TOKEN)
             return
         }
-        val authorizationUri = intent
-            .getStringExtra(AUTHORIZATION_URL_EXTRA)
-            ?.toUri()
-            ?.takeIf { uri -> uri.scheme == HTTPS_SCHEME }
-            ?: run {
-                returnToMain(MISSING_URI_RESULT_TOKEN)
-                return
-            }
-
         val freshAccountSession =
             intent.getBooleanExtra(
                 FRESH_ACCOUNT_SESSION_EXTRA,
                 false,
             )
+        val authorizationUrl = intent.getStringExtra(AUTHORIZATION_URL_EXTRA)
+        val authorizationUri = authorizationUrl
+            ?.takeIf { url -> isLoginWindowLaunchSealed(this, intent, url, freshAccountSession) }
+            ?.toUri()
+            ?.takeIf(::isRedditAuthorizationPage)
+            ?: run {
+                returnToMain(MISSING_URI_RESULT_TOKEN)
+                return
+            }
 
+        // Only a launch Subshell sealed may drop cookies at its end (SECLEAD04).
+        freshWindow = freshAccountSession
         webView = createLoginWebView()
         setContentView(loginWindowContent(webView))
         onBackPressedDispatcher.addCallback(this) {
@@ -176,6 +181,19 @@ class RedReaderCompatibilityLoginActivity : ComponentActivity() {
             override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean =
                 handleNavigation(url.toUri())
 
+            // SECHARDEN02_A_PAGE_OFF_THE_LIST_IS_STOPPED_AS_IT_STARTS_V1 (security audit run 1, h06):
+            // a main-frame form POST never reaches shouldOverrideUrlLoading, so a page an allowed
+            // page posted to another host is stopped here and the window steps back.
+            override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                val started = url?.toUri()
+                if (started != null && loginPageStartIsBlocked(started)) {
+                    view.stopLoading()
+                    if (view.canGoBack()) view.goBack() else cancelLogin()
+                    return
+                }
+                super.onPageStarted(view, url, favicon)
+            }
+
             // Reddit may leave the login page with a script navigation that
             // shouldOverrideUrlLoading never sees; the history update does.
             override fun doUpdateVisitedHistory(
@@ -247,6 +265,22 @@ class RedReaderCompatibilityLoginActivity : ComponentActivity() {
     }
 
     private fun returnToMain(resultToken: String) {
+        // SECHARDEN02_A_SIGN_IN_NOT_KEPT_LEAVES_NO_WEB_LOGIN_V1 (h06): a fresh window began with no
+        // cookies, so a web login left after a cancel, a refusal or a failed callback is this
+        // attempt's own and has no owner record; it goes now instead of at the next logout.
+        if (freshWindow && loginWindowResultDropsWebLogin(resultToken)) {
+            // SECHARDEN02REVIEW01_THE_COOKIES_ARE_GONE_BEFORE_THE_WINDOW_IS_V1 (review): removal is
+            // asynchronous; the window finishes once it is done and flushed, as loadAuthorization waits.
+            freshWindow = false
+            val removed = runCatching {
+                val cookies = CookieManager.getInstance()
+                cookies.removeAllCookies {
+                    cookies.flush()
+                    runOnUiThread { returnToMain(resultToken) }
+                }
+            }
+            if (removed.isSuccess) return
+        }
         startActivity(
             Intent(this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -262,10 +296,13 @@ class RedReaderCompatibilityLoginActivity : ComponentActivity() {
             "io.github.brealorg.subshell.auth.REDREADER_AUTHORIZATION_URL"
         private const val FRESH_ACCOUNT_SESSION_EXTRA =
             "io.github.brealorg.subshell.auth.REDREADER_FRESH_ACCOUNT_SESSION"
-        private const val HTTPS_SCHEME = "https"
         private const val REDDIT_COOKIE_URL = "https://www.reddit.com/"
         private const val MISSING_URI_RESULT_TOKEN = "missing_uri"
         internal const val INTERRUPTED_RESULT_TOKEN = "interrupted"
+
+        private const val LOGIN_WINDOW_SEAL_EXTRA =
+            "io.github.brealorg.subshell.auth.REDREADER_LOGIN_WINDOW_SEAL"
+        private const val LOGIN_WINDOW_SEAL_PURPOSE = "redreader-login-window"
 
         fun createIntent(
             context: Context,
@@ -284,8 +321,48 @@ class RedReaderCompatibilityLoginActivity : ComponentActivity() {
                     FRESH_ACCOUNT_SESSION_EXTRA,
                     freshAccountSession,
                 )
+                .putExtra(
+                    LOGIN_WINDOW_SEAL_EXTRA,
+                    loginWindowSeal(context, authorizationUrl, freshAccountSession),
+                )
+
+        /**
+         * SECLEAD04_THE_LOGIN_WINDOW_OPENS_ONLY_SUBSHELLS_OWN_SIGN_IN_V1 (security audit run 1,
+         * lead 4): the window is not exported, but the widget host can start it with Subshell's
+         * identity (Glance's lazy-list template), and it loaded any https page as its first page
+         * (SECAUDIT11's host list covers only later navigations), with no address bar, and the
+         * fresh-session flag wiped every cookie first. It now opens only a launch Subshell sealed
+         * (URL and flag) and only Reddit's authorization page.
+         */
+        private fun loginWindowSeal(context: Context, authorizationUrl: String, freshAccountSession: Boolean): String =
+            NotificationLaunchKey.seal(
+                context,
+                LOGIN_WINDOW_SEAL_PURPOSE,
+                authorizationUrl,
+                freshAccountSession.toString(),
+            )
+
+        internal fun isLoginWindowLaunchSealed(
+            context: Context,
+            intent: Intent,
+            authorizationUrl: String,
+            freshAccountSession: Boolean,
+        ): Boolean = NotificationLaunchKey.sealMatches(
+            context,
+            intent.getStringExtra(LOGIN_WINDOW_SEAL_EXTRA),
+            LOGIN_WINDOW_SEAL_PURPOSE,
+            authorizationUrl,
+            freshAccountSession.toString(),
+        )
     }
 }
+
+/** SECLEAD04_THE_LOGIN_WINDOW_OPENS_ONLY_SUBSHELLS_OWN_SIGN_IN_V1: Reddit's OAuth authorization page. */
+internal fun isRedditAuthorizationPage(uri: Uri): Boolean =
+    uri.scheme == "https" &&
+        uri.host.equals("www.reddit.com", ignoreCase = true) &&
+        uri.port == -1 &&
+        uri.path in setOf("/api/v1/authorize", "/api/v1/authorize.compact")
 
 private val DEFAULT_LOGIN_CALLBACK_URI: Uri =
     RedditOAuth.REDREADER_COMPATIBILITY_REDIRECT_URI.toUri()
@@ -339,14 +416,34 @@ internal fun loginNavigationFor(
 internal fun isLoginWindowHost(host: String?): Boolean {
     val name = host?.trimEnd('.')?.lowercase() ?: return false
     fun within(domain: String) = name == domain || name.endsWith(".$domain")
+    // SECHARDEN02_ONLY_THE_SIGN_IN_HOSTS_LOAD_V1 (security audit run 1, h06): every Google and
+    // Apple subdomain let in pages people write (sites.google.com, Google Forms, Apple's
+    // discussions); only the hosts their sign-ins use load now.
     return within("reddit.com") ||
-        within("apple.com") ||
+        name in APPLE_SIGN_IN_HOSTS ||
         name == "accounts.youtube.com" ||
-        GOOGLE_HOST.matches(name)
+        GOOGLE_SIGN_IN_HOST.matches(name)
 }
 
-// google.com, google.no, google.co.uk, google.com.au and their subdomains.
-private val GOOGLE_HOST = Regex("""^([a-z0-9-]+\.)*google\.(com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})$""")
+/** The main-frame start the window stops: anything [loginNavigationFor] would not load. */
+internal fun loginPageStartIsBlocked(uri: Uri): Boolean =
+    !(uri.scheme == "https" && isLoginWindowHost(uri.host)) &&
+        uri.scheme != "about" &&
+        !isRedReaderCallbackScheme(uri)
+
+private fun isRedReaderCallbackScheme(uri: Uri): Boolean = uri.scheme == "redreader"
+
+/** Results after which the attempt's web login is not kept (an interrupted one may still finish). */
+internal fun loginWindowResultDropsWebLogin(resultToken: String): Boolean =
+    resultToken != "accepted" && resultToken != RedReaderCompatibilityLoginActivity.INTERRUPTED_RESULT_TOKEN
+
+private val APPLE_SIGN_IN_HOSTS = setOf("appleid.apple.com", "account.apple.com", "idmsa.apple.com")
+
+// accounts.google.com and its country hosts (accounts.google.no, accounts.google.co.uk, ...),
+// where Google's sign-in sets its cookies, and google.<country>/www.google.<country> (kept from
+// SECAUDIT11); no other Google subdomain.
+private val GOOGLE_SIGN_IN_HOST =
+    Regex("""^(accounts\.|www\.)?google\.(com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})$""")
 
 private val REDDIT_FRONT_PAGE_HOSTS = setOf(
     "reddit.com",

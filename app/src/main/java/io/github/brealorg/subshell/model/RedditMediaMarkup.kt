@@ -49,8 +49,10 @@ internal data class ResolvedRedditMedia(
     val height: Int? = null,
 )
 
+// SECHARDEN05_A_RUN_OF_BRACKETS_IS_READ_ONCE_V1: the alt text is bounded, so a long line of "![" is
+// not read to its end again from each of them.
 private val redditMediaPlaceholderRegex = Regex(
-    "!\\[([^\\]\\n]*)\\]\\(([^)\\s\"]+)" +
+    "!\\[([^\\]\\n]{0,1024})\\]\\(([^)\\s\"]+)" +
         "(?: \"(" + SUBSHELL_MEDIA_TITLE + "|" + SUBSHELL_APPENDED_MEDIA_TITLE + ") " +
         "(https://[^\"\\s)]+)(?: ([0-9]{1,5})x([0-9]{1,5}))?\")?\\)",
 )

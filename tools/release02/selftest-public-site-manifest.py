@@ -310,6 +310,19 @@ print("PASS=RELEASETOOL02B_REMOTE_RELEASE_REVERIFICATION")
 print("PASS=RELEASETOOL02B_FAIL_CLOSED_UNEXPECTED_ASSET")
 print("PASS=RELEASETOOL02B_RESUME_POLICY_SURFACE")
 print("PASS=RELEASETOOL02B_COMPLETE_STATE_POLICY")
+# SECHARDEN08_STAGE_B_CHECKS_EVERY_ASSET_V1: the sidecar's and the public record's digests, when
+# Stage A named them, must match the release's assets.
+named = dict(state, SIDECAR_SHA256="b" * 64, PUBLIC_RECORD_SHA256="c" * 64)
+module.verify_remote_release(payload, state=named, repo="brealorg/subshell")
+expect_error(
+    lambda: module.verify_remote_release(payload, state=dict(named, SIDECAR_SHA256="d" * 64), repo="brealorg/subshell"),
+    "REMOTE_SIDECAR_SHA256_MISMATCH",
+)
+expect_error(
+    lambda: module.verify_remote_release(payload, state=dict(named, PUBLIC_RECORD_SHA256="d" * 64), repo="brealorg/subshell"),
+    "REMOTE_PUBLIC_RECORD_SHA256_MISMATCH",
+)
+print("PASS=SECHARDEN08_STAGE_B_CHECKS_EVERY_ASSET")
 print("RESULT=SUBSHELL_RELEASETOOL02B_SELFTEST_PASS")
 
 

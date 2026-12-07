@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import io.github.brealorg.subshell.data.cache.CachePayloadSeal
 import io.github.brealorg.subshell.data.cache.isDefinitelyUnreadable
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -29,8 +30,37 @@ internal class SealedKeysPreferences(
     private val delegate: SharedPreferences,
     sealOf: () -> CachePayloadSeal,
     private val isSealedKey: (String) -> Boolean = ::isPrivatePreferenceKey,
+    private val sweepMarker: SweepMarker? = null,
 ) : SharedPreferences {
     private val seal by lazy(sealOf)
+
+    /**
+     * SECHARDEN06_A_PLAIN_PREFERENCE_IS_REFUSED_AFTER_THE_SWEEP_V1: where this file's completed sweep
+     * is recorded, and the sealed-key rules it was completed under ([rules]). A marker written under
+     * other rules (a prefix was added since, whose older plain values are not swept yet) does not
+     * count, so a newly sealed key never loses a value an older build stored in plain text.
+     */
+    class SweepMarker(val file: () -> File, val rules: String)
+
+    // Read once per process and file (one small read, like the file's own first load); the sweep
+    // sets [plainRefused] when it writes the marker.
+    private val markerFound: Boolean by lazy {
+        val marker = sweepMarker ?: return@lazy false
+        try {
+            val file = marker.file()
+            file.isFile && file.readText() == marker.rules
+        } catch (_: java.io.IOException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
+    }
+
+    @Volatile
+    private var plainRefused = false
+
+    /** Whether a plain value under a sealed key is refused: only after this file's sweep has finished. */
+    private fun refusesPlainValues(): Boolean = plainRefused || markerFound
 
     // Opening a value costs a Keystore call. The sealed text is unique to its value, so the opened
     // text is remembered with it; a write remembers what it wrote, and warm() fills it for the
@@ -90,6 +120,43 @@ internal class SealedKeysPreferences(
      */
     fun sealLegacyValues(): Int {
         if (!seal.encrypts) return 0
+        val sealed = sealLegacyValuesOnce()
+        recordSweptIfNothingPlainIsLeft()
+        return sealed
+    }
+
+    /**
+     * SECHARDEN06_A_PLAIN_PREFERENCE_IS_REFUSED_AFTER_THE_SWEEP_V1: the sweep is finished when no
+     * sealed key of the file holds a plain value any more (read again from the file, not inferred:
+     * a value the seal could not seal just now, or one changed meanwhile, is looked at as it is
+     * now). Then the marker is written; from then on a plain value under a sealed key reads as
+     * missing, so a plain value written into the file cannot stand in for a sealed one.
+     */
+    private fun recordSweptIfNothingPlainIsLeft() {
+        val marker = sweepMarker ?: return
+        if (plainRefused) return
+        val plainLeft = delegate.all.any { (key, value) -> isSealedKey(key) && isPlain(value) }
+        if (plainLeft) return
+        try {
+            val file = marker.file()
+            file.parentFile?.mkdirs()
+            file.writeText(marker.rules)
+            plainRefused = true
+        } catch (_: java.io.IOException) {
+            // Not recorded: the next start sweeps and tries again.
+        } catch (_: SecurityException) {
+            // As above.
+        }
+    }
+
+    /** A stored value that is neither sealed nor the "could not seal" marker: plain text or a plain set. */
+    private fun isPlain(value: Any?): Boolean = when (value) {
+        is Set<*> -> true
+        is String -> !CachePayloadSeal.isSealed(value) && !value.startsWith(CachePayloadSeal.UNAVAILABLE_PREFIX)
+        else -> false
+    }
+
+    private fun sealLegacyValuesOnce(): Int {
         class Sealed(val key: String, val before: Any?, val stored: String, val plain: String)
         val pending = mutableListOf<Sealed>()
         delegate.all.forEach { (key, value) ->
@@ -128,6 +195,8 @@ internal class SealedKeysPreferences(
         delegate.all.forEach { (key, value) ->
             if (isSealedKey(key) && value is String) {
                 readable(key, value)?.let { result[key] = it }
+            } else if (isSealedKey(key) && value is Set<*> && refusesPlainValues()) {
+                // SECHARDEN06: a plain set under a sealed key is refused after the sweep.
             } else {
                 result[key] = value
             }
@@ -145,6 +214,8 @@ internal class SealedKeysPreferences(
         if (!isSealedKey(key)) return delegate.getStringSet(key, defValues)
         val stored = storedString(key)
         if (stored == null) {
+            // SECHARDEN06: a plain set under a sealed key is refused after the sweep.
+            if (refusesPlainValues()) return defValues
             return storedSet(key)?.toMutableSet() ?: defValues
         }
         @Suppress("UNCHECKED_CAST")
@@ -187,7 +258,7 @@ internal class SealedKeysPreferences(
 
     /** The value as the caller wants it: a [String] or a [Set] of strings; null when it cannot be opened. */
     private fun readable(key: String, stored: String): Any? {
-        if (!CachePayloadSeal.isSealed(stored)) return stored
+        if (!CachePayloadSeal.isSealed(stored)) return if (refusesPlainValues()) null else stored
         val plain = openedOrNull(key, stored) ?: return null
         return when {
             plain.startsWith(TEXT_MARKER) -> plain.substring(TEXT_MARKER.length)
@@ -314,22 +385,35 @@ internal class SealedKeysPreferences(
         const val COMMUNITY_POST_SEEN_PREFERENCES_NAME = "subshell_community_posts"
         const val COMMUNITY_TOPICS_PREFERENCES_NAME = "subshell_community_topics"
 
-        /** Which keys of each file are about the reader; a file not listed here has none. */
-        private val SEALED_KEYS_BY_FILE: Map<String, (String) -> Boolean> = mapOf(
-            SETTINGS_PREFERENCES_NAME to ::isPrivatePreferenceKey,
-            DEVICE_PREFERENCES_NAME to { key -> DEVICE_SEALED_PREFIXES.any(key::startsWith) },
-            REDDIT_FAVORITES_PREFERENCES_NAME to { key -> key.startsWith("names.") },
+        /**
+         * Which keys of each file are about the reader, as key prefixes; a file not listed here has
+         * none. SECHARDEN06: the prefixes are also the rules a file's sweep marker records.
+         */
+        private val SEALED_PREFIXES_BY_FILE: Map<String, List<String>> = mapOf(
+            SETTINGS_PREFERENCES_NAME to SEALED_KEY_PREFIXES,
+            DEVICE_PREFERENCES_NAME to DEVICE_SEALED_PREFIXES,
+            REDDIT_FAVORITES_PREFERENCES_NAME to listOf("names."),
             // ISSUE305_A_NOTIFICATION_REPLY_IS_SEALED_V1: the typed reply waits here
             // for its worker, sealed like the target beside it.
-            CONVERSATION_REPLIES_PREFERENCES_NAME to { key -> key.startsWith("target:") || key.startsWith("text:") },
+            CONVERSATION_REPLIES_PREFERENCES_NAME to listOf("target:", "text:"),
             // NOTIFAUDIT01_WHAT_WAS_SEEN_IS_SEALED_V1: the communities an account watched, with
             // what it last saw there, one sealed value per account.
             // ISSUE322_WHAT_A_WATCHED_COMMUNITY_BROUGHT_IS_KEPT_V1: and what each check found.
-        COMMUNITY_POST_SEEN_PREFERENCES_NAME to { key -> key.startsWith("seen.") || key.startsWith("activity.") },
+            COMMUNITY_POST_SEEN_PREFERENCES_NAME to listOf("seen.", "activity."),
             // ISSUE318_A_COMMUNITY_IS_HIDDEN_BY_WHAT_IT_SAYS_IT_IS_V1: what the communities
             // in the reader's feeds say about themselves (which ones the reader saw).
-            COMMUNITY_TOPICS_PREFERENCES_NAME to { key -> key.startsWith("texts.") },
+            COMMUNITY_TOPICS_PREFERENCES_NAME to listOf("texts."),
         )
+
+        private val SEALED_KEYS_BY_FILE: Map<String, (String) -> Boolean> =
+            SEALED_PREFIXES_BY_FILE.mapValues { (_, prefixes) -> { key: String -> prefixes.any(key::startsWith) } }
+
+        /** SECHARDEN06: where a file's finished sweep is recorded (no-backup: device-local, like the key). */
+        const val SWEEP_MARKER_DIRECTORY = "sealed-preferences-swept"
+
+        /** SECHARDEN06: the rules a marker of [name] must name to count; a changed prefix list makes it stale. */
+        internal fun sweepRulesOf(name: String): String =
+            "v1\n" + requireNotNull(SEALED_PREFIXES_BY_FILE[name]).sorted().joinToString("\n") + "\n"
 
         private val lock = Any()
         private val shared = HashMap<Pair<Context, String>, SealedKeysPreferences>()
@@ -349,6 +433,11 @@ internal class SealedKeysPreferences(
                         delegate = appContext.getSharedPreferences(name, Context.MODE_PRIVATE),
                         sealOf = { CachePayloadSeal.production(appContext) },
                         isSealedKey = requireNotNull(SEALED_KEYS_BY_FILE[name]) { "No sealed keys for $name" },
+                        // SECHARDEN06_A_PLAIN_PREFERENCE_IS_REFUSED_AFTER_THE_SWEEP_V1
+                        sweepMarker = SweepMarker(
+                            file = { File(File(appContext.noBackupFilesDir, SWEEP_MARKER_DIRECTORY), name) },
+                            rules = sweepRulesOf(name),
+                        ),
                     )
                 }
             }

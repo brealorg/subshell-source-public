@@ -159,6 +159,8 @@ class Update02CheckAndPresentationTest {
 
     private fun openUpdateIntent() = Intent(UPDATE01_ACTION_OPEN_UPDATE)
         .putExtra(UPDATE01_EXTRA_VERSION_CODE, 242)
+        // SECHARDEN01: the notification's intent carries a seal of its version code.
+        .putExtra(UPDATE_OPEN_SEAL_EXTRA, updateOpenSeal(application, 242))
 
     private fun release() = UpdateManifestRelease(
         schemaVersion = 1,

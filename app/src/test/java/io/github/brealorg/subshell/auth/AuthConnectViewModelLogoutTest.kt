@@ -69,7 +69,8 @@ class AuthConnectViewModelLogoutTest {
         var completed: Boolean? = null
 
         viewModel.logoutActiveAccount { cleared -> completed = cleared }
-        idle()
+        // SECLEAD07: the logout marker is written and removed off the main looper.
+        awaitCompletion { completed }
 
         assertEquals(true, completed)
         assertEquals(resetsAtStart + 1, connectFlow.resets)
@@ -244,10 +245,102 @@ class AuthConnectViewModelLogoutTest {
         var completed: Boolean? = null
 
         viewModel.logoutActiveAccount { cleared -> completed = cleared }
-        idle()
+        // SECLEAD07: the logout marker is written and removed off the main looper.
+        awaitCompletion { completed }
 
         assertEquals(true, completed)
         assertNotNull(chatCacheOf(local))
+    }
+
+    // SECLEAD07_A_LOGOUT_FINISHES_ITS_CLEANUP_V1 (security audit run 1, lead 7): a logout cut off
+    // after the account left the registry is finished when the next activity starts.
+    @Test
+    fun aLogoutCutOffIsFinishedAtTheNextStart() {
+        chatPreferences.edit().clear().commit()
+        val store = EncryptedAuthSessionStore(application, cipher = IdentityCipher())
+        store.clearAll()
+        val gone = "reddit:gone"
+        val local = "local:subshell"
+        seedChatCache(gone)
+        seedChatCache(local)
+        val favorites = SharedPreferencesRedditFavoriteCommunityStore(application)
+        favorites.replace(gone, setOf("norge"))
+        val markers = LogoutCleanupMarkers(application)
+        markers.mark(gone)
+        markers.mark(local)
+
+        viewModel(store, chatCache, offline = OfflineCallFactory)
+        val deadline = System.currentTimeMillis() + 5_000
+        while (markers.pending().isNotEmpty() && System.currentTimeMillis() < deadline) {
+            idle()
+            Thread.sleep(10)
+        }
+
+        assertTrue(markers.pending().isEmpty())
+        assertNull(chatCacheOf(gone))
+        assertNull(favorites.read(gone))
+        // Still signed in: its marker goes, its data stays.
+        assertNotNull(chatCacheOf(local))
+    }
+
+    // SECLEAD07REVIEW01_AN_UNREAD_REGISTRY_FORGETS_NOBODY_V1: AUTH09's fallback lists no accounts;
+    // a marker then waits instead of wiping a signed-in account's data.
+    @Test
+    fun anUnreadableRegistryForgetsNobody() {
+        chatPreferences.edit().clear().commit()
+        val cipher = RegistryFailingCipher()
+        val store = EncryptedAuthSessionStore(application, cipher = cipher)
+        store.clearAll()
+        val signedIn = "reddit:redreader_compatibility:t2me"
+        store.saveAccountRegistry(
+            io.github.brealorg.subshell.data.auth.StoredAuthAccountRegistry(
+                accounts = listOf(
+                    io.github.brealorg.subshell.data.auth.StoredAuthAccountRecord(
+                        accountId = signedIn,
+                        provider = OAuthProvider.REDDIT,
+                        providerAccountId = "t2me",
+                        username = "me",
+                        createdAtEpochMs = 1L,
+                        lastUsedAtEpochMs = 1L,
+                        clientMode = configuration.clientMode,
+                    ),
+                ),
+                activeAccountId = signedIn,
+            ),
+        )
+        cipher.failRegistry = true
+        seedChatCache(signedIn)
+        val markers = LogoutCleanupMarkers(application)
+        markers.mark(signedIn)
+
+        viewModel(store, chatCache, offline = OfflineCallFactory)
+        repeat(50) {
+            idle()
+            Thread.sleep(10)
+        }
+
+        assertEquals(listOf(signedIn), markers.pending())
+        assertNotNull(chatCacheOf(signedIn))
+    }
+
+    private class RegistryFailingCipher : AuthCipher {
+        @Volatile var failRegistry = false
+        override fun encrypt(plaintext: ByteArray): ByteArray = plaintext
+        override fun decrypt(envelope: ByteArray): ByteArray {
+            if (failRegistry && String(envelope, Charsets.UTF_8).contains("\"activeAccountId\"")) {
+                throw java.security.GeneralSecurityException("registry unreadable")
+            }
+            return envelope
+        }
+        override fun deleteKey() = Unit
+    }
+
+    private fun awaitCompletion(completed: () -> Boolean?) {
+        val deadline = System.currentTimeMillis() + 5_000
+        while (completed() == null && System.currentTimeMillis() < deadline) {
+            idle()
+            Thread.sleep(10)
+        }
     }
 
     private val configuration = OAuthProviderConfiguration(

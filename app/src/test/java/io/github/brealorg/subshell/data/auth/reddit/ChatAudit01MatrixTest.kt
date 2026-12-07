@@ -90,6 +90,7 @@ class ChatAudit01MatrixTest {
             client = fixture.client,
             ioDispatcher = Dispatchers.IO,
             sessionCache = cache,
+            participantIds = fixture.participantIds,
         )
         reader.stream(fixture.account, fixture.participant, null, {}, {}, {}, {}, {})
 
@@ -112,6 +113,7 @@ class ChatAudit01MatrixTest {
             client = fixture.client,
             ioDispatcher = Dispatchers.IO,
             sessionCache = fixture.sessionCache,
+            participantIds = fixture.participantIds,
         )
 
         val result = reader.stream(fixture.account, fixture.participant, null, {}, {}, {}, {}, {})

@@ -32,6 +32,7 @@ class Messages02E1ReplyReactionProbePolicyTest {
             ownUserId = "@self:reddit.com",
             ownUsername = "self",
             participantUsername = "peer",
+            peerUserId = "@peer:reddit.com",
         )!!
 
         val reply = projection.timelineRelations.single()
@@ -73,6 +74,7 @@ class Messages02E1ReplyReactionProbePolicyTest {
             ownUserId = "@self:reddit.com",
             ownUsername = "self",
             participantUsername = "peer",
+            peerUserId = "@peer:reddit.com",
         )!!
 
         val reply = projection.timelineRelations.single()
@@ -105,6 +107,7 @@ class Messages02E1ReplyReactionProbePolicyTest {
             ownUserId = "@self:reddit.com",
             ownUsername = "self",
             participantUsername = "peer",
+            peerUserId = "@peer:reddit.com",
         )!!
 
         val reaction = projection.timelineRelations.single()
@@ -143,6 +146,7 @@ class Messages02E1ReplyReactionProbePolicyTest {
             ownUserId = "@self:reddit.com",
             ownUsername = "self",
             participantUsername = "peer",
+            peerUserId = "@peer:reddit.com",
         )!!
 
         assertTrue(projection.timelineRelations.isEmpty())
@@ -174,6 +178,7 @@ class Messages02E1ReplyReactionProbePolicyTest {
             ownUserId = "@self:reddit.com",
             ownUsername = "self",
             participantUsername = "peer",
+            peerUserId = "@peer:reddit.com",
         )!!
 
         val shape = projection.timelineShapes.single()
@@ -200,6 +205,7 @@ class Messages02E1ReplyReactionProbePolicyTest {
             ownUserId = "@self:reddit.com",
             ownUsername = "self",
             participantUsername = "peer",
+            peerUserId = "@peer:reddit.com",
         )!!
 
         assertEquals(1, projection.messages.size)
@@ -235,6 +241,7 @@ class Messages02E1ReplyReactionProbePolicyTest {
             ownUserId = "@self:reddit.com",
             ownUsername = "self",
             participantUsername = "peer",
+            peerUserId = "@peer:reddit.com",
         )!!
 
         assertTrue(projection.messages.isEmpty())

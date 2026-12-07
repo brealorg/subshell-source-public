@@ -104,17 +104,50 @@ internal data class RedditChatCachedWebToken(
     val token: String,
     val expiresAtEpochMs: Long,
     val redditSessionFingerprint: String,
+    /** The Reddit account id the token names (its `sub`, without `t2_`), when it can be read. */
+    val subject: String? = redditChatWebTokenSubject(token),
 )
 
+/**
+ * SECHARDEN02_A_CACHED_CHAT_TOKEN_SERVES_ONLY_ITS_ACCOUNT_V1 (security audit run 1, h07): the
+ * cached token is device-wide; a caller that names its account is never handed one minted for
+ * another (every caller checks whoami today; this keeps a later one without it safe).
+ */
 internal fun redditChatWebTokenCacheUsable(
     cached: RedditChatCachedWebToken?,
     redditSessionFingerprint: String?,
     nowEpochMs: Long,
     expirySkewMs: Long = RedditChatWebSessionTokenProvider.TOKEN_EXPIRY_SKEW_MS,
+    expectedProviderAccountId: String? = null,
 ): Boolean = cached != null &&
     redditSessionFingerprint != null &&
     cached.redditSessionFingerprint == redditSessionFingerprint &&
-    nowEpochMs < cached.expiresAtEpochMs - expirySkewMs
+    nowEpochMs < cached.expiresAtEpochMs - expirySkewMs &&
+    (
+        // A token whose account cannot be read keeps the fingerprint rule (whoami still decides).
+        expectedProviderAccountId == null ||
+            cached.subject == null ||
+            cached.subject == redditAccountIdWithoutPrefix(expectedProviderAccountId)
+        )
+
+/** Whether [token] may be handed to a caller of [expectedProviderAccountId] (an unreadable subject may). */
+internal fun redditChatWebTokenServes(token: String, expectedProviderAccountId: String?): Boolean {
+    if (expectedProviderAccountId == null) return true
+    val subject = redditChatWebTokenSubject(token) ?: return true
+    return subject == redditAccountIdWithoutPrefix(expectedProviderAccountId)
+}
+
+private fun redditAccountIdWithoutPrefix(id: String): String = id.trim().removePrefix("t2_").lowercase()
+
+/** The `sub` of Reddit's web JWT, read without checking the signature (bookkeeping only). */
+internal fun redditChatWebTokenSubject(token: String): String? = runCatching {
+    val payload = token.split('.').getOrNull(1) ?: return@runCatching null
+    val json = String(
+        android.util.Base64.decode(payload, android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING),
+        Charsets.UTF_8,
+    )
+    org.json.JSONObject(json).optString("sub").takeIf(String::isNotBlank)?.let(::redditAccountIdWithoutPrefix)
+}.getOrNull()
 
 internal fun redditChatSessionFingerprint(cookieHeader: String): String? {
     val session = cookieHeader
@@ -135,6 +168,9 @@ internal fun redditChatSessionFingerprint(cookieHeader: String): String? {
 internal interface RedditChatWebTokenSource {
     suspend fun token(): RedditChatWebTokenResult
 
+    /** As [token], never a cached token minted for another account (SECHARDEN02). */
+    suspend fun token(expectedProviderAccountId: String?): RedditChatWebTokenResult = token()
+
     fun invalidate(expectedToken: String? = null)
 }
 
@@ -153,7 +189,9 @@ internal class RedditChatWebSessionTokenProvider(
     @Volatile
     private var cachedToken: RedditChatCachedWebToken? = null
 
-    override suspend fun token(): RedditChatWebTokenResult {
+    override suspend fun token(): RedditChatWebTokenResult = token(expectedProviderAccountId = null)
+
+    override suspend fun token(expectedProviderAccountId: String?): RedditChatWebTokenResult {
         mintMutex.lock()
         try {
             return withContext(Dispatchers.Main.immediate) {
@@ -171,6 +209,7 @@ internal class RedditChatWebSessionTokenProvider(
                         cached = cached,
                         redditSessionFingerprint = sessionFingerprint,
                         nowEpochMs = nowEpochMs(),
+                        expectedProviderAccountId = expectedProviderAccountId,
                     )
                 ) {
                     return@withContext RedditChatWebTokenResult.Success(
@@ -178,13 +217,28 @@ internal class RedditChatWebSessionTokenProvider(
                         expiresAtEpochMs = cached.expiresAtEpochMs,
                     )
                 }
+                // SECHARDEN02REVIEW01_THE_WEB_SIGN_IN_OF_ANOTHER_ACCOUNT_IS_NO_TOKEN_V1 (review): a cached
+                // token that is still good but names another account is the web sign-in's own; a new
+                // mint would give the same account. The cache stays, and the caller has no web session.
+                if (
+                    expectedProviderAccountId != null &&
+                    redditChatWebTokenCacheUsable(cached, sessionFingerprint, nowEpochMs())
+                ) {
+                    return@withContext RedditChatWebTokenResult.NoRedditWebSession
+                }
                 cachedToken = null
 
                 // ISSUE303B_THE_MINT_LOADS_THE_HOME_PAGE_V1: Reddit answers the
                 // token call from robots.txt with a 403 block page (seen on the
                 // Pixel 11 with a valid sign-in, 2026-11-14), which is what broke
                 // #303; from the home page it answers with a token.
-                mint(bootstrapUrl = REDDIT_CHAT_TOKEN_BOOTSTRAP_URL, sessionFingerprint = sessionFingerprint)
+                val minted = mint(bootstrapUrl = REDDIT_CHAT_TOKEN_BOOTSTRAP_URL, sessionFingerprint = sessionFingerprint)
+                // SECHARDEN02REVIEW01: a minted token for another account is not handed out either.
+                if (minted is RedditChatWebTokenResult.Success && !redditChatWebTokenServes(minted.token, expectedProviderAccountId)) {
+                    RedditChatWebTokenResult.NoRedditWebSession
+                } else {
+                    minted
+                }
             }
         } finally {
             mintMutex.unlock()

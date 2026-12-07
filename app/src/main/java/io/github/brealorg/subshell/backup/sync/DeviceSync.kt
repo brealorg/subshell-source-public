@@ -292,7 +292,9 @@ internal fun mergeSyncRecords(
     }
     return winners.filterValues { record ->
         !record.deleted || now - record.updatedAt < SYNC_TOMBSTONE_KEEP_MS ||
-            peerWrittenAt.any { writtenAt -> writtenAt <= record.updatedAt }
+            // SECHARDEN07_A_FILE_WITHOUT_A_TIME_HOLDS_NO_TOMBSTONE_V1 (h11): a peer file written at 0
+            // (or none) would keep every tombstone forever.
+            peerWrittenAt.any { writtenAt -> writtenAt > 0L && writtenAt <= record.updatedAt }
     }
 }
 

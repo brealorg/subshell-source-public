@@ -146,7 +146,7 @@ class Issue272NotificationDiagnosticsTest {
         var state = readNotificationDiagnostics(application)
         assertEquals("denied", state.postPermission)
         assertEquals("default", state.channels["subshell_inbox"])
-        assertEquals("missing", state.channels["subshell_offline"])
+        assertEquals("not_created_yet", state.channels["subshell_offline"])
         assertEquals(true, state.types["replies"])
 
         shadowOf(application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)

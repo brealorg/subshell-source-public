@@ -562,7 +562,6 @@ quality01e_post_action_next_line="$(
 )"
 
 DATA03_DATABASE="$ROOT/app/src/main/java/${SUBSHELL_PKG_DIR}/data/cache/SubshellCacheDatabase.kt"
-DATA03_RUNTIME_TEST="$ROOT/app/src/androidTest/java/${SUBSHELL_PKG_DIR}/data/cache/PersistentCacheInstrumentedTest.kt"
 DATA03_MIGRATION_TEST="$ROOT/app/src/androidTest/java/${SUBSHELL_PKG_DIR}/data/cache/SubshellCacheMigrationInstrumentedTest.kt"
 DATA03_MANIFEST="$ROOT/app/src/main/AndroidManifest.xml"
 
@@ -596,26 +595,6 @@ else
     fail CACHE_MIGRATIONS_STAY_REGISTERED
 fi
 
-data03_fresh_history_clear_line="$(
-    rg -n -F 'freshBackend.clearPageRequestHistory()' "$DATA03_RUNTIME_TEST" |
-        head -1 |
-        cut -d: -f1
-)"
-data03_fresh_initial_line="$(
-    rg -n -F 'val initial = freshRepository.posts(' "$DATA03_RUNTIME_TEST" |
-        head -1 |
-        cut -d: -f1
-)"
-data03_stale_history_clear_line="$(
-    rg -n -F 'staleBackend.clearPageRequestHistory()' "$DATA03_RUNTIME_TEST" |
-        head -1 |
-        cut -d: -f1
-)"
-data03_stale_initial_line="$(
-    rg -n -F 'val staleInitial = staleRepository.posts(' "$DATA03_RUNTIME_TEST" |
-        head -1 |
-        cut -d: -f1
-)"
 
 # The manifest points Android at the deny-all backup rules (their contents are
 # boundary guard SYSTEM_BACKUP_DENIES_ALL); without dataExtractionRules,

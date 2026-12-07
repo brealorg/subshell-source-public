@@ -123,7 +123,7 @@ internal class RedditChatMatrixReactionWriter(
             return failed(DirectChatReactionFailureKind.SESSION)
         }
 
-        val webToken = when (val result = tokenProvider.token()) {
+        val webToken = when (val result = tokenProvider.token(redditIdentity.providerAccountId)) {
             is RedditChatWebTokenResult.Success -> result.token
             RedditChatWebTokenResult.NoRedditWebSession,
             is RedditChatWebTokenResult.Failed,

@@ -44,6 +44,7 @@ internal class RedditSavedHistoryCacheStore(
     ): RedditSavedHistoryCacheSnapshot? {
         // SAVEDAUDIT01_LOGOUT_TAKES_THE_SAVED_LIST_V1: a file from before the per-account folders
         // is still read; the next write moves it.
+        sealEveryFileOnce()
         val file = cacheFile(queryKey).takeIf(File::isFile)
             ?: legacyCacheFile(queryKey).takeIf(File::isFile)
             ?: return null
@@ -52,6 +53,10 @@ internal class RedditSavedHistoryCacheStore(
         // read is removed, so it does not stay in the way of every append.
         return runCatching {
             val stored = file.readText(StandardCharsets.UTF_8)
+            // SECHARDEN10_A_PLAIN_FILE_IS_REFUSED_AFTER_THE_SWEEP_V1
+            require(CachePayloadSeal.isSealed(stored) || !plainFilesRefused()) {
+                "A plain saved-history file is refused once every file was sealed"
+            }
             val decoded = json.decodeFromString(
                 RedditSavedHistoryCacheDto.serializer(),
                 seal.open(stored, CachePayloadSeal.PLACE_SAVED_HISTORY),
@@ -211,6 +216,51 @@ internal class RedditSavedHistoryCacheStore(
         }
     }
 
+    /**
+     * SECHARDEN10_A_PLAIN_FILE_IS_REFUSED_AFTER_THE_SWEEP_V1 (security audit run 1, h09 for the
+     * file places): a file an older build wrote as plain text was read as it is, so a plain file put
+     * in the folder stood in for the sealed one. Once per store every file is sealed again; when
+     * none is left plain a marker is written in the folder, and after it a plain file is refused
+     * (read as damaged, removed). A file that cannot be sealed now keeps the marker away.
+     */
+    private var sweepDone = false
+
+    private fun markerFile(): File = File(directory, SEALED_MARKER_FILE)
+
+    private fun plainFilesRefused(): Boolean = seal.encrypts && markerFile().isFile
+
+    private fun sealEveryFileOnce() {
+        if (sweepDone) return
+        sweepDone = true
+        if (!seal.encrypts || markerFile().isFile) return
+        var everyFileSealed = true
+        directory.walkTopDown()
+            .filter { file -> file.isFile && file.name.endsWith(".json") }
+            .forEach { file ->
+                val sealed = runCatching {
+                    val stored = file.readText(StandardCharsets.UTF_8)
+                    if (CachePayloadSeal.isSealed(stored)) return@runCatching true
+                    val again = seal.seal(stored, CachePayloadSeal.PLACE_SAVED_HISTORY)
+                    if (again.startsWith(CachePayloadSeal.UNAVAILABLE_PREFIX)) return@runCatching false
+                    val temp = File(file.parentFile, ".${file.name}.${System.nanoTime()}.tmp")
+                    try {
+                        temp.writeText(again, StandardCharsets.UTF_8)
+                        temp.renameTo(file) || run {
+                            file.delete()
+                            temp.renameTo(file)
+                        }
+                    } finally {
+                        temp.delete()
+                    }
+                }.getOrDefault(false)
+                if (!sealed) everyFileSealed = false
+            }
+        if (everyFileSealed) bestEffort {
+            directory.mkdirs()
+            markerFile().writeText("sealed\n")
+        }
+    }
+
     private fun cacheFile(
         queryKey: RepositoryQueryKey,
     ): File {
@@ -290,3 +340,5 @@ private const val SAVED_HISTORY_COMMENT = "comment"
  * again from the top.
  */
 internal class SavedHistoryAppendNeedsRefreshException(message: String) : IllegalStateException(message)
+
+private const val SEALED_MARKER_FILE = "sealed-v1.marker"

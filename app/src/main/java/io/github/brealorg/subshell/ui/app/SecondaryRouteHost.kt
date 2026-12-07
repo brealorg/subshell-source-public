@@ -125,11 +125,13 @@ internal fun SecondaryRouteHost(
                                     if (cleared) {
                                         pendingAuthenticatedLandingAccountId = null
                                         activeCustomFeedPath = null
-                                        runCatching {
+                                        val synchronized = runCatching {
                                             accountSessionDirectory?.snapshot()
-                                        }.getOrNull()?.let(
+                                        }.getOrNull()?.also(
                                             state::synchronizeAccountSessions,
                                         )
+                                        // SECHARDEN03_A_LOGGED_OUT_ACCOUNTS_DRAFTS_GO_WITH_IT_V1
+                                        if (synchronized != null) state.forgetDraftsOfAccountsNoLongerListed()
                                     }
                                     onComplete(cleared)
                                 }
@@ -208,18 +210,11 @@ internal fun SecondaryRouteHost(
             expanded = expandedWindowLayout,
             maxWidth = ExpandedContextUtilityMaxWidth,
         ) { contextModifier ->
-            // SETTINGSREVIEW02_EVERY_HELP_SCREEN_OPENS_DIAGNOSTICS_V1: Help from the menu offers
-            // Diagnostics as Settings › Help & about does (Advanced is debug only).
+            // DIAGNOSTICSAREA01_DIAGNOSTICS_IS_A_SETTINGS_AREA_V1: Diagnostics is its own Settings
+            // area; Help opens no copy of the way in.
             HelpScreen(
                 modifier = contextModifier,
                 onBack = state::closeSecondary,
-                onOpenDiagnostics = {
-                    // PRERELEASE01_DIAGNOSTICS_FROM_HELP_RETURNS_TO_HELP_V1: over Help, not
-                    // instead of it, and Back from Diagnostics comes back here.
-                    requestedSettingsDestinationName = SettingsDestination.DIAGNOSTICS.name
-                    state.settingsPageLeavesOnBack = SettingsDestination.DIAGNOSTICS.name
-                    state.openSecondaryOverCurrent(SecondaryDestination.SETTINGS)
-                },
             )
         }
         SecondaryDestination.COMMUNITY_EXPLORE ->

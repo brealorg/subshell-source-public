@@ -110,9 +110,9 @@ class Issue249PredictiveBackPagesTest {
             }
         }
         assertTheGestureShrinksThePage("Diagnostics")
-        // SETTINGSREVIEW02_A_RESTORED_SUBPAGE_KNOWS_ITS_PARENT_V1: Diagnostics opened straight goes
-        // back to Help & about, which holds its row (it went to the list before).
-        assertTrue("back at Help & about", shown(SettingsDestination.ABOUT.title) && !shown(SettingsDestination.ACCOUNTS.title))
+        // DIAGNOSTICSAREA01_DIAGNOSTICS_IS_A_SETTINGS_AREA_V1: Diagnostics is an area of the list,
+        // so opened straight it goes back to the list (it went to Help & about under SETTINGSMAP01).
+        assertTrue("back at the list", shown(SettingsDestination.ACCOUNTS.title))
     }
 
     @Test

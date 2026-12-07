@@ -143,6 +143,9 @@ internal class AuthAccountSessionCoordinator(
     @Volatile
     private var registryReadFailed = false
 
+    /** False while the stored registry exists but could not be read (AUTH09's fallback is shown). */
+    val registryReadable: Boolean get() = !registryReadFailed
+
     @Volatile
     private var directoryPersistenceJob: Job? = null
 
@@ -487,7 +490,12 @@ internal class AuthAccountSessionCoordinator(
         }
     }
 
-    suspend fun logoutActive(): AuthLogoutResult {
+    /**
+     * [beforeRemoval] runs under the logout lock with the account this logout removes, before
+     * anything of it is touched (SECLEAD07 review: the caller's marker named the account it read
+     * before the lock, which a switch in between could change).
+     */
+    suspend fun logoutActive(beforeRemoval: (String) -> Unit = {}): AuthLogoutResult {
         hydrateDirectory()
         return withContext(storageDispatcher) {
             activeSessionMutex.withLock {
@@ -495,6 +503,7 @@ internal class AuthAccountSessionCoordinator(
                 val active = current.accounts.first {
                     it.stableId == current.activeAccountId
                 }
+                beforeRemoval(active.stableId)
                 if (active.source == AccountSessionSource.LOCAL_FIXTURE) {
                     return@withLock AuthLogoutResult(
                         localSessionCleared = true,

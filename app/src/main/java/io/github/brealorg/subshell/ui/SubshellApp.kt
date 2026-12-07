@@ -1106,6 +1106,24 @@ fun SubshellApp(
                 joined = joinedTopicSet,
             )
         }
+        // FEEDFILTER01_NEVER_HIDES_WHAT_THE_READER_CHOSE_V1: joined communities, followed
+        // people and the reader's own name pass the account filter.
+        val accountFilter = state.contentFilters.accounts
+        val followedForAccounts = redditSubscriptionsState
+            .takeIf { it.matches(state.activeAccountId) }
+            ?.followedUsernames.orEmpty() + state.followedUsernames
+        val ownNameForAccounts = state.activeAccountUsername
+        val accountFactsContext = androidx.compose.ui.platform.LocalContext.current
+        androidx.compose.runtime.remember(accountFilter, joinedTopicSet, followedForAccounts, ownNameForAccounts) {
+            // FEEDFILTER04_AUTHOR_FACTS_OUTLIVE_A_RESTART_V1: once per process, read off the main thread.
+            if (accountFilter.enabled) io.github.brealorg.subshell.accountfilter.AccountFilterFacts.install(accountFactsContext)
+            io.github.brealorg.subshell.accountfilter.AccountFilterFacts.configure(
+                filter = accountFilter,
+                joined = joinedTopicSet,
+                followed = followedForAccounts,
+                ownName = ownNameForAccounts,
+            )
+        }
 
         val authenticatedHomeWithoutSubscriptions =
             state.activeAccountIsAuthenticated &&

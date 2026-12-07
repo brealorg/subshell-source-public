@@ -99,9 +99,12 @@ fun MarkdownText(
     val quoteBar = MaterialTheme.colorScheme.primary
     val codeFontFamily = LocalCodeFontFamily.current
     val cleanLinks = LocalCleanLinks.current
-    val blocks = promoteMarkdownHeadings(
-        parseMarkdownBlocks(text),
-    )
+    // SECLEAD05_A_HEADING_IS_READ_IN_ONE_PASS_V1: parsed once per text, not per recomposition.
+    val blocks = remember(text) {
+        promoteMarkdownHeadings(
+            parseMarkdownBlocks(text),
+        )
+    }
     var revealedSpoilers by remember(text) { mutableStateOf(emptySet<String>()) }
     val revealSpoiler: (String) -> Unit = { spoiler -> revealedSpoilers = revealedSpoilers + spoiler }
     // LINKMENU01_LONG_PRESS_A_LINK_V1: one menu for every link of this text.
@@ -258,8 +261,30 @@ private fun SelectableWhen(selectable: Boolean, content: @Composable () -> Unit)
     if (selectable) SelectionContainer(content = content) else content()
 }
 
-private val MARKDOWN_ATX_HEADING =
-    Regex("""^(#{1,6})\s*(.+?)\s*#*\s*$""")
+// SECLEAD05_A_HEADING_IS_READ_IN_ONE_PASS_V1: the heading was a regex
+// (`^(#{1,6})\s*(.+?)\s*#*\s*$`) whose lazy text and trailing blanks overlap,
+// so a line holding a long run of spaces cost cubic time on the main thread
+// (a comment or message could freeze the app). Read once, left to right.
+internal data class MarkdownAtxHeading(val level: Int, val text: String)
+
+internal fun markdownAtxHeading(trimmedLine: String): MarkdownAtxHeading? {
+    var hashes = 0
+    while (hashes < trimmedLine.length && hashes < 6 && trimmedLine[hashes] == '#') hashes++
+    if (hashes == 0) return null
+    var end = trimmedLine.length
+    while (end > hashes && trimmedLine[end - 1].isWhitespace()) end--
+    // SECLEAD05REVIEW01_A_CLOSING_RUN_FOLLOWS_A_SPACE_V1 (pre-existing): only a run of '#' after a
+    // space closes the heading, so "# I love C#" keeps its last character.
+    var closing = end
+    while (closing > hashes && trimmedLine[closing - 1] == '#') closing--
+    if (closing < end && (closing == hashes || trimmedLine[closing - 1].isWhitespace())) end = closing
+    while (end > hashes && trimmedLine[end - 1].isWhitespace()) end--
+    var start = hashes
+    while (start < end && trimmedLine[start].isWhitespace()) start++
+    if (start >= end) return null
+    return MarkdownAtxHeading(level = hashes, text = trimmedLine.substring(start, end))
+}
+
 private val MARKDOWN_HORIZONTAL_RULE =
     Regex("""^(?:-{3,}|\*{3,}|_{3,})$""")
 
@@ -292,18 +317,12 @@ internal fun promoteMarkdownHeadings(
                 return@forEach
             }
 
-            val match = MARKDOWN_ATX_HEADING.matchEntire(trimmedLine)
-            val headingText = match
-                ?.groupValues
-                ?.getOrNull(2)
-                ?.trim()
-                ?.takeIf(String::isNotEmpty)
-
-            if (match != null && headingText != null) {
+            val heading = markdownAtxHeading(trimmedLine)
+            if (heading != null) {
                 flushParagraphLines()
                 promoted += MarkdownBlock.Heading(
-                    level = match.groupValues[1].length,
-                    text = headingText,
+                    level = heading.level,
+                    text = heading.text,
                 )
             } else {
                 paragraphLines += line
@@ -521,6 +540,8 @@ private fun AnnotatedString.Builder.appendMarkdownInline(
         shortenBareUrls = shortenBareUrls,
     )
     val linkTokens = plainLinkTokenRanges(source)
+    // SECHARDEN05_INLINE_MARKUP_IS_READ_IN_LINEAR_TIME_V1 (security audit run 1, h18)
+    val inline = MarkdownInlineIndex(source, linkTokens)
     var index = 0
     while (index < source.length) {
         when {
@@ -529,7 +550,7 @@ private fun AnnotatedString.Builder.appendMarkdownInline(
                 index += 2
             }
             source.startsWith("```", index) -> {
-                val close = source.indexOf("```", startIndex = index + 3)
+                val close = inline.next("```", index + 3)
                 if (close >= 0) {
                     val code = source.substring(index + 3, close).trim('\n')
                     withStyle(
@@ -547,15 +568,15 @@ private fun AnnotatedString.Builder.appendMarkdownInline(
                     index += 1
                 }
             }
-            source.startsWith("***", index) && source.indexOf("***", startIndex = index + 3) >= 0 -> {
-                val close = source.indexOf("***", startIndex = index + 3)
+            source.startsWith("***", index) && inline.next("***", index + 3) >= 0 -> {
+                val close = inline.next("***", index + 3)
                 withStyle(SpanStyle(fontWeight = FontWeight.Bold, fontStyle = FontStyle.Italic)) {
                     appendInner(source.substring(index + 3, close))
                 }
                 index = close + 3
             }
             source.startsWith("**", index) -> {
-                val close = source.indexOf("**", startIndex = index + 2)
+                val close = inline.next("**", index + 2)
                 if (close >= 0) {
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
                         appendInner(source.substring(index + 2, close))
@@ -567,7 +588,7 @@ private fun AnnotatedString.Builder.appendMarkdownInline(
                 }
             }
             source.startsWith("~~", index) -> {
-                val close = source.indexOf("~~", startIndex = index + 2)
+                val close = inline.next("~~", index + 2)
                 if (close >= 0) {
                     withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) {
                         appendInner(source.substring(index + 2, close))
@@ -579,7 +600,7 @@ private fun AnnotatedString.Builder.appendMarkdownInline(
                 }
             }
             source.startsWith(">!", index) -> {
-                val close = source.indexOf("!<", startIndex = index + 2)
+                val close = inline.next("!<", index + 2)
                 if (close >= 0) {
                     // ISSUE81_SPOILERS_HIDDEN_UNTIL_TAPPED_V1: an inline spoiler was
                     // tinted but readable. Until it is revealed only a "Spoiler"
@@ -609,7 +630,7 @@ private fun AnnotatedString.Builder.appendMarkdownInline(
             // is arithmetic).
             source[index] == '*' && source.getOrNull(index + 1) != '*' &&
                 source.getOrNull(index + 1)?.isWhitespace() == false -> {
-                val close = singleStarEmphasisClose(source, index)
+                val close = inline.singleStarClose(index)
                 if (close >= 0) {
                     withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
                         appendInner(source.substring(index + 1, close))
@@ -627,8 +648,8 @@ private fun AnnotatedString.Builder.appendMarkdownInline(
             // underscore must end a word too, neither may touch a space on
             // the inside, and underscores in bare URLs and u/ r/ mentions are
             // always text.
-            source[index] == '_' && opensUnderscoreEmphasis(source, index, linkTokens) -> {
-                val close = underscoreEmphasisClose(source, index, linkTokens)
+            source[index] == '_' && opensUnderscoreEmphasis(source, index, inline) -> {
+                val close = inline.underscoreClose(index)
                 if (close >= 0) {
                     withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
                         appendInner(source.substring(index + 1, close))
@@ -640,7 +661,7 @@ private fun AnnotatedString.Builder.appendMarkdownInline(
                 }
             }
             source[index] == '`' -> {
-                val close = source.indexOf('`', startIndex = index + 1)
+                val close = inline.next("`", index + 1)
                 if (close >= 0) {
                     withStyle(
                         SpanStyle(
@@ -675,7 +696,7 @@ private fun AnnotatedString.Builder.appendMarkdownInline(
             // is appended as a URL when Reddit gives us one). Drop it rather
             // than paint a stray "!" with a link-styled alt text.
             source[index] == '!' && source.getOrNull(index + 1) == '[' -> {
-                val labelEnd = source.indexOf(']', startIndex = index + 2)
+                val labelEnd = inline.next("]", index + 2)
                 val urlStart = if (labelEnd >= 0 && source.getOrNull(labelEnd + 1) == '(') labelEnd + 2 else -1
                 val urlEnd = if (urlStart >= 0) markdownLinkTargetEnd(source, urlStart) else -1
                 // MDAUDIT01_A_LINK_AFTER_AN_EXCLAMATION_STAYS_V1 (markdown review 2026-12-01): only
@@ -692,9 +713,9 @@ private fun AnnotatedString.Builder.appendMarkdownInline(
             // CLEANURL03_LONG_LINKS_SHOW_SHORT_V1: a long bare link shows as
             // host and path with an ellipsis; the link under it is the whole
             // address (cleaned later, when the link is made tappable).
-            shortenBareUrls && linkTokens.any { range -> range.first == index } &&
-                shortBareUrlLabel(source, linkTokens.first { range -> range.first == index }) != null -> {
-                val range = linkTokens.first { token -> token.first == index }
+            shortenBareUrls && inline.linkTokenAt(index) != null &&
+                shortBareUrlLabel(source, inline.linkTokenAt(index)!!) != null -> {
+                val range = inline.linkTokenAt(index)!!
                 val raw = source.substring(range.first, range.last + 1)
                 val uri = normalizedMarkdownLinkUrl(raw)!!
                 val labelStart = length
@@ -716,7 +737,7 @@ private fun AnnotatedString.Builder.appendMarkdownInline(
                 index = range.last + 1
             }
             source[index] == '[' -> {
-                val labelEnd = source.indexOf(']', startIndex = index + 1)
+                val labelEnd = inline.next("]", index + 1)
                 val urlStart = if (labelEnd >= 0 && source.getOrNull(labelEnd + 1) == '(') labelEnd + 2 else -1
                 // COMMENTTEXT03_BALANCED_LINK_PARENS_V1 (#151): "(...Python_(language))".
                 val urlEnd = if (urlStart >= 0) markdownLinkTargetEnd(source, urlStart) else -1
@@ -760,38 +781,74 @@ private fun AnnotatedString.Builder.appendMarkdownInline(
     }
 }
 
-private fun List<IntRange>.covers(index: Int): Boolean = any { range -> index in range }
-
-private fun singleStarEmphasisClose(source: String, open: Int): Int {
-    var candidate = source.indexOf('*', startIndex = open + 1)
-    while (candidate >= 0) {
-        if (source.getOrNull(candidate - 1)?.isWhitespace() == false && candidate > open + 1) {
-            return candidate
+/**
+ * SECHARDEN05_INLINE_MARKUP_IS_READ_IN_LINEAR_TIME_V1 (security audit run 1, h18): every opener
+ * that is never closed scanned to the end of the text, and each character asked every link token
+ * whether it covered it, so a long post of unmatched `**`, `[` or `*` cost about n² steps on the
+ * main thread. The same answers, from one pass and remembered searches:
+ * - [next] is `indexOf`; a search from a later start inside a range already searched answers
+ *   from memory (the openers move forward, so an unmatched token is looked for once);
+ * - the single-star and underscore closers are the first qualifying position at or after the
+ *   opener, found by binary search in positions listed once;
+ * - covered positions and link starts are arrays, not a scan of the tokens.
+ */
+internal class MarkdownInlineIndex(private val source: String, linkTokens: List<IntRange>) {
+    private val covered = BooleanArray(source.length).also { marks ->
+        linkTokens.forEach { range ->
+            for (position in range.first.coerceAtLeast(0)..range.last.coerceAtMost(source.length - 1)) marks[position] = true
         }
-        candidate = source.indexOf('*', startIndex = candidate + 1)
     }
-    return -1
+    private val tokenAt = HashMap<Int, IntRange>().also { starts ->
+        linkTokens.forEach { range -> starts.putIfAbsent(range.first, range) }
+    }
+    private val searched = HashMap<String, IntArray>()
+
+    private val starCloses: IntArray = source.indices.filter { position ->
+        source[position] == '*' && source.getOrNull(position - 1)?.isWhitespace() == false
+    }.toIntArray()
+
+    private val underscoreCloses: IntArray = source.indices.filter { position ->
+        source[position] == '_' &&
+            position > 0 &&
+            !source[position - 1].isWhitespace() &&
+            source.getOrNull(position + 1)?.isLetterOrDigit() != true &&
+            !covered[position]
+    }.toIntArray()
+
+    fun next(token: String, from: Int): Int {
+        val memory = searched[token]
+        if (memory != null) {
+            val (searchedFrom, found) = memory[0] to memory[1]
+            if (from >= searchedFrom && (found < 0 || from <= found)) return found
+        }
+        val found = source.indexOf(token, startIndex = from)
+        searched[token] = intArrayOf(from, found)
+        return found
+    }
+
+    fun covers(index: Int): Boolean = index in covered.indices && covered[index]
+
+    fun linkTokenAt(index: Int): IntRange? = tokenAt[index]
+
+    fun singleStarClose(open: Int): Int = firstAtOrAfter(starCloses, open + 2)
+
+    fun underscoreClose(open: Int): Int = firstAtOrAfter(underscoreCloses, open + 2)
+
+    private fun firstAtOrAfter(positions: IntArray, from: Int): Int {
+        var low = 0
+        var high = positions.size
+        while (low < high) {
+            val middle = (low + high) ushr 1
+            if (positions[middle] < from) low = middle + 1 else high = middle
+        }
+        return positions.getOrElse(low) { -1 }
+    }
 }
 
-private fun opensUnderscoreEmphasis(source: String, index: Int, linkTokens: List<IntRange>): Boolean =
+private fun opensUnderscoreEmphasis(source: String, index: Int, inline: MarkdownInlineIndex): Boolean =
     source.getOrNull(index - 1)?.isLetterOrDigit() != true &&
         source.getOrNull(index + 1)?.isWhitespace() == false &&
-        !linkTokens.covers(index)
-
-private fun underscoreEmphasisClose(source: String, open: Int, linkTokens: List<IntRange>): Int {
-    var candidate = source.indexOf('_', startIndex = open + 2)
-    while (candidate >= 0) {
-        if (
-            !source[candidate - 1].isWhitespace() &&
-            source.getOrNull(candidate + 1)?.isLetterOrDigit() != true &&
-            !linkTokens.covers(candidate)
-        ) {
-            return candidate
-        }
-        candidate = source.indexOf('_', startIndex = candidate + 1)
-    }
-    return -1
-}
+        !inline.covers(index)
 
 internal fun parseMarkdownBlocks(source: String): List<MarkdownBlock> {
     if (source.isEmpty()) return emptyList()

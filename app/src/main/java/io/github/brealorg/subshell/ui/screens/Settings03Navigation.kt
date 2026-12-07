@@ -85,7 +85,6 @@ internal enum class SettingsDestination(
     ADVANCED(
         titleRes = R.string.settings_destination_advanced_title,
         descriptionRes = R.string.settings_destination_developer_tools_and_diagnostics_description,
-        // SETTINGSMAP01_DIAGNOSTICS_IS_UNDER_HELP_V1: Diagnostics opens from Help & about.
         legacySections = setOf("Developer states"),
     ),
     // ISSUE286_SETTINGS_UPDATES_V1
@@ -142,6 +141,10 @@ internal fun settingsRootDestinationsFor(debug: Boolean): List<SettingsDestinati
     SettingsDestination.NOTIFICATIONS,
     SettingsDestination.PRIVACY,
     SettingsDestination.BACKUP,
+    // DIAGNOSTICSAREA01_DIAGNOSTICS_IS_A_SETTINGS_AREA_V1 (owner 2026-12-03: "en egen hovedside
+    // under settings", one of the app's strongest sides): its own area in every build, after
+    // Backup & restore; Help & about no longer opens it.
+    SettingsDestination.DIAGNOSTICS,
     SettingsDestination.ADVANCED.takeIf { debug },
     SettingsDestination.UPDATES,
     SettingsDestination.ABOUT,
@@ -207,7 +210,6 @@ internal fun settingsSectionTitle(
 // a link, the other pane) has no page it came from; Back goes to the page that holds its row.
 internal fun settingsDestinationParent(destination: SettingsDestination): SettingsDestination = when (destination) {
     SettingsDestination.VIDEO -> SettingsDestination.MEDIA
-    SettingsDestination.DIAGNOSTICS -> SettingsDestination.ABOUT
     SettingsDestination.CONTENT_FILTERS,
     SettingsDestination.SENSITIVE_MEDIA_LAB -> SettingsDestination.FEEDS
     SettingsDestination.NOTIFICATION_TYPES,
@@ -224,11 +226,9 @@ internal fun settingsDestinationBackTarget(
     SettingsDestination.NEW_POST_NOTIFICATIONS,
     SettingsDestination.CONTENT_FILTERS,
     SettingsDestination.SENSITIVE_MEDIA_LAB,
-    SettingsDestination.DIAGNOSTICS,
     SettingsDestination.VIDEO,
     SettingsDestination.BACKUP,
     SettingsDestination.UPDATES -> returnDestination
-    // Help & about now opens Diagnostics, which returns to it; Help itself goes back to the list.
     SettingsDestination.ABOUT -> SettingsDestination.ROOT
     else -> SettingsDestination.ROOT
 }

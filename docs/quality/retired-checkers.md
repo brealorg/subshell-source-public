@@ -1238,3 +1238,41 @@ auth04/05b/05c/05d2/05e2 stay (owner: keep the release identity checkers).
 | `check-auth01-contract.sh` | `Step3OAuthCallbackStateTest` (a callback with another state is refused and the sign-in keeps waiting; none waiting is refused; ten minutes and no longer; an accepted callback cannot be used twice), `Step3OAuthTokenEndpointTest` (one form POST with Basic client ID and empty secret; refresh and revoke send only their fields; Reddit's own token and revoke endpoints; over 64 KiB or non-JSON refused; TLS final, lost connection retryable), `Step3AuthVaultFilesTest` (session only in the no-backup folder under an opaque name), `Step3AccountSessionCoordinatorTest` (logout revokes the grant once), `Step3AuthCallbackManifestTest` (the debug callback reaches only the callback activity on its exact path), `AuthPolicyTest`, `Low3LocksPerKeyTest`, `AuthTabCancelledCallbackTest`, `SettingsBackupContractTest`; boundary-guards AUTH_VAULT_IS_KEYSTORE_AES_GCM_AND_NOT_BACKED_UP, SIGN_IN_HAS_NO_WEBVIEW_OUTSIDE_COMPATIBILITY, AUTH_NEVER_LOGS_OR_KEEPS_TOKENS, ACTIVITIES_NEVER_HANDLE_TOKENS, NO_OAUTH_CLIENT_VALUES_IN_SOURCE, AUTH_NEVER_REACHES_BACKUP; source-contract AUTH01 block |
 | `check-auth02-contract.sh` | `Step3AccountSessionCoordinatorTest` (provider-qualified stable id; one /api/v1/me read with that sign-in's token, oversized answer refused; a name taken by a local or another signed-in account is refused and nothing kept; a local active account has no bearer; logout leaves the local account active and the other account alone), `Step3AuthVaultFilesTest` (the registry holds no tokens), `AccountSessionIntegrationPolicyTest`, `AuthConnectViewModelLogoutTest`, `ActiveAccountSelectionPersistencePolicyTest`; boundary-guards AUTH_NEVER_LOGS_OR_KEEPS_TOKENS; source-contract AUTH02 block |
 | `check-auth03-contract.sh` | `Step3ConnectFlowFailuresTest` (a refused token exchange or failed identity read ends in an error naming the stage and leaves no records or token; a taken name is an account conflict; the same callback after connecting changes nothing; a retry connects with only the account's name), `Auth03ConnectAccountPolicyTest`, `Low4ConnectFlowTest`, `AuthApplicationRuntimeFactoryTest`, `Step3AccountSettingsComposeTest`, `Step3AuthCallbackManifestTest`; boundary-guards ACTIVITIES_NEVER_HANDLE_TOKENS, NO_OAUTH_CLIENT_VALUES_IN_SOURCE; source-contract AUTH03 block |
+
+## 2026-12-05 — July runtime harnesses and the instrumented tests nothing ran (INSTRUMENTED01)
+
+Owner: "ja, ta slicen og legg det inn i 3a". The land only compiles the
+instrumented tests and no gate ran them, so 14 of 61 had gone red unseen.
+Every instrumented test now runs at release step 3a on `subshell-api36`
+(`tools/a11y-emulator-check.sh`, `INSTRUMENTED_RESULT`; FAILURES stops the
+release). The harnesses below had no caller; several named a phone we no
+longer have (`19021FDF600GBN`), and the media ones picked the first
+wireless adb device, the owner's phone.
+
+| Removed | Why / covered by |
+|---|---|
+| `SubshellNavigationTest` (2 tests) | prototype screens and sample data that no longer exist ("Subs", "Your subreddits"); a fresh install opens at the connect gate (`MainActivityLaunchTest`); Back from a Settings area: `Issue249PredictiveBackPagesTest`, `Settings03NavigationPolicyTest` |
+| `SubshellRouteStackInstrumentedTest` + `run-feedpost-v2b-route-stack-runtime.sh` | expected Back from Search with a query to close Search; it now clears to the search hub first (`resolveSearchBackAction`); `SubshellRouteStackPolicyTest`, `Search01BWorkspacePolicyTest` |
+| `SubshellProcessStateInstrumentedTest` + `run-feedpost-v2e-process-state-runtime.sh` | `SubshellProcessStatePolicyTest` (same snapshot fixture and more) |
+| `Account01ActiveAccountPersistenceInstrumentedTest` + `run-account01-active-account-persistence-runtime.sh` | needed a signed-in device; `ActiveAccountSelectionPersistencePolicyTest` |
+| `Auth06cLiveReadOnlyProofInstrumentedTest` + `run-auth06c-live-reddit-readonly-proof.sh` | only inspected what a live Reddit run left behind; no guarantee of its own |
+| `run-auth02-account-session-runtime.sh`, `run-auth03-connect-account-runtime.sh`, `run-data03-room-cache-runtime.sh` | their write/restore test pairs are now one test each (the restore half builds new objects over the same files): `Auth02AccountSessionInstrumentedTest.twoAccountRegistrySurvivesARestartWithOneRefreshAndScopedLogout`, `Auth03ConnectAccountInstrumentedTest.pendingConnectCallbackSurvivesARestartAndFailuresKeepTheAccount`, `PersistentCacheInstrumentedTest.persistentPagesAndLocalMutationsSurviveARestart` |
+| `run-write01a1-comment-write-auth-runtime.sh`, `run-write01b1-text-post-submit-runtime.sh` | the tests run in the suite; updated to today's scopes (AUTH10/#237 sign-in set; a text post needs history) |
+| `run-media04a1-https-cache-runtime.sh`, `run-media04c-cache-management-runtime.sh` | the tests run in the suite; they now empty the cache through `VideoMediaDataSource.clearCache` (deleting the files under the open cache broke the next test) |
+
+`tools/check-source-contract.sh` lost four unused variables that read
+`PersistentCacheInstrumentedTest` (nothing used them; no rule changed).
+The other July harnesses went the same day (owner: "ta de andre
+run-skriptene også"; INSTRUMENTED02). None had a caller; each test they drove
+runs in the suite at step 3a:
+
+| Removed | What it did | Why it can go |
+|---|---|---|
+| `run-auth01-oauth-runtime.sh` | Auth01 write half, force-stop, restore half | the halves are one test (INSTRUMENTED01_ONE_TEST_WRITES_THEN_READS_AFTER_A_RESTART_V1); the restore half passed in the suite only when JUnit ran it second |
+| `run-auth06b-redreader-compatibility-runtime.sh` | resolved `redreader://rr_oauth_redir` to the exported alias, then Auth06b | the alias went with SECAUDIT07; the harness would fail today; `Step3RedReaderCallbackManifestTest` pins that no `redreader://` link reaches Subshell |
+| `run-auth06c-live-reddit-readonly-localhost-runtime.sh`, `run-data01-repository-runtime.sh`, `run-data02-paging-runtime.sh`, `run-feedpost-v2a-route-origin-runtime.sh`, `run-feedpost-v2c-scroll-anchor-runtime.sh`, `run-net01-http-runtime.sh`, `run-net02-room-sync-runtime.sh`, `run-write01a2-comment-submit-runtime.sh`, `run-write01a3a-comment-draft-state-runtime.sh`, `run-write01a3b-comment-auth-submit-runtime.sh`, `run-write01b2-text-post-composer-runtime.sh` | build, install, run one class, grep its RESULT log line | the suite runs the class; a failing assertion fails it |
+| `run-media04b-network-policy-runtime.sh`, `run-media04d-network-quality-runtime.sh` | the same, on the first wireless adb device | the suite runs them on the emulator; the device pick was the owner's phone |
+| `run-profile01a5-comment-repro.sh`, `run-profile01a5-duplicate-identity-repro.sh`, `run-profile01a6a2-comment-repro.sh` | one-off repros on the old Pixel (serial `19021FDF600GBN`) of comment-navigation bugs in the 0.76 debug builds 227/229 | each refuses any other version code, so it could not run on a build since; the fix is pinned by unit tests such as `Profile01a5CacheCodecPolicyTest` |
+
+Kept: `run-auth04/05/05c/05d2/05e2-*.sh`, which the AUTH04/05 checkers and
+the signed-preview release step call.

@@ -47,6 +47,7 @@ class Step3MatrixLiveReaderTest {
             client = fixture.client,
             ioDispatcher = Dispatchers.IO,
             sessionCache = fixture.sessionCache,
+            participantIds = fixture.participantIds,
         )
         val typing = mutableListOf<Boolean>()
         val redactions = mutableListOf<String>()

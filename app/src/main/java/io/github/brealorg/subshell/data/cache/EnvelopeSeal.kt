@@ -159,6 +159,7 @@ internal class EnvelopeCachePayloadSeal(
     legacy: SealCipher?,
 ) : CachePayloadSeal {
     private val v2 = CipherCachePayloadSeal(envelope, CachePayloadSeal.ENVELOPE_PREFIX)
+    private val v3 = CipherCachePayloadSeal(envelope, CachePayloadSeal.ACCOUNT_BOUND_PREFIX)
     private val v1 = legacy?.let { CipherCachePayloadSeal(it, CachePayloadSeal.SEALED_PREFIX) }
 
     override val encrypts: Boolean = true
@@ -169,8 +170,32 @@ internal class EnvelopeCachePayloadSeal(
     override fun open(stored: String, place: String): String = when {
         stored.startsWith(CachePayloadSeal.SEALED_PREFIX) ->
             (v1 ?: throw IllegalStateException("An e1 value and no cipher to open it")).open(stored, place)
+        // SECHARDEN09_A_ROW_IS_BOUND_TO_ITS_ACCOUNT_V1: an e3 value opens only with its account; without
+        // one it is never passed through as plain text (a sealed preference or file holding "e3:" is
+        // unreadable, as a damaged value is).
+        stored.startsWith(CachePayloadSeal.ACCOUNT_BOUND_PREFIX) ->
+            throw IllegalArgumentException("An account-bound value opens only with its account")
         else -> v2.open(stored, place)
     }
+
+    override val accountBoundPrefix: String = CachePayloadSeal.ACCOUNT_BOUND_PREFIX
+    override val bindsAccounts: Boolean = true
+
+    // A row without an account is never sealed as anyone's: "could not seal", never plain text.
+    override fun sealForAccount(plain: String, place: String, account: String): String =
+        if (account.isBlank()) {
+            CachePayloadSeal.UNAVAILABLE_PREFIX
+        } else {
+            v3.seal(plain, CachePayloadSeal.accountBoundPlace(place, account))
+        }
+
+    override fun openForAccount(stored: String, place: String, account: String): String =
+        if (stored.startsWith(CachePayloadSeal.ACCOUNT_BOUND_PREFIX)) {
+            require(account.isNotBlank()) { "An account-bound row needs its account" }
+            v3.open(stored, CachePayloadSeal.accountBoundPlace(place, account))
+        } else {
+            open(stored, place)
+        }
 }
 
 /** Whether a failed open says the value itself is lost (a wrong key or damage), not that the Keystore had a bad moment. */

@@ -120,14 +120,18 @@ class Write01aCommentWriteAuthInstrumentedTest {
                 owner = AuthCapabilityAuthorizationOwner.COMMENT_WRITE,
             )
 
+            // INSTRUMENTED01: since AUTH10/#237 an authorization asks for the account's
+            // current scopes and the whole sign-in set, not the comment scopes alone.
+            val requested = writeConfiguration.requestingCurrentScopesOf(store, accountId)
+            assertTrue(requested.scopes.containsAll(RedditOAuth.liveCommentWriteScopes))
             val authorizationUrl = capability.beginAuthorization(accountId).toHttpUrl()
-            assertEquals("identity mysubreddits read submit", authorizationUrl.queryParameter("scope"))
+            assertEquals(requested.scopes.sorted().joinToString(" "), authorizationUrl.queryParameter("scope"))
             val pending = requireNotNull(store.pendingAuthorization())
             assertEquals(accountId, pending.accountStableId)
-            assertEquals(writeConfiguration.scopeFingerprint, pending.scopeFingerprint)
+            assertEquals(requested.scopeFingerprint, pending.scopeFingerprint)
             assertFalse(pending.scopeFingerprint == readConfiguration.scopeFingerprint)
 
-            server.enqueue(json(TOKEN_JSON))
+            server.enqueue(json(writeTokenJson(requested.scopes)))
             server.enqueue(json(IDENTITY_JSON))
             val state = requireNotNull(authorizationUrl.queryParameter("state"))
             val callback = "${WRITE01A_REDIRECT_URI}?code=${encode("upgrade-code")}&state=${encode(state)}"
@@ -169,7 +173,7 @@ class Write01aCommentWriteAuthInstrumentedTest {
             server.assertHealthy()
             Log.i(
                 WRITE01A_LOG_TAG,
-                "WRITE01A1_SCOPE=identity_read_submit DEFAULT_READ_ONLY_PRESERVED=true " +
+                "WRITE01A1_SCOPE=sign_in_set DEFAULT_READ_ONLY_PRESERVED=true " +
                     "SCOPE_BOUND_CALLBACK=true ACCOUNT_PINNED=true UPGRADE_ATOMIC=true " +
                     "TARGET_APP_AUTH_VAULT_TOUCHED=false TEST_CACHE_STORAGE_CLEANED=true " +
                     "LIVE_REDDIT_NETWORK=false",
@@ -336,7 +340,8 @@ private const val WRITE01A_NEGATIVE_KEY_ALIAS =
     "io.github.brealorg.subshell.write01a1.runtime.negative.v1"
 private const val WRITE01A_REDIRECT_URI = "subshell-write01a-test://oauth/callback"
 private const val WRITE01A_USER_AGENT = "android:subshell-write01a:0.65.0 (localhost fixture)"
-private const val TOKEN_JSON = """
-{"access_token":"write-access","refresh_token":"write-refresh","token_type":"bearer","expires_in":3600,"scope":"identity mysubreddits read submit"}
-"""
+// Reddit grants exactly the requested scopes.
+private fun writeTokenJson(scopes: Set<String>): String =
+    """{"access_token":"write-access","refresh_token":"write-refresh","token_type":"bearer",""" +
+        """"expires_in":3600,"scope":"${scopes.sorted().joinToString(" ")}"}"""
 private const val IDENTITY_JSON = """{"id":"t2_write01a","name":"write01a_user"}"""

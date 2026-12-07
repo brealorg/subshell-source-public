@@ -55,8 +55,11 @@ local posts that do not exist in the process-restoration catalog.
 
 ## Runtime proof
 
-`SubshellProcessStateInstrumentedTest` runs in two separate instrumentation
-invocations. Phase one writes a full snapshot. The runtime script force-stops
-the application and test packages. Phase two starts a new process, restores the
-snapshot, verifies the route stack, keyed anchors, tabs, composer draft, media
-route, and deterministic Back unwinding, then deletes the test residue.
+`SubshellProcessStatePolicyTest` (unit) round-trips the full snapshot token:
+route stack, keyed anchors, tabs, composer draft, mute and media route, and
+deterministic Back unwinding. The instrumented two-phase test
+(`SubshellProcessStateInstrumentedTest` with its force-stop harness
+`tools/run-feedpost-v2e-process-state-runtime.sh`) was retired on 2026-12-05
+(INSTRUMENTED01): nothing ran it any more, its second phase could not pass
+alone, and the unit test proves the same fixture and more; the SharedPreferences
+hop between the phases was only test plumbing.

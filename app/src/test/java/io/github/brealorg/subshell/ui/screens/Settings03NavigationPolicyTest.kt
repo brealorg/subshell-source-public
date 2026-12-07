@@ -22,6 +22,7 @@ class Settings03NavigationPolicyTest {
                 SettingsDestination.NOTIFICATIONS,
                 SettingsDestination.PRIVACY,
                 SettingsDestination.BACKUP,
+                SettingsDestination.DIAGNOSTICS,
                 SettingsDestination.ADVANCED,
                 SettingsDestination.UPDATES,
                 SettingsDestination.ABOUT,
@@ -120,6 +121,26 @@ class Settings03NavigationPolicyTest {
                 blankSearch,
                 "Developer states",
                 debug = true,
+            ),
+        )
+    }
+
+    // INSTRUMENTED01: SubshellNavigationTest (retired) pressed Back on Backup & restore
+    // opened from the Settings list; it returns to where it was opened from.
+    @Test
+    fun backupReturnsToThePageThatOpenedIt() {
+        assertEquals(
+            SettingsDestination.ROOT,
+            settingsDestinationBackTarget(
+                destination = SettingsDestination.BACKUP,
+                returnDestination = SettingsDestination.ROOT,
+            ),
+        )
+        assertEquals(
+            SettingsDestination.ADVANCED,
+            settingsDestinationBackTarget(
+                destination = SettingsDestination.BACKUP,
+                returnDestination = SettingsDestination.ADVANCED,
             ),
         )
     }

@@ -670,6 +670,22 @@ internal abstract class SubshellCacheDatabase : RoomDatabase() {
     @Volatile
     var payloadSeal: CachePayloadSeal = CachePayloadSeal.Plain
 
+    /**
+     * SECHARDEN06_A_PLAIN_ROW_IS_REFUSED_AFTER_THE_SWEEP_V1: the no-backup file that says the
+     * sweep has sealed every private row of this database, after which a plain value in a sealed
+     * place is refused. Null (the tests' own databases) leaves plain values readable.
+     */
+    @Volatile
+    var sealedRowsMarker: java.io.File? = null
+
+    /**
+     * SECHARDEN09_AN_UNBOUND_ROW_IS_REFUSED_AFTER_THE_SWEEP_V1: the no-backup file that says every
+     * row of the tables whose account is known is account-bound (e3), after which an older row
+     * there is refused. Null (the tests' own databases) leaves older rows readable.
+     */
+    @Volatile
+    var accountBoundRowsMarker: java.io.File? = null
+
     companion object {
         val Migration1To2: Migration = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -873,6 +889,12 @@ internal abstract class SubshellCacheDatabase : RoomDatabase() {
         @Volatile
         private var shared: Pair<Context, SubshellCacheDatabase>? = null
 
+        /** SECHARDEN06: the marker of [sealedRowsMarker] for the process database. */
+        const val SEALED_ROWS_MARKER_FILE = "cache-private-rows-sealed-v1"
+
+        /** SECHARDEN09: the marker of [accountBoundRowsMarker] for the process database. */
+        const val ACCOUNT_BOUND_ROWS_MARKER_FILE = "cache-account-bound-rows-v1"
+
         // Keyed on the application context, as processRuntimeCacheStore is: a
         // new Application (each Robolectric test) gets its own database.
         fun processShared(context: Context): SubshellCacheDatabase {
@@ -882,6 +904,8 @@ internal abstract class SubshellCacheDatabase : RoomDatabase() {
                 shared?.takeIf { (owner, _) -> owner === appContext }?.second
                     ?: open(appContext).also { created ->
                         created.payloadSeal = CachePayloadSeal.production(appContext)
+                        created.sealedRowsMarker = java.io.File(appContext.noBackupFilesDir, SEALED_ROWS_MARKER_FILE)
+                        created.accountBoundRowsMarker = java.io.File(appContext.noBackupFilesDir, ACCOUNT_BOUND_ROWS_MARKER_FILE)
                         shared = appContext to created
                     }
             }

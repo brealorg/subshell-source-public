@@ -136,6 +136,8 @@ internal class RedditChatMatrixLiveReader(
     private val json: Json = SubshellNetworkJson.providerJson,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val sessionCache: RedditChatMatrixSessionCache = RedditChatMatrixSessionCache(),
+    // SECLEAD06_THE_PEER_IS_BOUND_BY_ITS_ACCOUNT_ID_V1: the production wiring passes the OAuth one.
+    private val participantIds: RedditChatParticipantIdSource = RedditChatParticipantIdSource.Unbound,
 ) : AuthenticatedRedditDirectChatLiveReader {
     override suspend fun stream(
         accountStableId: String,
@@ -170,7 +172,7 @@ internal class RedditChatMatrixLiveReader(
             return@withContext failed(DirectChatLiveFailureKind.SESSION)
         }
 
-        val webTokenResult = when (val result = tokenProvider.token()) {
+        val webTokenResult = when (val result = tokenProvider.token(redditIdentity.providerAccountId)) {
             is RedditChatWebTokenResult.Success -> result
             RedditChatWebTokenResult.NoRedditWebSession,
             is RedditChatWebTokenResult.Failed,
@@ -223,6 +225,18 @@ internal class RedditChatMatrixLiveReader(
                 return@withContext failed(DirectChatLiveFailureKind.TRANSPORT)
         }
 
+        // SECLEAD06_THE_PEER_IS_BOUND_BY_ITS_ACCOUNT_ID_V1: the participant's own Matrix user; the
+        // room is the one shared with it, and only its messages are shown under its name.
+        val peerUserId = when (val peer = participantIds.matrixUserIdOf(account, participant)) {
+            is RedditChatParticipantIdResult.Found -> peer.matrixUserId
+            RedditChatParticipantIdResult.NotFound -> return@withContext failed(DirectChatLiveFailureKind.ROOM)
+            RedditChatParticipantIdResult.Session -> return@withContext failed(DirectChatLiveFailureKind.SESSION)
+            RedditChatParticipantIdResult.Transport -> return@withContext failed(DirectChatLiveFailureKind.TRANSPORT)
+            is RedditChatParticipantIdResult.Http ->
+                return@withContext failed(DirectChatLiveFailureKind.HTTP, peer.statusCode)
+            RedditChatParticipantIdResult.Protocol -> return@withContext failed(DirectChatLiveFailureKind.PROTOCOL)
+        }
+
         val cachedRoomId = sessionCache.roomFor(
             token = token,
             providerAccountId = redditIdentity.providerAccountId,
@@ -232,7 +246,7 @@ internal class RedditChatMatrixLiveReader(
             val resolution = resolveDirectRoom(
                 token = token,
                 ownUserId = matrixUserId,
-                participantUsername = participant,
+                peerMatrixUserId = peerUserId,
             )
         ) {
             is MatrixRoomResolution.Found -> resolution.roomId.also { resolvedRoom ->
@@ -270,6 +284,7 @@ internal class RedditChatMatrixLiveReader(
                     ownUserId = matrixUserId,
                     ownUsername = redditIdentity.username,
                     participantUsername = participant,
+                    peerUserId = peerUserId,
                 )
             ) {
                 is MatrixSyncResult.Projected -> {
@@ -331,6 +346,7 @@ internal class RedditChatMatrixLiveReader(
                     ownUserId = matrixUserId,
                     ownUsername = redditIdentity.username,
                     participantUsername = participant,
+                    peerUserId = peerUserId,
                 )
             ) {
                 is MatrixSyncResult.Projected -> {
@@ -369,6 +385,7 @@ internal class RedditChatMatrixLiveReader(
                             ownUserId = matrixUserId,
                             ownUsername = redditIdentity.username,
                             participantUsername = participant,
+                            peerUserId = peerUserId,
                         )
                         if (gapMessages.isNotEmpty()) onMessages(gapMessages)
                         val gapRedactions = redditChatMatrixTimelineRedactions(gap, matrixUserId)
@@ -413,6 +430,7 @@ internal class RedditChatMatrixLiveReader(
         ownUserId: String,
         ownUsername: String,
         participantUsername: String,
+        peerUserId: String,
     ): MatrixSyncResult {
         val query = linkedMapOf(
             "timeout" to timeoutMs.toString(),
@@ -437,6 +455,7 @@ internal class RedditChatMatrixLiveReader(
                     ownUserId = ownUserId,
                     ownUsername = ownUsername,
                     participantUsername = participantUsername,
+                    peerUserId = peerUserId,
                     json = json,
                 ) ?: return MatrixSyncResult.ProtocolFailure
                 val ephemeral = projection.ephemeral
@@ -529,7 +548,7 @@ internal class RedditChatMatrixLiveReader(
     private suspend fun resolveDirectRoom(
         token: String,
         ownUserId: String,
-        participantUsername: String,
+        peerMatrixUserId: String,
     ): MatrixRoomResolution {
         val filter = REDDIT_CHAT_MATRIX_ROOM_DISCOVERY_FILTER
         val result = matrixGet(
@@ -560,7 +579,7 @@ internal class RedditChatMatrixLiveReader(
                 roomContainsDirectParticipants(
                     room = roomElement.objectOrNull ?: return@mapNotNull null,
                     ownUserId = ownUserId,
-                    participantUsername = participantUsername,
+                    peerMatrixUserId = peerMatrixUserId,
                 )
             ) {
                 candidateRoomId
@@ -595,7 +614,7 @@ internal class RedditChatMatrixLiveReader(
                             events = memberRoot["chunk"] as? JsonArray
                                 ?: JsonArray(emptyList()),
                             ownUserId = ownUserId,
-                            participantUsername = participantUsername,
+                            peerMatrixUserId = peerMatrixUserId,
                         )
                     ) {
                         fallbackMatches += candidateRoomId
@@ -616,7 +635,7 @@ internal class RedditChatMatrixLiveReader(
     private fun roomContainsDirectParticipants(
         room: JsonObject,
         ownUserId: String,
-        participantUsername: String,
+        peerMatrixUserId: String,
     ): Boolean {
         val events = mutableListOf<JsonElement>()
         room["state"]?.objectOrNull?.get("events")?.arrayOrNull?.let(events::addAll)
@@ -624,35 +643,16 @@ internal class RedditChatMatrixLiveReader(
         return memberEventsMatchDirectParticipants(
             events = JsonArray(events),
             ownUserId = ownUserId,
-            participantUsername = participantUsername,
+            peerMatrixUserId = peerMatrixUserId,
         )
     }
 
+    // SECLEAD06_THE_PEER_IS_BOUND_BY_ITS_ACCOUNT_ID_V1: by user id, never by displayname.
     private fun memberEventsMatchDirectParticipants(
         events: JsonArray,
         ownUserId: String,
-        participantUsername: String,
-    ): Boolean {
-        val joinedMembers = linkedMapOf<String, String?>()
-        events.forEach { element ->
-            val event = element as? JsonObject ?: return@forEach
-            if (event["type"]?.primitiveOrNull?.contentOrNull != "m.room.member") return@forEach
-            val content = event["content"] as? JsonObject ?: return@forEach
-            val stateKey = event["state_key"]?.primitiveOrNull?.contentOrNull ?: return@forEach
-            val membership = content["membership"]?.primitiveOrNull?.contentOrNull
-            if (membership == "join") {
-                joinedMembers[stateKey] = content["displayname"]?.primitiveOrNull?.contentOrNull
-            } else {
-                joinedMembers.remove(stateKey)
-            }
-        }
-        val ownJoined = ownUserId in joinedMembers
-        val participantJoined = joinedMembers.any { (userId, displayName) ->
-            userId != ownUserId &&
-                displayName?.equals(participantUsername, ignoreCase = true) == true
-        }
-        return ownJoined && participantJoined && joinedMembers.size == 2
-    }
+        peerMatrixUserId: String,
+    ): Boolean = directRoomMembersAre(events, ownUserId, peerMatrixUserId)
 
     private suspend fun matrixGet(
         token: String,
@@ -826,6 +826,7 @@ internal fun redditChatMatrixLiveSyncProjection(
     ownUserId: String,
     ownUsername: String,
     participantUsername: String,
+    peerUserId: String,
     json: Json = SubshellNetworkJson.providerJson,
 ): RedditChatMatrixLiveSyncProjection? {
     val root = runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull()
@@ -863,6 +864,7 @@ internal fun redditChatMatrixLiveSyncProjection(
         ownUserId = ownUserId,
         ownUsername = ownUsername,
         participantUsername = participantUsername,
+        peerUserId = peerUserId,
     )
     val redactions = redditChatMatrixTimelineRedactions(events = events, ownUserId = ownUserId)
     val timelineRelations = redditChatMatrixTimelineRelationObservations(
@@ -892,6 +894,7 @@ internal fun redditChatMatrixTimelineMessages(
     ownUserId: String,
     ownUsername: String,
     participantUsername: String,
+    peerUserId: String,
 ): List<MessageBubble> =
     events
         .mapNotNull { element ->
@@ -901,6 +904,7 @@ internal fun redditChatMatrixTimelineMessages(
                     ownUserId = ownUserId,
                     ownUsername = ownUsername,
                     participantUsername = participantUsername,
+                    peerUserId = peerUserId,
                 )
             }.getOrNull()
         }
@@ -1222,6 +1226,7 @@ private fun redditChatMatrixLiveMessageBubble(
     ownUserId: String,
     ownUsername: String,
     participantUsername: String,
+    peerUserId: String,
 ): MessageBubble? {
     val event = element as? JsonObject ?: return null
     if (event["type"]?.primitiveOrNull?.contentOrNull != "m.room.message") return null
@@ -1246,6 +1251,9 @@ private fun redditChatMatrixLiveMessageBubble(
     } ?: return null
 
     val outgoing = senderUserId == ownUserId
+    // SECLEAD06_THE_PEER_IS_BOUND_BY_ITS_ACCOUNT_ID_V1: a message from anyone else in the room is
+    // not the participant's and is never shown under the participant's name.
+    if (!outgoing && !senderUserId.equals(peerUserId, ignoreCase = true)) return null
     val createdEpochSeconds = event["origin_server_ts"]
         ?.primitiveOrNull
         ?.longOrNull

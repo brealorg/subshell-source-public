@@ -8,12 +8,15 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.util.Base64
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import io.github.brealorg.subshell.bestEffort
 import java.security.MessageDigest
 import java.util.UUID
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 import io.github.brealorg.subshell.MainActivity
 import io.github.brealorg.subshell.applock.AppLockSettingsStore
 import io.github.brealorg.subshell.applock.hidesNotificationContent
@@ -273,7 +276,9 @@ internal object InboxNotificationCenter {
         ensureChannel(appContext)
         val manager = NotificationManagerCompat.from(appContext)
         // ISSUE38_APP_LOCK_V1
-        val hideContent = AppLockSettingsStore.read(appContext).hidesNotificationContent
+        val appLock = AppLockSettingsStore.read(appContext)
+        val hideContent = appLock.hidesNotificationContent
+        val appLockEnabled = appLock.enabled
         var postedCount = 0
 
         events.forEach { event ->
@@ -374,8 +379,10 @@ internal object InboxNotificationCenter {
                         },
                         notificationId = notificationId,
                     )
-                    ConversationReplyTargets.put(appContext, target)
-                    builder.addAction(conversationReplyAction(appContext, target))
+                    conversationReplyActionOrNull(appContext, target, appLockEnabled)?.let { action ->
+                        ConversationReplyTargets.put(appContext, target)
+                        builder.addAction(action)
+                    }
                 }
             }
 
@@ -1003,6 +1010,7 @@ internal object NotificationLaunchKey {
      */
     private const val CURRENT_NAME = "launch_key_v2"
     private const val RETIRED_NAME = "launch_key_v1"
+    private const val SEAL_ALGORITHM = "HmacSHA256"
 
     fun value(context: Context): String = synchronized(this) {
         val preferences = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
@@ -1017,6 +1025,29 @@ internal object NotificationLaunchKey {
             MessageDigest.isEqual(
                 candidate.toByteArray(Charsets.UTF_8),
                 value(context).toByteArray(Charsets.UTF_8),
+            )
+
+    /**
+     * SECLEAD01_A_SEAL_PROVES_SUBSHELL_ASKED_V1 (security audit run 1, leads 1, 3, 4): Glance's
+     * lazy-list click template is a mutable PendingIntent under Subshell's identity that the
+     * widget host holds, so a host can reach any non-exported component of Subshell with extras
+     * it chose. A component that acts on its extras therefore takes a seal of them, made here
+     * from this key (HMAC-SHA256, one [purpose] per use), and refuses an intent without it.
+     * The key never leaves the process; a seal says nothing about it.
+     */
+    fun seal(context: Context, purpose: String, vararg parts: String): String {
+        val mac = Mac.getInstance(SEAL_ALGORITHM)
+        mac.init(SecretKeySpec(value(context).toByteArray(Charsets.UTF_8), SEAL_ALGORITHM))
+        val message = (listOf(purpose) + parts).joinToString(separator = "\u0000")
+        val signed = mac.doFinal(message.toByteArray(Charsets.UTF_8))
+        return Base64.encodeToString(signed, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+    }
+
+    fun sealMatches(context: Context, candidate: String?, purpose: String, vararg parts: String): Boolean =
+        candidate != null &&
+            MessageDigest.isEqual(
+                candidate.toByteArray(Charsets.UTF_8),
+                seal(context, purpose, *parts).toByteArray(Charsets.UTF_8),
             )
 }
 
