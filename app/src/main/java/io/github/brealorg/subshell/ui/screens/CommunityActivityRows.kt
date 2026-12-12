@@ -103,12 +103,15 @@ internal fun rememberCommunityActivityGroups(
             entries = entries,
             readPostIds = readPostIds,
             openedCommentId = state.activeFeedPostRoute?.focusedCommentId,
+            openedPostId = state.activeFeedPostRoute?.postId,
         )
         val readIds = readNow.map { it.thingId }
         LaunchedEffect(account, readIds) {
             if (readNow.isEmpty()) return@LaunchedEffect
-            val (comments, posts) = readNow.partition { it.stream == CommunityStream.COMMENTS }
-            // A comment opened from its notification: its notification goes too.
+            val (comments, posts) = readNow.partition {
+                it.stream == CommunityStream.COMMENTS || it.stream == CommunityStream.FOLLOWED
+            }
+            // A comment or followed post opened from its notification: its notification goes too.
             markCommunityActivityRead(context, account, comments)
             if (posts.isNotEmpty()) {
                 withContext(Dispatchers.IO) {
@@ -154,6 +157,15 @@ internal fun communityActivityTitle(group: CommunityActivityGroup, communityLabe
             communityLabel,
             "u/${group.entries.first().author}",
         )
+        // FOLLOWTHREAD01_ONE_ROW_PER_FOLLOWED_POST_V1
+        CommunityStream.FOLLOWED -> group.entries.first().let { entry ->
+            val count = entry.count ?: 1
+            if (entry.nsfw) {
+                pluralStringResource(R.plurals.followed_new_comments_nsfw, count, count)
+            } else {
+                pluralStringResource(R.plurals.followed_new_comments_in, count, count, entry.title)
+            }
+        }
     }
 
 /** What a row or a sheet line says about one entry: the notification's rules (no NSFW title). */
@@ -175,6 +187,11 @@ internal fun communityActivityEntryText(entry: CommunityActivityEntry, withAutho
     CommunityStream.COMMENTS -> when {
         entry.nsfw -> stringResource(R.string.notif_community_nsfw_comment_text_hidden)
         else -> stringResource(R.string.notif_community_comment_by_on, "u/${entry.author}", entry.title, entry.excerpt.orEmpty())
+    }
+    // The title names the post; here its community and the newest comment, when one is known.
+    CommunityStream.FOLLOWED -> {
+        val place = io.github.brealorg.subshell.communityposts.postPlaceLabel(entry.community)
+        if (entry.nsfw || entry.excerpt.isNullOrBlank()) place else "$place · u/${entry.author}: ${entry.excerpt}"
     }
 }
 

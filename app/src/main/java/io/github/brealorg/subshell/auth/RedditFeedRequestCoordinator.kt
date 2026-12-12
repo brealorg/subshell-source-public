@@ -12,6 +12,8 @@ import io.github.brealorg.subshell.data.auth.AuthenticatedRedditFeedUpdater
 import io.github.brealorg.subshell.data.auth.authenticatedRedditFeedQueryKey
 import io.github.brealorg.subshell.data.error.FailureDetails
 import io.github.brealorg.subshell.data.error.LocalFailureKind
+import io.github.brealorg.subshell.offline.OfflineCopyDisplay
+import io.github.brealorg.subshell.offline.offlineSourceKeyOrNull
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -37,6 +39,7 @@ internal class RedditFeedRequestCoordinator(
         RepositoryLoadOperation,
         AuthenticatedRedditFeedUpdateResult.Failed,
     ) -> Unit = { _, _ -> },
+    private val offlineCopies: OfflineCopyDisplay? = null,
 ) {
     private val mutableUiState = MutableStateFlow(initialState)
     private var activeJob: Job? = null
@@ -112,6 +115,18 @@ internal class RedditFeedRequestCoordinator(
                     ),
                 )
             }
+            // OFFLINENIGHT04_A_FEED_WITHOUT_A_NETWORK_SHOWS_ITS_COPY_V1: before the state says the
+            // read ended, so an empty feed never says it is empty first. The copy belongs to the
+            // feed, not to the request that is current.
+            // OFFLINEREVIEW01_A_FAILED_LOAD_MORE_KEEPS_THE_FEED_V1: a load-more that fails leaves
+            // the feed the reader is in (and its place) alone; only a refresh brings the copy.
+            if (operation != RepositoryLoadOperation.APPEND || result !is AuthenticatedRedditFeedUpdateResult.Failed) offlineCopies?.ended(
+                accountStableId = accountStableId,
+                sourceKey = target.offlineSourceKeyOrNull(),
+                feed = queryKey,
+                failure = (result as? AuthenticatedRedditFeedUpdateResult.Failed)?.details,
+                failed = result is AuthenticatedRedditFeedUpdateResult.Failed,
+            )
             if (!isCurrent(requestId, accountStableId, queryKey)) return@launch
 
             mutableUiState.value = when (result) {

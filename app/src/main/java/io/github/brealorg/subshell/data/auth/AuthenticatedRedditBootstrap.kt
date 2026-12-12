@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.data.auth
 
+import io.github.brealorg.subshell.data.account.LiveCommentsRead
 import io.github.brealorg.subshell.data.RepositoryLoadOperation
 import io.github.brealorg.subshell.data.RepositoryPageRequest
 import io.github.brealorg.subshell.data.RepositoryQueryKey
@@ -323,6 +324,13 @@ internal interface AuthenticatedRedditCommentLoader {
         postId: String,
         transform: (List<Comment>) -> List<Comment>?,
     ) = Unit
+
+    /** FOLLOWTHREAD02: the thread's newest comments, flat and unmerged; reads only. */
+    suspend fun readLiveComments(accountStableId: String, postId: String, communityName: String): LiveCommentsRead =
+        LiveCommentsRead.Failed(rateLimited = false)
+
+    /** FOLLOWTHREAD02: folds [comments] into the stored New thread, which the screen follows. */
+    suspend fun mergeLiveComments(accountStableId: String, postId: String, comments: List<Comment>): Boolean = false
 
     // COMPOSER11_MEDIA_COMMENT_READ_BACK_V1: the current body of one comment
     // (media resolved), or null when it cannot be read.

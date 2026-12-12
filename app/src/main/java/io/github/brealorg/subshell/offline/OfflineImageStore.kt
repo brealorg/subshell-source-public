@@ -67,6 +67,13 @@ internal class OfflineImageStore(
         }
     }
 
+    /** OFFLINENIGHT02: the picture of a post no offline copy keeps any more. */
+    fun remove(uri: String): Unit = synchronized(lock) {
+        val file = fileFor(uri)
+        val length = file.length()
+        if (file.delete()) folder.totalBytes = folder.totalBytes?.minus(length)
+    }
+
     fun sizeBytes(): Long = synchronized(lock) { files().sumOf(File::length).also { folder.totalBytes = it } }
 
     fun clear() = synchronized(lock) {

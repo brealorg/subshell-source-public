@@ -61,6 +61,11 @@ internal enum class SettingsDestination(
         descriptionRes = R.string.settings_destination_video_description,
         legacySections = setOf("Video"),
     ),
+    // OFFLINENIGHT04_WHAT_IS_SAVED_IS_ONE_PAGE_V1: opened from Media & links › Storage.
+    OFFLINE_READING(
+        titleRes = R.string.offline_reading_title,
+        descriptionRes = R.string.offline_reading_row,
+    ),
     COMMENTS(
         titleRes = R.string.settings_destination_comments_notifications_title,
         descriptionRes = R.string.settings_destination_comment_behaviour_actions_and_inbox_alerts_description,
@@ -209,7 +214,8 @@ internal fun settingsSectionTitle(
 // SETTINGSREVIEW02_A_RESTORED_SUBPAGE_KNOWS_ITS_PARENT_V1: a page opened straight (fold/unfold,
 // a link, the other pane) has no page it came from; Back goes to the page that holds its row.
 internal fun settingsDestinationParent(destination: SettingsDestination): SettingsDestination = when (destination) {
-    SettingsDestination.VIDEO -> SettingsDestination.MEDIA
+    SettingsDestination.VIDEO,
+    SettingsDestination.OFFLINE_READING -> SettingsDestination.MEDIA
     SettingsDestination.CONTENT_FILTERS,
     SettingsDestination.SENSITIVE_MEDIA_LAB -> SettingsDestination.FEEDS
     SettingsDestination.NOTIFICATION_TYPES,
@@ -227,6 +233,7 @@ internal fun settingsDestinationBackTarget(
     SettingsDestination.CONTENT_FILTERS,
     SettingsDestination.SENSITIVE_MEDIA_LAB,
     SettingsDestination.VIDEO,
+    SettingsDestination.OFFLINE_READING,
     SettingsDestination.BACKUP,
     SettingsDestination.UPDATES -> returnDestination
     SettingsDestination.ABOUT -> SettingsDestination.ROOT

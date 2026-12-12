@@ -766,6 +766,7 @@ private fun BackupsPage(
         repository::setModeratorSavedResponsesBackupEnabled,
     )
     PrivacyBackupSwitch(stringResource(R.string.all_private_notes_tags), repository::userTagsBackupEnabled, repository::setUserTagsBackupEnabled)
+    PrivacyBackupSwitch(stringResource(R.string.saved_backup_title), repository::savedLibraryBackupEnabled, repository::setSavedLibraryBackupEnabled)
 }
 
 @Composable

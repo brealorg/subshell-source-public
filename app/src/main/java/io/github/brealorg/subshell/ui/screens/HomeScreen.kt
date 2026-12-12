@@ -1,5 +1,9 @@
 package io.github.brealorg.subshell.ui.screens
 
+import io.github.brealorg.subshell.offline.withOfflineCopy
+import io.github.brealorg.subshell.ui.components.OfflineCopyRow
+import io.github.brealorg.subshell.ui.components.StartOfflineCopyAtTheTop
+import io.github.brealorg.subshell.ui.components.offlineCopyShownFor
 import io.github.brealorg.subshell.ui.app.CommunityMuteClockEffect
 import io.github.brealorg.subshell.R
 import androidx.compose.ui.res.stringResource
@@ -212,7 +216,9 @@ fun HomeScreen(
     // the landing the stored page is still being read; until then Home says
     // it is loading instead of "No cached Reddit posts" with a Refresh button.
     val storedFeedRead = state.postPagingStoreRead(pagingKey)
-    val allPosts = pagingSnapshot.items
+    // OFFLINENIGHT04_A_FEED_WITHOUT_A_NETWORK_SHOWS_ITS_COPY_V1
+    val offlineCopy = offlineCopyShownFor(pagingKey).takeIf { authenticatedRedditFeed }
+    val allPosts = remember(pagingSnapshot.items, offlineCopy) { pagingSnapshot.items.withOfflineCopy(offlineCopy) }
     // FEEDS04_DERIVED_ID_SET_READS_V1: the id lists are read inside
     // derivedStateOf instead of being copied as remember keys on every
     // recomposition (readPostIds can hold thousands).
@@ -460,10 +466,13 @@ fun HomeScreen(
             authenticatedHomeWithoutSubscriptions ||
             (!authenticatedLandingPending && liveFeedSettled)
     }
+    // OFFLINENIGHT07_THE_COPY_ROW_IS_THE_ONLY_WORD_ON_A_FAILED_REFRESH_V1: the row over the copy already
+    // says there is no connection; a refresh tray beside it said the same twice. Load-more failures still show.
     val degradedFeedErrorPresentation = if (
         liveReadFailure != null &&
         showLiveReadError &&
-        visiblePosts.isNotEmpty()
+        visiblePosts.isNotEmpty() &&
+        (offlineCopy == null || activeRedditFeedState.failedOperation == RepositoryLoadOperation.APPEND)
     ) {
         if (activeRedditFeedState.failedOperation == RepositoryLoadOperation.APPEND) {
             redditFeedAppendErrorPresentation(
@@ -539,9 +548,11 @@ fun HomeScreen(
         showLiveReadError,
         showLivePagingStatus,
         filteredSummaryVisible,
+        offlineCopy != null,
     ) {
         buildList {
             if (state.feedPreviewState == FeedPreviewState.OFFLINE) add("offline-banner")
+            if (offlineCopy != null) add("offline-copy")
             if (showLiveReadError && visiblePosts.isEmpty()) add("reddit-read-error")
             when (state.feedPreviewState) {
                 FeedPreviewState.LOADING -> repeat(4) { index -> add("skeleton-$index") }
@@ -584,6 +595,7 @@ fun HomeScreen(
             if (filteredRevealed) emptyList() else listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String }
         }.collect { keys -> keys.forEach { key -> accountSeenPostIds.addAll(currentAccountRowPostIds[key] ?: listOf(key)) } }
     }
+    StartOfflineCopyAtTheTop(pagingKey, offlineCopy, listState)
     val captureCurrentScroll = {
         captureFeedScrollAnchor(
             state = state,
@@ -778,6 +790,10 @@ fun HomeScreen(
                         },
                     )
                 }
+            }
+
+            if (offlineCopy != null) {
+                item(key = "offline-copy") { OfflineCopyRow(offlineCopy) }
             }
 
             if (

@@ -1,5 +1,9 @@
 package io.github.brealorg.subshell.ui.screens
 
+import io.github.brealorg.subshell.offline.withOfflineCopy
+import io.github.brealorg.subshell.ui.components.OfflineCopyRow
+import io.github.brealorg.subshell.ui.components.StartOfflineCopyAtTheTop
+import io.github.brealorg.subshell.ui.components.offlineCopyShownFor
 import io.github.brealorg.subshell.data.account.membershipFlowBusyFor
 import io.github.brealorg.subshell.R
 import androidx.compose.ui.res.stringResource
@@ -551,7 +555,9 @@ fun CommunityScreen(
     // ISSUE257_HOME_SAYS_LOADING_UNTIL_ITS_STORE_IS_READ_V1: as on Home, a feed
     // whose stored page is still being read says it is loading.
     val storedFeedRead = state.postPagingStoreRead(pagingKey)
-    val allPosts = pagingSnapshot.items
+    // OFFLINENIGHT04_A_FEED_WITHOUT_A_NETWORK_SHOWS_ITS_COPY_V1
+    val offlineCopy = offlineCopyShownFor(pagingKey).takeIf { authenticatedRedditFeed && !mute01a3HidePosts }
+    val allPosts = remember(pagingSnapshot.items, offlineCopy) { pagingSnapshot.items.withOfflineCopy(offlineCopy) }
     // CONTENTFILTER04_FILTERED_SUMMARY_V1
     // CONTENTFILTER06_REVEAL_KEYED_ON_ACCOUNT_V1
     var filteredRevealed by rememberSaveable(state.activeAccountId, community.name) { mutableStateOf(false) }
@@ -682,10 +688,13 @@ fun CommunityScreen(
             }
         }
     }
+    // OFFLINENIGHT07_THE_COPY_ROW_IS_THE_ONLY_WORD_ON_A_FAILED_REFRESH_V1: the row over the copy already
+    // says there is no connection; a refresh tray beside it said the same twice. Load-more failures still show.
     val degradedCommunityFeedPresentation = if (
         authenticatedRedditFeed &&
         communityReadFailure != null &&
-        visiblePosts.isNotEmpty()
+        visiblePosts.isNotEmpty() &&
+        (offlineCopy == null || activeRedditFeedState.failedOperation == RepositoryLoadOperation.APPEND)
     ) {
         if (activeRedditFeedState.failedOperation == RepositoryLoadOperation.APPEND) {
             redditFeedAppendErrorPresentation(
@@ -781,6 +790,7 @@ fun CommunityScreen(
         showLivePagingStatus,
         filteredSummaryVisible,
         mute01a3HidePosts,
+        offlineCopy != null,
     ) {
         buildList {
             if (showContextHeader) add("context-header")
@@ -790,6 +800,7 @@ fun CommunityScreen(
                 return@buildList
             }
             add("sort")
+            if (offlineCopy != null) add("offline-copy")
             if (pinnedHighlights.isNotEmpty()) add("community-highlights")
             if (filteredSummaryVisible) add("filtered-summary")
             if (visiblePosts.isEmpty()) {
@@ -811,6 +822,7 @@ fun CommunityScreen(
         ),
         itemKeys = feedItemKeys,
     )
+    StartOfflineCopyAtTheTop(pagingKey, offlineCopy, listState)
     val captureCurrentScroll = {
         captureFeedScrollAnchor(
             state = state,
@@ -1466,6 +1478,10 @@ fun CommunityScreen(
                             // ISSUE234_LAYOUT_CHOICE_BESIDE_THE_FEED_V1
                             PostLayoutMenuButton(state)
                         }
+                    }
+
+                    if (offlineCopy != null) {
+                        item("offline-copy") { OfflineCopyRow(offlineCopy) }
                     }
 
                     // ISSUE230_PINNED_POSTS_FIRST_V1

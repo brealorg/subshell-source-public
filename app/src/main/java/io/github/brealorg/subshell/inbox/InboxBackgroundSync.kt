@@ -725,7 +725,7 @@ private suspend fun InboxBackgroundSyncWorker.checkPostMentions(
         username = username,
         load = { after -> loader.loadPostMentions(account, username, after) },
         notifyEnabled = postMentionsEnabled(applicationContext),
-        hiddenAuthor = { mentionHiddenAuthor(runtime, account) },
+        hiddenAuthor = { mentionHiddenAuthor(applicationContext, runtime, account) },
         seenStore = PostMentionSeenStore(applicationContext),
         mutedNames = activeMutedCommunityNames(applicationContext, account, now),
         nowEpochMillis = now,
@@ -744,12 +744,13 @@ private suspend fun InboxBackgroundSyncWorker.checkPostMentions(
  * for one community applies in that community, as in the feed. A blocked list that cannot be read
  * leaves only the filters.
  */
-private suspend fun InboxBackgroundSyncWorker.mentionHiddenAuthor(
+internal suspend fun mentionHiddenAuthor(
+    context: Context,
     runtime: io.github.brealorg.subshell.auth.AuthApplicationRuntime,
     account: String,
 ): (Post) -> Boolean {
     val filters = runCatching {
-        val preferences = SealedKeysPreferences.of(applicationContext)
+        val preferences = SealedKeysPreferences.of(context.applicationContext)
         ContentFilters.fromStorageMap(
             CONTENT_FILTER_STORAGE_KEYS.associateWith { key -> preferences.freeTextPreference(key) },
         )

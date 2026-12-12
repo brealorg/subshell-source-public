@@ -1236,7 +1236,6 @@
     <string name="set_done">Listo</string>
     <string name="set_avatar_for_u">Avatar de u/%1$s</string>
     <string name="set_export_your_reddit_data">Exportar tus datos de Reddit</string>
-    <string name="set_saved_for_offline">Guardado sin conexión</string>
     <string name="set_vote_and_reply_buttons_the_side_menu">Los botones de votar y responder, el menú lateral y el botón Crear van de ese lado, donde está tu pulgar.</string>
     <string name="set_wallpaper_colours_instead_of_subshell_orange">Colores del fondo de pantalla en vez del naranja de subshell</string>
     <string name="set_1_2k">1.2k</string>
@@ -1267,7 +1266,7 @@
     <string name="set_swipe_left">Deslizar a la izquierda</string>
     <string name="set_swipe_right">Deslizar a la derecha</string>
     <string name="set_swipe_distance">Distancia de deslizamiento</string>
-    <string name="set_how_far_to_swipe_before_the_action_runs">Cuánto hay que deslizar una publicación o un comentario antes de que se ejecute su acción. Un deslizamiento rápido siempre funciona.</string>
+    <string name="set_how_far_to_swipe_before_the_action_runs">Cuánto hay que deslizar una publicación o un comentario antes de que se ejecute su acción. Solo cuenta la distancia, no la velocidad.</string>
     <string name="swipe_distance_short">Corta</string>
     <string name="swipe_distance_standard">Estándar</string>
     <string name="swipe_distance_long">Larga</string>
@@ -2453,7 +2452,6 @@
     <string name="all_saved_votes_your_posts_and_comments_communities">Guardados, votos, tus publicaciones y comentarios, comunidades y mensajes, en un ZIP en Descargas</string>
     <string name="all_waiting_for_a_connection">Esperando conexión…</string>
     <string name="all_checking_saved_images">Verificando imágenes guardadas…</string>
-    <string name="all_no_images_saved_use_save_for_offline">No hay imágenes guardadas. Usa Guardar para leer sin conexión en el menú de Inicio.</string>
     <string name="all_couldn_t_load_more_profile_posts">No se pudieron cargar más publicaciones del perfil</string>
     <string name="all_couldn_t_refresh_posts">No se pudieron actualizar las publicaciones</string>
     <string name="all_blocking">Bloqueando…</string>
@@ -3817,7 +3815,6 @@
         <item quantity="other">Cambiarán %1$d ajustes.</item>
     </plurals>
     <string name="backup_date_version">%1$s · subshell %2$s</string>
-    <string name="set_offline_images_saved">%1$s de imágenes guardadas para leer sin conexión</string>
     <string name="feed_listing_empty">%1$s regresó una lista vacía. Prueba otro orden o período.</string>
     <string name="onb_domains_selected">%1$d de %2$d dominios de Reddit compatibles están seleccionados.</string>
     <string name="update_notification_fixes_it">%1$s lo soluciona</string>
@@ -4321,6 +4318,38 @@
         <item quantity="many">%1$d de publicaciones en %2$s te mencionan</item>
         <item quantity="other">%1$d publicaciones en %2$s te mencionan</item>
     </plurals>
+    <string name="sw_followed_posts">Publicaciones que sigues</string>
+    <string name="sw_followed_posts_description">Comentarios nuevos en las publicaciones que sigues, estén o no activadas las Notificaciones de la Bandeja de entrada. Si lo desactivas, siguen apareciendo en Bandeja › Actividad.</string>
+    <string name="notif_followed_posts">Publicaciones que sigues</string>
+    <string name="notif_channel_followed_posts_description">Comentarios nuevos en las publicaciones que sigues</string>
+    <string name="notif_followed_posts_new_comments">Comentarios nuevos en publicaciones que sigues</string>
+    <string name="notif_stop_following">Dejar de seguir</string>
+    <string name="followed_posts">Publicaciones</string>
+    <string name="followed_people">Personas</string>
+    <string name="followed_post_stopped_locked">Bloqueada, ya no se revisa</string>
+    <string name="followed_post_stopped_archived">Archivada, ya no se revisa</string>
+    <string name="followed_post_stopped_removed">Eliminada, ya no se revisa</string>
+    <string name="followed_post_stopped_quiet">Sin actividad durante 7 días, ya no se revisa</string>
+    <string name="followed_post_stopped_limit">No se revisa: subshell revisa %1$d publicaciones a la vez</string>
+    <string name="followed_post_notice_title">Siguiendo esta publicación</string>
+    <string name="followed_post_notice_detail">Los comentarios nuevos aparecen en Bandeja › Actividad y como notificación.</string>
+    <string name="followed_post_notice_activity_only">Los comentarios nuevos aparecen en Bandeja › Actividad.</string>
+    <string name="followed_post_notice_limit">subshell revisa %1$d publicaciones a la vez, así que ya no revisa “%2$s”.</string>
+    <plurals name="followed_new_comments">
+        <item quantity="one">%1$d comentario nuevo</item>
+        <item quantity="many">%1$d de comentarios nuevos</item>
+        <item quantity="other">%1$d comentarios nuevos</item>
+    </plurals>
+    <plurals name="followed_new_comments_in">
+        <item quantity="one">%1$d comentario nuevo en %2$s</item>
+        <item quantity="many">%1$d de comentarios nuevos en %2$s</item>
+        <item quantity="other">%1$d comentarios nuevos en %2$s</item>
+    </plurals>
+    <plurals name="followed_new_comments_nsfw">
+        <item quantity="one">%1$d comentario nuevo en una publicación NSFW</item>
+        <item quantity="many">%1$d de comentarios nuevos en una publicación NSFW</item>
+        <item quantity="other">%1$d comentarios nuevos en una publicación NSFW</item>
+    </plurals>
     <!-- FEEDFILTER01: Settings › Content filters, account filter -->
     <string name="set_account_filter">Filtrar cuentas en Todo y Popular</string>
     <string name="set_account_filter_description">Oculta publicaciones de cuentas nuevas o con poco karma. Tus comunidades, las personas que sigues y los moderadores siempre se muestran.</string>
@@ -4332,4 +4361,108 @@
     <string name="set_account_no_visible_comments_description">Una cuenta que no muestra comentarios y tiene menos de 1000 de karma de comentarios. Revisa a cada autor así una vez al día.</string>
     <string name="set_account_in_comments">También en los comentarios</string>
     <string name="set_account_in_comments_description">Contrae los comentarios de estas cuentas en todos los hilos fuera de tus comunidades, sin importar desde dónde los abras. Las respuestas a ti siempre se muestran. Toca uno para leerlo. Aquí no se revisan los perfiles ocultos.</string>
+    <plurals name="saved_search_items">
+        <item quantity="one">Buscar en %1$d elemento guardado</item>
+        <item quantity="many">Buscar en %1$d elementos guardados</item>
+        <item quantity="other">Buscar en %1$d elementos guardados</item>
+    </plurals>
+    <plurals name="saved_items">
+        <item quantity="one">%1$d elemento</item>
+        <item quantity="many">%1$d elementos</item>
+        <item quantity="other">%1$d elementos</item>
+    </plurals>
+    <string name="saved_search_not_complete">Aún no se ha leído toda tu lista de Reddit. Esto busca en lo que ha llegado hasta ahora.</string>
+    <string name="saved_all_folders">Todo</string>
+    <string name="saved_new_folder">Nueva carpeta</string>
+    <string name="saved_rename_folder">Cambiar nombre de la carpeta</string>
+    <string name="saved_folder_name">Nombre de la carpeta</string>
+    <string name="saved_folder_name_taken">Ya tienes una carpeta con este nombre.</string>
+    <string name="saved_folder_options">Opciones de la carpeta</string>
+    <string name="saved_delete_folder_title">¿Eliminar “%1$s”?</string>
+    <string name="saved_delete_folder_text">Solo se elimina la carpeta. Todo lo que contiene sigue guardado.</string>
+    <string name="saved_add_to_folder">Agregar a carpeta</string>
+    <string name="saved_folders_are_local">Reddit no ve tus carpetas. Se quedan en este teléfono, y en tus copias de seguridad si lo activas.</string>
+    <string name="saved_backup_title">Guardados y carpetas</string>
+    <string name="saved_backup_description">Tus carpetas, y el título y el enlace de lo que guardaste. No el texto ni las imágenes.</string>
+    <string name="saved_backup_notice_on">Los guardados y las carpetas se incluirán en la copia de seguridad</string>
+    <string name="saved_backup_notice_off">Los guardados y las carpetas no se incluyen</string>
+    <string name="saved_backup_preview_title">Carpetas de guardados y lo que contienen · datos sensibles</string>
+    <string name="saved_from_backup">De una copia de seguridad: solo título y enlace</string>
+    <string name="saved_deleted_on_reddit">Eliminado en Reddit</string>
+    <string name="saved_not_listed_by_reddit">No está en tu lista de Reddit ahora</string>
+    <string name="saved_nothing_found">No se encontró nada</string>
+    <string name="saved_nothing_found_text">Ninguna publicación ni comentario guardado coincide.</string>
+    <string name="saved_folder_empty">Esta carpeta está vacía</string>
+    <string name="saved_folder_empty_text">Elige “Agregar a carpeta” en el menú de algo que guardaste.</string>
+    <string name="saved_notice_saved">Guardado</string>
+    <string name="saved_notice_saved_text">Puedes ponerlo en una de tus carpetas.</string>
+    <string name="saved_notice_removed">Se quitó de guardados</string>
+    <string name="saved_notice_removed_text">Deshacer lo guarda de nuevo, en las mismas carpetas.</string>
+    <string name="thread_live">En vivo</string>
+    <string name="thread_live_turn_off">Desactivar En vivo</string>
+    <string name="thread_live_description">Comentarios nuevos a medida que llegan</string>
+    <string name="thread_live_stopped">En vivo está desactivado</string>
+    <string name="thread_live_stopped_rate_limit">Reddit pidió a Subshell que esperara, así que los comentarios nuevos ya no se leen solos.</string>
+    <string name="thread_live_stopped_no_answer">Reddit no ha respondido desde hace un rato, así que los comentarios nuevos ya no se leen solos.</string>
+    <plurals name="thread_live_new_comments">
+        <item quantity="one">%1$d comentario nuevo</item>
+        <item quantity="many">%1$d de comentarios nuevos</item>
+        <item quantity="other">%1$d comentarios nuevos</item>
+    </plurals>
+    <string name="offline_reading_title">Lectura sin conexión</string>
+    <string name="offline_reading_row">Guardar feeds cada noche y ver lo que está guardado</string>
+    <string name="offline_reading_about">Las publicaciones, sus comentarios e imágenes se guardan en este teléfono para que puedas leerlas sin conexión. Los vídeos no se guardan.</string>
+    <string name="offline_every_night">Guardar cada noche</string>
+    <string name="offline_every_night_description">Con Wi-Fi mientras el teléfono se está cargando. Solo se guarda la cuenta que estás usando.</string>
+    <string name="offline_keep_for">Conservar durante</string>
+    <string name="offline_keep_one_day">1 día</string>
+    <string name="offline_keep_three_days">3 días</string>
+    <string name="offline_keep_week">1 semana</string>
+    <string name="offline_keep_month">1 mes</string>
+    <string name="offline_sources_title">Se guardan cada noche (%1$d de %2$d)</string>
+    <string name="offline_choose_sources">Elegir feeds</string>
+    <string name="offline_choose_sources_description">Inicio, Popular, Todo, feeds personalizados y tus comunidades</string>
+    <string name="offline_save_now">Guardar ahora</string>
+    <string name="offline_save_now_description">No espera al Wi-Fi ni al cargador. Puede usar datos móviles.</string>
+    <string name="offline_by_hand_title">Guardado por ti</string>
+    <string name="offline_space_used">Espacio usado</string>
+    <string name="offline_remove_all">Quitar todo ahora</string>
+    <string name="offline_remove_all_question">¿Quitar todo lo guardado para leer sin conexión?</string>
+    <string name="offline_remove_all_detail">Los feeds que elegiste siguen en la lista y se guardan de nuevo la próxima noche. Lo que guardaste en Reddit no cambia.</string>
+    <string name="offline_rule">Una publicación se quita cuando no se ha vuelto a guardar durante: %1$s. Las imágenes ocupan como máximo %2$s; las más antiguas se quitan primero. Una publicación eliminada en Reddit puede quedarse aquí hasta entonces. Al quitar un feed o cerrar sesión se quitan sus publicaciones.</string>
+    <string name="offline_source_options">Opciones de %1$s</string>
+    <string name="offline_open_source">Abrir %1$s</string>
+    <string name="offline_remove">Quitar</string>
+    <string name="offline_custom_feeds">Feeds personalizados</string>
+    <string name="offline_communities">Comunidades</string>
+    <string name="offline_hidden_community">Comunidad oculta</string>
+    <string name="offline_waiting_wifi">No se guardó anoche: sin Wi-Fi. Se guarda en cuanto el teléfono tenga Wi-Fi.</string>
+    <string name="offline_waiting_charging">No se guardó anoche: el teléfono no se estaba cargando. Se guarda en cuanto se cargue.</string>
+    <string name="offline_waiting_both">No se guardó anoche: sin Wi-Fi y sin cargar. Se guarda en cuanto el teléfono tenga ambas cosas.</string>
+    <string name="offline_problem_connection">No terminó la última vez: sin conexión</string>
+    <string name="offline_problem_rate_limit">No terminó la última vez: Reddit pidió esperar</string>
+    <string name="offline_problem_sign_in">No se guardó la última vez: vuelve a iniciar sesión en Reddit</string>
+    <string name="offline_problem_not_available">No se guardó la última vez: Reddit no lo muestra a esta cuenta</string>
+    <string name="offline_problem_reddit">No terminó la última vez: Reddit tuvo un problema</string>
+    <string name="offline_copy_title">Sin conexión. Se muestra lo guardado</string>
+    <string name="offline_copy_saved">Guardado %1$s</string>
+    <string name="offline_copy_follows">Primero las publicaciones que ya tenías cargadas, luego las guardadas %1$s</string>
+    <string name="offline_time_today">hoy %1$s</string>
+    <string name="offline_time_yesterday">ayer %1$s</string>
+    <string name="offline_time_date">%1$s, %2$s</string>
+    <plurals name="offline_post_count">
+        <item quantity="one">%d publicación</item>
+        <item quantity="many">%d de publicaciones</item>
+        <item quantity="other">%d publicaciones</item>
+    </plurals>
+    <plurals name="offline_source_saved">
+        <item quantity="one">Guardado %1$s · %2$d publicación</item>
+        <item quantity="many">Guardado %1$s · %2$d de publicaciones</item>
+        <item quantity="other">Guardado %1$s · %2$d publicaciones</item>
+    </plurals>
+    <plurals name="offline_source_not_saved">
+        <item quantity="one">%d publicación, aún no guardada</item>
+        <item quantity="many">%d de publicaciones, aún no guardadas</item>
+        <item quantity="other">%d publicaciones, aún no guardadas</item>
+    </plurals>
 </resources>

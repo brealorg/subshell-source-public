@@ -14,5 +14,6 @@ sealed interface RedditSavedHistoryUiItem {
     data class CommentItem(
         override val fullname: String,
         val comment: ProfileCommentFixture,
+        val nsfw: Boolean = false,
     ) : RedditSavedHistoryUiItem
 }

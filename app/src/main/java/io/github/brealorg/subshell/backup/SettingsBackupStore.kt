@@ -86,6 +86,7 @@ class SettingsBackupStore(
         userTagsByAccount: Map<String, Map<String, PortableUserTag>>? = null,
         savedSearchesByAccount: Map<String, List<SavedSearch>>? = null,
         watchedCommunityNamesByAccount: Map<String, Set<String>>? = null,
+        savedLibraryByAccount: Map<String, PortableSavedLibrary>? = null,
     ): SettingsSnapshot = createSnapshot(
         name = validateSnapshotName(name),
         kind = SnapshotKind.MANUAL,
@@ -100,6 +101,7 @@ class SettingsBackupStore(
         userTagsByAccount = userTagsByAccount,
         savedSearchesByAccount = savedSearchesByAccount,
         watchedCommunityNamesByAccount = watchedCommunityNamesByAccount,
+        savedLibraryByAccount = savedLibraryByAccount,
     )
 
     /** SYNC01: what this device had before a sync changed it, so it can be undone like a restore. */
@@ -116,6 +118,7 @@ class SettingsBackupStore(
         userTagsByAccount: Map<String, Map<String, PortableUserTag>>?,
         savedSearchesByAccount: Map<String, List<SavedSearch>>?,
         watchedCommunityNamesByAccount: Map<String, Set<String>>?,
+        savedLibraryByAccount: Map<String, PortableSavedLibrary>? = null,
     ): SettingsSnapshot = createSnapshot(
         name = name,
         kind = SnapshotKind.SAFETY,
@@ -130,6 +133,7 @@ class SettingsBackupStore(
         userTagsByAccount = userTagsByAccount,
         savedSearchesByAccount = savedSearchesByAccount,
         watchedCommunityNamesByAccount = watchedCommunityNamesByAccount,
+        savedLibraryByAccount = savedLibraryByAccount,
     )
 
     fun recordSettingsChange(
@@ -144,6 +148,8 @@ class SettingsBackupStore(
         userTagsByAccount: Map<String, Map<String, PortableUserTag>>? = null,
         savedSearchesByAccount: Map<String, List<SavedSearch>>? = null,
         watchedCommunityNamesByAccount: Map<String, Set<String>>? = null,
+        savedLibraryByAccount: Map<String, PortableSavedLibrary>? = null,
+        savedLibraryUnread: Boolean = false,
     ): SettingsSnapshot? {
         val normalizedCommunities =
             joinedCommunityIdsByAccount?.let(::normalizeJoinedCommunityIdsByAccount)
@@ -167,6 +173,13 @@ class SettingsBackupStore(
         val normalizedWatchedCommunities =
             watchedCommunityNamesByAccount?.let(::normalizeWatchedCommunityNamesByAccount)
         val latest = listSnapshots().firstOrNull { it.deviceId == deviceId }
+        // Null here: the switch is on, but the library could not be read yet. What the last backup
+        // held stays in the next one, so it is neither lost nor seen as a change.
+        val normalizedSavedLibrary = if (savedLibraryUnread) {
+            latest?.savedLibraryByAccount
+        } else {
+            savedLibraryByAccount?.let(::normalizePortableSavedLibraryByAccount)
+        }
         if (
             latest?.settings == settings &&
             latest.joinedCommunityIdsByAccount == normalizedCommunities &&
@@ -178,7 +191,8 @@ class SettingsBackupStore(
             latest.moderatorSavedResponses == normalizedModeratorSavedResponses &&
             latest.userTagsByAccount == normalizedUserTags &&
             latest.savedSearchesByAccount == normalizedSavedSearches &&
-            latest.watchedCommunityNamesByAccount == normalizedWatchedCommunities
+            latest.watchedCommunityNamesByAccount == normalizedWatchedCommunities &&
+            savedLibraryCanWait(latest, normalizedSavedLibrary)
         ) {
             return null
         }
@@ -196,7 +210,18 @@ class SettingsBackupStore(
             userTagsByAccount = normalizedUserTags,
             savedSearchesByAccount = normalizedSavedSearches,
             watchedCommunityNamesByAccount = normalizedWatchedCommunities,
+            savedLibraryByAccount = normalizedSavedLibrary,
         )
+    }
+
+    /**
+     * SAVEDLIBRARY02_SAVES_ALONE_MAKE_ONE_BACKUP_A_DAY_V1: the automatic history keeps its newest ten.
+     * A reader saves several posts a day, and each would push an older state of the settings out.
+     */
+    private fun savedLibraryCanWait(latest: SettingsSnapshot, current: Map<String, PortableSavedLibrary>?): Boolean {
+        val earlier = latest.savedLibraryByAccount
+        if (earlier == current) return true
+        return earlier != null && current != null && now() - latest.createdAtEpochMillis in 0 until SAVED_LIBRARY_HISTORY_MILLIS
     }
 
     /**
@@ -220,6 +245,7 @@ class SettingsBackupStore(
             userTagsByAccount = imported.userTagsByAccount.takeIf { kept(PrivacyModule.USER_TAGS) },
             savedSearchesByAccount = imported.savedSearchesByAccount,
             watchedCommunityNamesByAccount = imported.watchedCommunityNamesByAccount,
+            savedLibraryByAccount = imported.savedLibraryByAccount.takeIf { kept(PrivacyModule.SAVED_LIBRARY) },
             sourceAppVersion = imported.appVersion,
             sourceDeviceId = imported.deviceId,
             // CONTENTFILTER07 / BACKUP07: an imported file keeps saying nothing
@@ -332,6 +358,7 @@ class SettingsBackupStore(
         currentUserTagsByAccount: Map<String, Map<String, PortableUserTag>>? = null,
         currentSavedSearchesByAccount: Map<String, List<SavedSearch>>? = null,
         currentWatchedCommunityNamesByAccount: Map<String, Set<String>>? = null,
+        currentSavedLibraryByAccount: Map<String, PortableSavedLibrary>? = null,
     ): SettingsSnapshot {
         val target = requireSnapshot(id)
         createSnapshot(
@@ -348,6 +375,7 @@ class SettingsBackupStore(
             userTagsByAccount = currentUserTagsByAccount,
             savedSearchesByAccount = currentSavedSearchesByAccount,
             watchedCommunityNamesByAccount = currentWatchedCommunityNamesByAccount,
+            savedLibraryByAccount = currentSavedLibraryByAccount,
             // BACKUP10_A_RESTORE_NEVER_PRUNES_ITS_OWN_BACKUP_V1: the safety backup's pruning used to
             // delete the backup being restored (the oldest safety backup at the limit) before the
             // restore was written.
@@ -386,6 +414,7 @@ class SettingsBackupStore(
         userTagsByAccount: Map<String, Map<String, PortableUserTag>>? = null,
         savedSearchesByAccount: Map<String, List<SavedSearch>>? = null,
         watchedCommunityNamesByAccount: Map<String, Set<String>>? = null,
+        savedLibraryByAccount: Map<String, PortableSavedLibrary>? = null,
         sourceAppVersion: String = appVersion,
         sourceDeviceId: String = deviceId,
         settingsKeysIncluded: Set<String> = SubshellSettings.storageKeys,
@@ -421,6 +450,8 @@ class SettingsBackupStore(
                 savedSearchesByAccount?.let(::normalizeSavedSearchesByAccount),
             watchedCommunityNamesByAccount =
                 watchedCommunityNamesByAccount?.let(::normalizeWatchedCommunityNamesByAccount),
+            savedLibraryByAccount =
+                savedLibraryByAccount?.let(::normalizePortableSavedLibraryByAccount),
             settingsKeysIncluded = settingsKeysIncluded,
             unreadSettings = unreadSettings,
         )
@@ -764,6 +795,9 @@ object SettingsSnapshotCodec {
                     },
                 )
             }
+
+            // SAVEDLIBRARY02_SAVED_LIBRARY_SCHEMA_V12_OPT_IN_V1
+            snapshot.savedLibraryByAccount?.let { put("savedLibrary", savedLibraryToJson(it)) }
         }
         return json.encodeToString(JsonElement.serializer(), root)
     }
@@ -843,6 +877,7 @@ object SettingsSnapshotCodec {
         } else {
             null
         }
+        val savedLibrary = if (decodedSchemaVersion >= 12) savedLibraryFromJson(root["savedLibrary"]) else null
 
         return SettingsSnapshot(
             id = root.stringValue("id")?.takeIf(SNAPSHOT_ID_PATTERN::matches)
@@ -873,6 +908,7 @@ object SettingsSnapshotCodec {
             userTagsByAccount = userTags,
             savedSearchesByAccount = savedSearches,
             watchedCommunityNamesByAccount = watchedCommunities,
+            savedLibraryByAccount = savedLibrary,
             settingsKeysIncluded = SubshellSettings.includedStorageKeys(readableSettings),
             unreadSettings = unreadSettings,
         )
@@ -1218,4 +1254,6 @@ private const val DECODED_SNAPSHOT_REUSE_MILLIS = 60_000L
 private const val BACKUP_TOMBSTONE_FILE_NAME = "deleted-snapshots.tombstones"
 
 /** BACKUP10: the backup modules that have a privacy switch. */
-enum class PrivacyModule { HIDDEN_COMMUNITIES, COMMUNITY_MUTES, POST_DRAFTS, MODERATOR_RESPONSES, USER_TAGS }
+enum class PrivacyModule { HIDDEN_COMMUNITIES, COMMUNITY_MUTES, POST_DRAFTS, MODERATOR_RESPONSES, USER_TAGS, SAVED_LIBRARY }
+
+private const val SAVED_LIBRARY_HISTORY_MILLIS = 24L * 60L * 60L * 1_000L

@@ -49,4 +49,13 @@ internal interface AuthenticatedRedditSavedHistoryLoader {
         username: String,
         after: String,
     ): AuthenticatedRedditSavedHistoryResult
+
+    /**
+     * SAVEDLIBRARY01_THE_WHOLE_LIST_IS_READ_ONCE_A_DAY_V1: reads Reddit's Saved list to its end for
+     * the library on the phone, when that was not done in the last day. False: not due, or cut short.
+     */
+    suspend fun readWholeListIfDue(
+        accountStableId: String,
+        username: String,
+    ): Boolean = false
 }

@@ -75,7 +75,23 @@ class Backup03PortabilityPolicyTest {
             model.contains("ISSUE206_SAVED_SEARCHES_SCHEMA_V10_V1")
         val schemaV11Started =
             model.contains("ISSUE239_WATCHED_COMMUNITIES_SCHEMA_V11_V1")
-        if (schemaV11Started) {
+        // SAVEDLIBRARY02: schema v12 adds the saved library behind its own switch.
+        val schemaV12Started =
+            model.contains("SAVEDLIBRARY02_SAVED_LIBRARY_SCHEMA_V12_OPT_IN_V1")
+        if (schemaV12Started) {
+            assertTrue(model.contains("const val SETTINGS_BACKUP_SCHEMA_VERSION = 12"))
+            assertTrue(
+                model.contains(
+                    "val savedLibraryByAccount: Map<String, PortableSavedLibrary>? = null",
+                ),
+            )
+            assertTrue(
+                model.contains(
+                    "val watchedCommunityNamesByAccount: Map<String, Set<String>>? = null",
+                ),
+            )
+            assertTrue(policy.contains("SCHEMA_V12_STATUS=RESOLVED_SAVEDLIBRARY02"))
+        } else if (schemaV11Started) {
             assertTrue(model.contains("const val SETTINGS_BACKUP_SCHEMA_VERSION = 11"))
             assertTrue(
                 model.contains(

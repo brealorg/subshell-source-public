@@ -255,17 +255,25 @@ private fun GridPostTile(
             Box {
             if (postThumbnailAvailable(post)) {
                 PostThumbnail(post = post, state = state, modifier = Modifier.fillMaxWidth().aspectRatio(1f))
+                // FEEDCARDAUDIT01_A_GRID_TILE_SHOWS_THE_POST_LABELS_V1: on the square, so every
+                // tile keeps the same height (owner chose even rows).
+                PostLabelsRow(post, Modifier.align(Alignment.TopStart).padding(6.dp))
             } else {
                 val accent = state.communityFor(post.community)?.let { Color(it.accent) } ?: accentFor(post.community)
-                Box(
+                // GRIDLABEL01_A_TEXT_TILE_PUTS_ITS_LABELS_ABOVE_THE_TEXT_V1 (seen 2026-12-08: a
+                // pinned text post's PINNED lay over its first line): on a text tile the labels
+                // take their own line at the top of the square and the text starts under them.
+                Column(
                     Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
                         .background(accent.copy(alpha = 0.16f))
                         .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    PostLabelsRow(post)
                     // FEEDCARDAUDIT01_A_GRID_TILE_HIDES_A_SPOILER_TEXT_V1: a spoiler or NSFW
-                    // text post shows no body; its labels (below) say why.
+                    // text post shows no body; its labels (above) say why.
                     val marked = postWithThumbnailSensitivity(post)
                     if (!(marked.spoiler || marked.nsfw)) {
                         Text(
@@ -277,9 +285,6 @@ private fun GridPostTile(
                     }
                 }
             }
-            // FEEDCARDAUDIT01_A_GRID_TILE_SHOWS_THE_POST_LABELS_V1: on the square, so every
-            // tile keeps the same height (owner chose even rows).
-            PostLabelsRow(post, Modifier.align(Alignment.TopStart).padding(6.dp))
             }
             Text(
                 text = post.title,

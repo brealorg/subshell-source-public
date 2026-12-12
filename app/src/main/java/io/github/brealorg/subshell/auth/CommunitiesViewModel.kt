@@ -139,6 +139,7 @@ internal class CommunitiesViewModel internal constructor(
         writeCapability = runtime.customFeedWriteCapability,
         writeClientMode = runtime.customFeedWriteClientMode,
         scope = viewModelScope,
+        offlineCopies = io.github.brealorg.subshell.offline.offlineCopyDisplay(shared.application),
     )
     // COMMUNITYAUDIT01_AN_UNKNOWN_OUTCOME_SURVIVES_THE_NEXT_COMMUNITY_V1: one read back per
     // community; another community's write no longer ends it.

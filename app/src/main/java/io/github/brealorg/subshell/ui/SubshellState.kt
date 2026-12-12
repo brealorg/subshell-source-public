@@ -2,6 +2,8 @@ package io.github.brealorg.subshell.ui
 
 import io.github.brealorg.subshell.R
 import androidx.compose.ui.res.stringResource
+import io.github.brealorg.subshell.ui.screens.asUnthreadedComment
+import io.github.brealorg.subshell.ui.screens.savedCommentItem
 import io.github.brealorg.subshell.ui.theme.AppTextScale
 import io.github.brealorg.subshell.ui.theme.AppUiScale
 import io.github.brealorg.subshell.backup.PortableCommunityMute
@@ -14,6 +16,7 @@ import io.github.brealorg.subshell.backup.toPortableUserTag
 import io.github.brealorg.subshell.backup.normalizePortableUserTagsByAccount
 import io.github.brealorg.subshell.backup.normalizeSavedSearchesByAccount
 import io.github.brealorg.subshell.backup.normalizeWatchedCommunityNamesByAccount
+import io.github.brealorg.subshell.backup.PortableSavedLibrary
 import io.github.brealorg.subshell.backup.PortableUserTag
 import io.github.brealorg.subshell.backup.normalizePortableModeratorSavedResponses
 import io.github.brealorg.subshell.backup.normalizePortablePostComposerDraftsByAccount
@@ -50,6 +53,9 @@ import io.github.brealorg.subshell.data.account.PostVoteRequest
 import io.github.brealorg.subshell.data.account.PostVoteUiState
 import io.github.brealorg.subshell.data.account.PostSaveRequest
 import io.github.brealorg.subshell.data.account.PostSaveUiState
+import io.github.brealorg.subshell.data.account.RedditSavedHistoryUiItem
+import io.github.brealorg.subshell.data.account.SavedLibraryFilter
+import io.github.brealorg.subshell.data.account.savedCommunity
 import io.github.brealorg.subshell.data.account.PostFollowRequest
 import io.github.brealorg.subshell.data.account.PostFollowUiState
 import io.github.brealorg.subshell.data.account.ContentSafetyUiState
@@ -739,6 +745,8 @@ internal data class PortableBackupState(
     val savedSearchesByAccount: Map<String, List<SavedSearch>> = emptyMap(),
     // ISSUE239_WATCHED_COMMUNITIES_SCHEMA_V11_V1: backup module "watchedCommunities".
     val watchedCommunityNamesByAccount: Map<String, Set<String>> = emptyMap(),
+    // SAVEDLIBRARY02: backup module "savedLibrary" (schema v12); null = not backed up, or not read yet.
+    val savedLibraryByAccount: Map<String, PortableSavedLibrary>? = null,
 )
 
 @Stable
@@ -790,6 +798,7 @@ class SubshellState(
     initialShowNsfwMedia: Boolean = false,
     initialNotifyNewComments: Boolean = false,
     initialNotifyPostMentions: Boolean = true,
+    initialNotifyFollowedPosts: Boolean = true,
     initialCollapsiblePostText: Boolean = false,
     initialContentFilters: ContentFilters = ContentFilters(),
     initialCommunitySortPreferences: Map<String, CommunitySort> = emptyMap(),
@@ -1361,6 +1370,8 @@ class SubshellState(
     var notifyNewComments by mutableStateOf(initialNotifyNewComments)
         private set
     var notifyPostMentions by mutableStateOf(initialNotifyPostMentions)
+        private set
+    var notifyFollowedPosts by mutableStateOf(initialNotifyFollowedPosts)
         private set
     var collapsiblePostText by mutableStateOf(initialCollapsiblePostText)
         private set
@@ -4058,6 +4069,8 @@ class SubshellState(
     internal val pendingCustomFeedLinkPath: String?
         get() = uiRequests.pendingCustomFeedLinkPath
 
+    internal fun openCustomFeed(path: String) = uiRequests.requestCustomFeedLink(path)
+
     internal fun consumeCustomFeedLinkPath(): String? =
         uiRequests.consumeCustomFeedLinkPath()
 
@@ -4872,13 +4885,62 @@ class SubshellState(
         postSaves.toggleSaved(post)
     }
     fun togglePostFollow(post: Post) {
+        // FOLLOWTHREAD01: what the Following list shows once Reddit has taken the follow.
+        io.github.brealorg.subshell.communityposts.FollowedPostDetails.remember(post)
         postFollows.togglePostFollow(post)
     }
 
+    /** FOLLOWTHREAD01_A_FOLLOWED_POST_IS_KEPT_ON_THE_PHONE_V1: the active account's, newest first. */
+    internal val followedPosts: List<io.github.brealorg.subshell.communityposts.FollowedPost>
+        get() = postFollows.followedPosts
+
+    internal fun noteFollowedPosts(accountStableId: String, posts: List<io.github.brealorg.subshell.communityposts.FollowedPost>) =
+        postFollows.noteFollowedPosts(accountStableId, posts)
+
+    internal fun postFollowControlEnabled(postId: String): Boolean = postFollows.postFollowControlEnabled(postId)
+
+    internal fun unfollowPost(postId: String) = postFollows.unfollowPost(postId)
+
 
     fun toggleSaved(comment: Comment) {
-        postSaves.toggleSaved(comment, threadPostId = selectedPost?.id)
+        val thread = selectedPost
+        postSaves.toggleSaved(
+            comment,
+            threadPostId = thread?.id,
+            item = thread?.let { post -> savedCommentItem(comment, post) },
+        )
     }
+
+    /** Saves or unsaves a row of the saved library, wherever it is shown. */
+    internal fun setSaved(item: RedditSavedHistoryUiItem, saved: Boolean) {
+        when (item) {
+            is RedditSavedHistoryUiItem.PostItem -> {
+                // The row may come from before the last save or unsave.
+                val post = if (effectivePostSaved(item.post) == saved) item.post.copy(saved = !saved) else item.post
+                if (effectivePostSaved(post) != saved) toggleSaved(post)
+            }
+            is RedditSavedHistoryUiItem.CommentItem -> {
+                val comment = item.comment.asUnthreadedComment(saved = !saved)
+                if (effectiveCommentSaved(comment) != saved) {
+                    postSaves.toggleSaved(comment, threadPostId = item.comment.postId, item = item)
+                }
+            }
+        }
+    }
+
+    internal fun savedItemIsSaved(item: RedditSavedHistoryUiItem): Boolean = when (item) {
+        is RedditSavedHistoryUiItem.PostItem -> effectivePostSaved(item.post)
+        is RedditSavedHistoryUiItem.CommentItem -> effectiveCommentSaved(item.comment.asUnthreadedComment(saved = true))
+    }
+
+    internal fun setSavedItemListener(listener: (String, RedditSavedHistoryUiItem) -> Unit) =
+        postSaves.setSavedItemListener(listener)
+
+    /** What the reader looks for in Saved; another account starts with an empty one. */
+    internal var savedLibraryFilter by mutableStateOf(SavedLibraryFilter())
+
+    /** The item whose folders are being chosen; the sheet is one for the whole app. */
+    internal var savedFolderChoice by mutableStateOf<RedditSavedHistoryUiItem?>(null)
 
     fun hidePost(postId: String) {
         contentSafety.hidePost(postId)
@@ -5683,7 +5745,11 @@ class SubshellState(
         userTagsByAccount = captureUserTagsByAccount(),
         savedSearchesByAccount = captureSavedSearchesByAccount(),
         watchedCommunityNamesByAccount = captureWatchedCommunityNamesByAccount(),
+        savedLibraryByAccount = savedLibraryForBackup,
     )
+
+    /** SAVEDLIBRARY02: kept by SavedLibraryBackupEffect; the library itself is not in this state. */
+    internal var savedLibraryForBackup by mutableStateOf<Map<String, PortableSavedLibrary>?>(null)
 
     // BACKUP04A5_USER_TAGS_SCHEMA_V9_OPT_IN_V1
     fun captureUserTagsByAccount(): Map<String, Map<String, PortableUserTag>> =
@@ -6327,6 +6393,13 @@ class SubshellState(
         persistPreference(SubshellSettings.NOTIFY_NEW_COMMENTS, enabled.toString())
     }
 
+    // FOLLOWTHREAD01_POSTS_YOU_FOLLOW_NOTIFY_V1: read by the background check.
+    fun updateNotifyFollowedPosts(enabled: Boolean) {
+        if (notifyFollowedPosts == enabled) return
+        notifyFollowedPosts = enabled
+        persistPreference(SubshellSettings.NOTIFY_FOLLOWED_POSTS, enabled.toString())
+    }
+
     // POSTMENTION01_A_POST_THAT_NAMES_YOU_IS_FOUND_V1: read by the Inbox background check.
     fun updateNotifyPostMentions(enabled: Boolean) {
         if (notifyPostMentions == enabled) return
@@ -6352,6 +6425,13 @@ class SubshellState(
 
     fun showsPost(post: Post): Boolean =
         !isPostDeleted(post.id) && postVisibleWithNsfwPreference(post, showNsfwPosts)
+
+    /** SAVEDLIBRARY01_SAVED_FOLLOWS_HIDDEN_COMMUNITIES_V1: rows, search and numbers alike. */
+    internal fun showsSavedItem(item: RedditSavedHistoryUiItem): Boolean =
+        item.savedCommunity?.let(::isCommunityHidden) != true && when (item) {
+            is RedditSavedHistoryUiItem.PostItem -> showsPost(item.post)
+            is RedditSavedHistoryUiItem.CommentItem -> !item.nsfw || showNsfwPosts
+        }
 
     fun sensitiveMediaAutoplayAllowed(post: Post): Boolean =
         sensitiveMediaCanAutoplay(post, revealedMediaIds, showNsfwMedia)
@@ -6748,6 +6828,7 @@ class SubshellState(
         showNsfwMedia = showNsfwMedia,
         notifyNewComments = notifyNewComments,
         notifyPostMentions = notifyPostMentions,
+        notifyFollowedPosts = notifyFollowedPosts,
         collapsiblePostText = collapsiblePostText,
         contentFilters = contentFilters,
         communitySortPreferences = communitySortPreferences,
@@ -6851,6 +6932,7 @@ class SubshellState(
         showNsfwMedia = settings.showNsfwMedia
         notifyNewComments = settings.notifyNewComments
         notifyPostMentions = settings.notifyPostMentions
+        notifyFollowedPosts = settings.notifyFollowedPosts
         collapsiblePostText = settings.collapsiblePostText
         revealedMediaIds.clear()
         revealedNsfwMediaIds.clear()

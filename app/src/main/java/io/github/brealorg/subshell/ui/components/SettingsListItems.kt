@@ -15,6 +15,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -65,6 +66,7 @@ internal fun SettingsListItem(
     enabled: Boolean = true,
     destructive: Boolean = false,
     containerColor: Color = Color.Transparent,
+    verticalAlignment: Alignment.Vertical = ListItemDefaults.verticalAlignment(),
 ) {
     val colors = MaterialTheme.colorScheme
     ListItem(
@@ -73,6 +75,7 @@ internal fun SettingsListItem(
         leadingContent = leading,
         trailingContent = trailing,
         modifier = modifier,
+        verticalAlignment = verticalAlignment,
         // M3-15: the material3 1.5 ListItem draws its own disabled state; only
         // the destructive colour is ours.
         enabled = enabled,

@@ -396,14 +396,15 @@ class Issue239CommunityPostNotificationsTest {
     fun theModuleRoundTripsAndHonoursMissingEmptyCorruptAndOlderSchemas() {
         val watched = mapOf(first.stableId to setOf("Kotlin", "android"), second.stableId to setOf("pics"))
         val encoded = SettingsSnapshotCodec.encode(snapshot(watched))
-        assertTrue(encoded.contains("\"schemaVersion\": 11"))
+        val current = "\"schemaVersion\": ${io.github.brealorg.subshell.backup.SETTINGS_BACKUP_SCHEMA_VERSION}"
+        assertTrue(encoded.contains(current))
         assertTrue(encoded.contains("\"watchedCommunities\""))
         assertEquals(
             normalizeWatchedCommunityNamesByAccount(watched),
             SettingsSnapshotCodec.decode(encoded).watchedCommunityNamesByAccount,
         )
 
-        val schemaTen = encoded.replace("\"schemaVersion\": 11", "\"schemaVersion\": 10")
+        val schemaTen = encoded.replace(current, "\"schemaVersion\": 10")
         assertNull(SettingsSnapshotCodec.decode(schemaTen).watchedCommunityNamesByAccount)
 
         val empty = SettingsSnapshotCodec.encode(snapshot(emptyMap()))

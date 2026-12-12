@@ -24,6 +24,7 @@ import io.github.brealorg.subshell.ui.app.ExpandedMainNavigationRail
 import io.github.brealorg.subshell.ui.app.RuntimeErrorReports
 import io.github.brealorg.subshell.ui.app.AutomaticBackupHistoryEffect
 import io.github.brealorg.subshell.ui.app.CommunityPostCheckEffect
+import io.github.brealorg.subshell.ui.app.FollowedPostsEffect
 import io.github.brealorg.subshell.ui.app.NsfwAccountPreferenceNotice
 import io.github.brealorg.subshell.ui.app.RedditAccessRefusedNotice
 import io.github.brealorg.subshell.ui.app.CustomFeedLinkEffect
@@ -170,6 +171,7 @@ import io.github.brealorg.subshell.data.account.UserFlairUiState
 import io.github.brealorg.subshell.ui.app.SettingsReviewNudge
 import io.github.brealorg.subshell.ui.app.BackupFolderNudge
 import io.github.brealorg.subshell.ui.app.DeviceSyncEffect
+import io.github.brealorg.subshell.ui.app.SavedLibraryBackupEffect
 import io.github.brealorg.subshell.ui.app.CrashReportPrompt
 import io.github.brealorg.subshell.ui.app.UpdateAvailableNotice
 
@@ -719,6 +721,8 @@ fun SubshellApp(
         }
         var requestedSettingsDestinationName by requestedSettingsDestinationNameState
         AutomaticBackupHistoryEffect(state = state, backupRepository = backupRepository)
+        SavedLibraryBackupEffect(state = state, backupRepository = backupRepository)
+        FollowedPostsEffect(state = state, notices = viewportErrorHostState)
         CommunityPostCheckEffect(state = state)
         LauncherShortcutsEffect(state = state, customFeedsState = customFeedsState)
         LoadCachedCommunityListIdentities(state = state)
@@ -1206,6 +1210,7 @@ fun SubshellApp(
                     io.github.brealorg.subshell.ui.app.LocalRandomCommunityAction provides randomCommunityAction,
                     io.github.brealorg.subshell.ui.screens.LocalReadingStatsCommunities provides readingStatsCommunities,
                 ) {
+                    io.github.brealorg.subshell.ui.components.SavedLibraryHost(state)
                     RuntimeErrorReports(
                         postVoteState = postVoteState,
                         onRetryPostVote = onRetryPostVote,
@@ -1428,6 +1433,7 @@ fun SubshellApp(
                         )
                         is SubshellRoute.Secondary -> SecondaryRouteHost(
                             accountConnect = accountConnect,
+                            customFeeds = customFeeds,
                             redditAccountHistoryState = redditAccountHistoryState,
                             onRefreshRedditAccountHistory = onRefreshRedditAccountHistory,
                             onAppendRedditAccountHistory = onAppendRedditAccountHistory,

@@ -2,6 +2,24 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "versionCode": 272,
+      "versionName": "1.0.13",
+      "date": "2026-12-12",
+      "headline": "Subshell 1.0.13: a searchable saved library, follow a post, and feeds saved for offline reading",
+      "highlights": [
+        "Saved library: search everything you saved, sort it into folders, and filter by posts, comments or community. You › Library › Saved.",
+        "Saved items and folders can go into a backup (off by default, in Backup & restore). A restore never removes anything you saved.",
+        "Follow a post from its menu: a notification and an Activity row when new comments come in. Your list is under You › Library › Following.",
+        "Live, last in a thread's sort menu: new comments come in by themselves while you read.",
+        "Offline reading: pick up to 10 feeds and communities to save every night on Wi-Fi while charging, or save them now. Settings › Media & links.",
+        "Without a connection, Home, a community or a custom feed shows what was saved, with its comments and pictures.",
+        "Smaller fixes: a pinned text post in Grid no longer has its label over the text, and the Settings list is centred.",
+        "If something does not work for you, tell us on r/subshell or GitHub."
+      ],
+      "notes": [],
+      "releaseUrl": "https://github.com/brealorg/subshell/releases/tag/v1.0.13"
+    },
+    {
       "versionCode": 271,
       "versionName": "1.0.12",
       "date": "2026-12-07",

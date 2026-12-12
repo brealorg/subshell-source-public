@@ -51,6 +51,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.remember
@@ -82,6 +83,7 @@ import io.github.brealorg.subshell.data.RedditAccountHistoryKind
 import io.github.brealorg.subshell.data.account.RedditAccountHistoryUiFailureKind
 import io.github.brealorg.subshell.data.account.RedditAccountHistoryUiState
 import io.github.brealorg.subshell.data.account.RedditSavedHistoryUiState
+import io.github.brealorg.subshell.data.account.SavedLibraryFilter
 import io.github.brealorg.subshell.data.account.RedditFeedUiState
 import io.github.brealorg.subshell.data.redditAccountHistoryQueryKey
 import io.github.brealorg.subshell.data.redditMixedSavedHistoryQueryKey
@@ -92,6 +94,7 @@ import io.github.brealorg.subshell.ui.ObserveLiveFeedAutoAppend
 import io.github.brealorg.subshell.ui.ProfileActivityEvidence
 import io.github.brealorg.subshell.ui.isUnavailablePublicProfileHttpStatus
 import io.github.brealorg.subshell.ui.canAppendRedditFeed
+import io.github.brealorg.subshell.ui.LocalSavedLibrary
 import io.github.brealorg.subshell.ui.SubshellState
 import io.github.brealorg.subshell.ui.FeedScrollAnchor
 import io.github.brealorg.subshell.ui.rememberFeedScrollState
@@ -246,11 +249,14 @@ internal fun profilePrimaryTargetTab(
 // another tab, user or account replaces, so on re-entry they are fetched
 // again when that state is not theirs ("Loading comments…" forever before).
 // Post histories keep the paging cache and are not refetched.
+// SAVEDLIBRARY02_A_RESTORED_LIBRARY_IS_READ_AGAIN_V1: [wholeListDue] is a saved library whose whole
+// list Reddit has not given yet, or not since a restore; the refresh reads it.
 internal fun profileHistoryEntryRefreshNeeded(
     firstEntry: Boolean,
     dataLivesOnlyInState: Boolean,
     stateMatches: Boolean,
-): Boolean = firstEntry || (dataLivesOnlyInState && !stateMatches)
+    wholeListDue: Boolean = false,
+): Boolean = firstEntry || wholeListDue || (dataLivesOnlyInState && !stateMatches)
 
 private fun profileHistoryEntryDecision(firstEntry: Boolean, execute: Boolean): String = when {
     firstEntry -> "execute_first_entry"
@@ -552,6 +558,7 @@ fun UserProfileScreen(
             }
         }
     }
+    val savedLibraryPoints = LocalSavedLibrary.current
     LaunchedEffect(
         pagingKey,
         authenticatedRedditMixedSaved,
@@ -567,6 +574,7 @@ fun UserProfileScreen(
                     accountStableId = state.activeAccountId,
                     username = username,
                 ),
+                wholeListDue = savedLibraryPoints.libraries[state.activeAccountId]?.complete == false,
             )
             uiDebugLog(
                 "SubshellProfileHistory",
@@ -644,13 +652,43 @@ fun UserProfileScreen(
         } else {
             RedditSavedHistoryUiState()
         }
-    val savedHistoryItems = if (authenticatedRedditMixedSaved) {
-        activeRedditSavedHistoryState.items.filter { item ->
-            item !is RedditSavedHistoryUiItem.PostItem || state.showsPost(item.post)
-        }
-    } else {
-        emptyList()
+    // SAVEDLIBRARY01_SAVED_IS_SEARCHED_AND_FILED_V1: Reddit's list with the library behind it.
+    val savedLibrary = savedLibraryPoints.libraries[state.activeAccountId]
+    LaunchedEffect(authenticatedRedditMixedSaved, state.activeAccountId) {
+        if (authenticatedRedditMixedSaved) savedLibraryPoints.onLoad(state.activeAccountId)
     }
+    val savedLibraryView by remember(
+        state,
+        authenticatedRedditMixedSaved,
+        savedLibrary,
+        activeRedditSavedHistoryState,
+    ) {
+        derivedStateOf {
+            if (!authenticatedRedditMixedSaved) {
+                SavedLibraryView(items = emptyList())
+            } else {
+                savedLibraryView(
+                    library = savedLibrary,
+                    paged = activeRedditSavedHistoryState.items,
+                    listEnded = activeRedditSavedHistoryState.nextCursor == null &&
+                        !activeRedditSavedHistoryState.inProgress &&
+                        (
+                            activeRedditSavedHistoryState.loaded ||
+                                activeRedditSavedHistoryState.failureKind != null ||
+                                activeRedditSavedHistoryState.authorizationRequired
+                        ),
+                    filter = state.savedLibraryFilter.takeIf { it.accountStableId == state.activeAccountId }
+                        ?: SavedLibraryFilter(accountStableId = state.activeAccountId),
+                    shows = state::showsSavedItem,
+                )
+            }
+        }
+    }
+    val savedFolderShown = savedLibraryView.library?.folder(savedLibraryView.filter.folderId)
+    val savedHistoryItems = savedLibraryView.items
+    // SAVEDLIBRARY01_THE_SEARCH_FIELD_STAYS_ABOVE_THE_KEYBOARD_V1: while the reader types, the field is
+    // at the top, with room under a short result so that it can stay there.
+    var savedSearchFocused by remember(authenticatedRedditMixedSaved) { mutableStateOf(false) }
     val profileComments = when {
         authenticatedRedditProfileComments ->
             activeRedditAccountHistoryState.comments
@@ -813,7 +851,8 @@ fun UserProfileScreen(
                 state = activeRedditFeedState,
             )
         authenticatedRedditMixedSaved ->
-            activeRedditSavedHistoryState.nextCursor != null &&
+            !savedLibraryView.filter.active &&
+                activeRedditSavedHistoryState.nextCursor != null &&
                 !activeRedditSavedHistoryState.inProgress &&
                 activeRedditSavedHistoryState.failureKind == null &&
                 !activeRedditSavedHistoryState.authorizationRequired &&
@@ -912,11 +951,15 @@ fun UserProfileScreen(
         blockedAccountsState,
         keyedVisibleBlockedNames,
         followedUserNames,
+        state.followedPosts,
         pagingFooterKey,
         showRedditPagingStatus,
         showProfileCommentsStatus,
         showAccountHistoryStatus,
         showSavedHistoryStatus,
+        savedLibraryView.searchShown,
+        savedFolderShown != null,
+        savedSearchFocused,
     ) {
         buildList {
             if (onBack != null) add("context-header")
@@ -937,12 +980,18 @@ fun UserProfileScreen(
                 PROFILE_COMMENTS_TAB -> if (profileComments.isEmpty()) add("no-comments")
                 else addAll(profileComments.map { comment -> "profile-comment-${comment.id}" })
                 PROFILE_SAVED_TAB -> if (authenticatedRedditMixedSaved) {
+                    if (savedLibraryView.searchShown) {
+                        add("saved-library-search")
+                        add("saved-library-chips")
+                    }
+                    if (savedFolderShown != null) add("saved-library-folder")
                     if (savedHistoryItems.isEmpty()) add("no-saved-history")
                     else addAll(
                         savedHistoryItems.map { item ->
                             savedHistoryItemKey("profile-saved", item)
                         },
                     )
+                    if (savedSearchFocused) add("saved-library-room")
                 } else {
                     if (historyPosts.isEmpty()) add("no-history-$tab")
                     else addAll(
@@ -986,6 +1035,11 @@ fun UserProfileScreen(
             PROFILE_READING_TAB -> if (isOwnProfile) add("reading-stats")
             PROFILE_FOLLOWING_TAB -> if (isOwnProfile) {
                     val names = followedUserNames
+                    if (state.followedPosts.isNotEmpty()) {
+                        add("followed-posts-heading")
+                        addAll(state.followedPosts.map { "followed-post-${it.postId}" })
+                        add("followed-people-heading")
+                    }
                     when {
                         names == null -> add("following-loading")
                         names.isEmpty() -> add("following-empty")
@@ -1014,6 +1068,10 @@ fun UserProfileScreen(
         scrollKey = scrollKey,
         itemKeys = feedItemKeys,
     )
+    LaunchedEffect(savedSearchFocused) {
+        val field = feedItemKeys.indexOf("saved-library-search")
+        if (savedSearchFocused && field >= 0) listState.animateScrollToItem(field)
+    }
     val captureCurrentScroll = {
         captureFeedScrollAnchor(
             state = state,
@@ -1117,7 +1175,7 @@ fun UserProfileScreen(
             pagingSnapshot.nextCursor
         },
         loadedItemCount = if (authenticatedRedditMixedSaved) {
-            savedHistoryItems.size
+            activeRedditSavedHistoryState.items.size
         } else {
             pagingSnapshot.items.size
         },
@@ -1175,7 +1233,8 @@ fun UserProfileScreen(
     }
 
     val mediaFeedExhausted = if (authenticatedRedditMixedSaved) {
-        activeRedditSavedHistoryState.loaded &&
+        savedLibraryView.filter.active ||
+            activeRedditSavedHistoryState.loaded &&
             activeRedditSavedHistoryState.nextCursor == null
     } else {
         pagingSnapshot.endReached
@@ -1959,9 +2018,56 @@ fun UserProfileScreen(
                     }
                 }
                 PROFILE_SAVED_TAB -> if (authenticatedRedditMixedSaved) {
+                    if (savedLibraryView.searchShown) {
+                        item("saved-library-search") {
+                            SavedLibrarySearch(
+                                view = savedLibraryView,
+                                onFocusChange = { savedSearchFocused = it },
+                                onFilterChange = { state.savedLibraryFilter = it },
+                            )
+                        }
+                        item("saved-library-chips") {
+                            SavedLibraryChips(
+                                view = savedLibraryView,
+                                accountStableId = state.activeAccountId,
+                                library = savedLibraryPoints,
+                                communityLabel = state::subredditLabel,
+                                onFilterChange = { state.savedLibraryFilter = it },
+                            )
+                        }
+                    }
+                    savedFolderShown?.let { folder ->
+                        item("saved-library-folder") {
+                            SavedFolderHeader(
+                                folder = folder,
+                                size = savedLibraryView.folderSizes[folder.id] ?: 0,
+                                otherNames = savedLibraryView.library?.folders.orEmpty()
+                                    .filter { it.id != folder.id }.map { it.name },
+                                onRename = { name ->
+                                    savedLibraryPoints.onRenameFolder(state.activeAccountId, folder.id, name)
+                                },
+                                onDelete = { savedLibraryPoints.onDeleteFolder(state.activeAccountId, folder.id) },
+                            )
+                        }
+                    }
                     if (savedHistoryItems.isEmpty()) {
                         item("no-saved-history") {
                             when {
+                                savedLibraryView.filter.active -> if (
+                                    savedFolderShown != null &&
+                                    savedLibraryView.folderSizes[savedFolderShown.id] == null
+                                ) {
+                                    EmptyProfileTab(
+                                        stringResource(R.string.saved_folder_empty),
+                                        stringResource(R.string.saved_folder_empty_text),
+                                    )
+                                } else {
+                                    EmptyProfileTab(
+                                        stringResource(R.string.saved_nothing_found),
+                                        stringResource(R.string.saved_nothing_found_text),
+                                    )
+                                }
+
                                 activeRedditSavedHistoryState.authorizationRequired ||
                                     activeRedditSavedHistoryState.authorizing ||
                                     activeRedditSavedHistoryState.failureKind != null ->
@@ -2010,6 +2116,8 @@ fun UserProfileScreen(
                             savedHistoryItems,
                             key = { item -> savedHistoryItemKey("profile-saved", item) },
                         ) { item ->
+                            Column {
+                            SavedEntryCaption(savedLibraryView, item)
                             when (item) {
                                 is RedditSavedHistoryUiItem.PostItem ->
                                     PostCard(
@@ -2049,10 +2157,15 @@ fun UserProfileScreen(
                                                 }
                                             }
                                         },
+                                        savedMenu = { SavedCommentMenu(item, state) },
                                     )
                                 }
                             }
+                            }
                         }
+                    }
+                    if (savedSearchFocused) {
+                        item("saved-library-room") { Spacer(Modifier.fillParentMaxHeight()) }
                     }
                 } else {
                     if (historyPosts.isEmpty()) {
@@ -2293,6 +2406,7 @@ fun UserProfileScreen(
                     }
                 }
                 PROFILE_FOLLOWING_TAB -> if (isOwnProfile) {
+                    followedPostItems(state)
                     val names = followedUserNames
                     when {
                         names == null -> item("following-loading") {
@@ -3149,6 +3263,7 @@ internal fun ProfileComment(
     state: SubshellState,
     onOpen: (() -> Unit)?,
     saved: Boolean = false,
+    savedMenu: (@Composable () -> Unit)? = null,
 ) {
     val communityName = (comment.community ?: relatedPost?.community)
         ?.trim()
@@ -3216,7 +3331,7 @@ internal fun ProfileComment(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "@${comment.author} · ${shortAge(comment.age)}",
+                        text = if (comment.age.isBlank()) "@${comment.author}" else "@${comment.author} · ${shortAge(comment.age)}",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -3231,6 +3346,7 @@ internal fun ProfileComment(
                         modifier = Modifier.size(18.dp),
                     )
                 }
+                savedMenu?.invoke()
             }
             Text(
                 text = postTitle,

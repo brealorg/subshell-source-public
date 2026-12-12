@@ -586,10 +586,10 @@ data03_on_upgrade_database_parameter="$(
     ' "$DATA03_MIGRATION_TEST"
 )"
 
-# The cache is schema 6 and every step from 1 is registered (no unit test runs
-# 1 -> 5; Issue42OldCacheIsRebuiltTest opens a schema-5 cache and migrates 5 -> 6).
-if rg -Fq 'version = 6' "$DATA03_DATABASE" &&
-   rg -U -q '\.addMigrations\(\s*Migration1To2,\s*Migration2To3,\s*Migration3To4,\s*Migration4To5,\s*Migration5To6,\s*\)' "$DATA03_DATABASE"; then
+# The cache is schema 7 and every step from 1 is registered (no unit test runs
+# 1 -> 5; Issue42OldCacheStillMigratesTest opens a schema-5 cache, OfflineNight01StoreTest a schema-6 one).
+if rg -Fq 'version = 7' "$DATA03_DATABASE" &&
+   rg -U -q '\.addMigrations\(\s*Migration1To2,\s*Migration2To3,\s*Migration3To4,\s*Migration4To5,\s*Migration5To6,\s*Migration6To7,\s*\)' "$DATA03_DATABASE"; then
     pass CACHE_MIGRATIONS_STAY_REGISTERED
 else
     fail CACHE_MIGRATIONS_STAY_REGISTERED

@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.ui.screens
 
+import io.github.brealorg.subshell.ui.LocalLiveThread
 import io.github.brealorg.subshell.accountfilter.AccountFilterFacts
 import io.github.brealorg.subshell.ui.UiText
 import io.github.brealorg.subshell.ui.noticeInfo
@@ -478,8 +479,14 @@ fun PostScreen(
     ) {
         resolvedSort.name
     }
+    // FOLLOWTHREAD02_LIVE_IS_THE_NEW_SORT_WHILE_IT_LASTS_V1: the reader's own (or the suggested)
+    // sort is untouched under it and comes back when Live is turned off. A thread opened from a
+    // comment link keeps its place around that comment and has no Live.
+    var liveOn by rememberSaveable(post.id, state.postVisitId, accountStableId) { mutableStateOf(false) }
     val sort = if (routeFocusedCommentId != null) {
         RedditCommentSort.valueOf(focusedFrozenSortName)
+    } else if (liveOn) {
+        RedditCommentSort.NEW
     } else {
         resolvedSort
     }
@@ -771,6 +778,11 @@ fun PostScreen(
             visibleRows = mainCommentRows,
         )
     }
+    // FOLLOWTHREAD02: what Live has read in this visit, and whether the reader asked to see it.
+    var liveRead by remember(post.id, state.postVisitId, accountStableId) {
+        mutableStateOf(emptyMap<String, Comment>())
+    }
+    var liveShowNew by remember(post.id, state.postVisitId, accountStableId) { mutableStateOf(false) }
     val latestSortedComments by rememberUpdatedState(sortedComments)
     val latestCommentRows by rememberUpdatedState(mainCommentRows)
     val latestRedditCommentsState by rememberUpdatedState(redditCommentsState)
@@ -1081,6 +1093,10 @@ fun PostScreen(
                     )
                     snapshotFlow { listState.isScrollInProgress }.first { scrolling -> !scrolling }
                 }
+                // FOLLOWTHREAD02_AT_THE_TOP_NEW_COMMENTS_ARE_SEEN_V1: a live reader at the top, or one
+                // who asked for the new comments, sees them; anyone else keeps their row.
+                val liveControlsIndex = if (addCommentVisible) 3 else 2
+                val liveShowsTop = liveOn && (liveShowNew || listState.firstVisibleItemIndex <= liveControlsIndex)
                 val rowsBefore = latestCommentRows
                 val rowsAfter = visibleCommentRows(sortedComments, collapsedCommentIds)
                 // LOWUI8_LANDING_LOADS_ARE_NOT_NEW_V1 (OCB-320): while a comment
@@ -1100,7 +1116,12 @@ fun PostScreen(
                         hydrationMaterializedCommentIds = hydrationMaterializedCommentIds + landingIds
                     }
                 }
-                holdReadingRow(rowsBefore, rowsAfter, "tree_commit")
+                if (!liveShowsTop) {
+                    holdReadingRow(rowsBefore, rowsAfter, "tree_commit")
+                } else if (liveShowNew) {
+                    liveShowNew = false
+                    listState.requestScrollToItem(liveControlsIndex)
+                }
                 viewportSortedComments = sortedComments
                 viewportContentRevision = redditCommentsState.contentRevision
             }
@@ -2409,6 +2430,7 @@ fun PostScreen(
         return
     }
 
+    val savedLibrary = io.github.brealorg.subshell.ui.LocalSavedLibrary.current
     LaunchedEffect(postDeleteState.phase, postDeleteState.completionRevision, deletingPost) {
         if (
             deletingPost &&
@@ -2418,6 +2440,7 @@ fun PostScreen(
             deletingPost = false
             onResetPostDeleteState()
             state.applyDeletedPost(post.id)
+            savedLibrary.onDeletedOnReddit(accountStableId, normalizePostEditFullname(post.id))
         }
     }
 
@@ -2802,6 +2825,30 @@ fun PostScreen(
         state.commentComposerVisible && activeCommentDraft?.target?.postId == post.id
 
     val postListScope = rememberCoroutineScope()
+    val liveThread = LocalLiveThread.current
+    val liveNotices = LocalViewportErrorHostState.current
+    LiveThreadEffect(
+        live = liveOn && liveStateMatches && !redditCommentsState.loading,
+        accountStableId = accountStableId,
+        postId = post.id,
+        communityName = post.community,
+        onRead = { read ->
+            liveRead = (liveRead + read.comments.associateBy { it.id }) - currentCommentIds
+            state.ensureAuthorAvatars(read.authorFullnames)
+        },
+        onStopped = { stop ->
+            liveOn = false
+            liveNotices.noticeInfo(
+                UiText.Resource(R.string.thread_live_stopped),
+                UiText.Resource(
+                    when (stop) {
+                        LiveThreadStop.RATE_LIMITED -> R.string.thread_live_stopped_rate_limit
+                        LiveThreadStop.NO_ANSWER -> R.string.thread_live_stopped_no_answer
+                    },
+                ),
+            )
+        },
+    )
     // REPLYCONTEXT01_REPLY_SCROLLS_THE_TARGET_ABOVE_THE_COMPOSER_V1: where the
     // composer starts, in the screen's list coordinates (-1 = not measured).
     var replyBoxTopInRootPx by remember { mutableIntStateOf(0) }
@@ -3001,6 +3048,23 @@ fun PostScreen(
         if (pending != threadFindMatchesQuery) return@LaunchedEffect
         threadFindPendingSearch = null
         threadFindGoTo(true)
+    }
+    // FOLLOWTHREAD02_NEW_COMMENTS_WAIT_FOR_THE_READER_V1: further down the thread new comments wait
+    // behind "N new comments"; at the top they come in by themselves. Nothing comes in while a
+    // reply is written, a search is open or replies load (that load would write over them).
+    val liveWaiting = remember(liveOn, liveRead, currentCommentIds) {
+        if (liveOn) liveCommentsToAdd(viewportSortedComments, currentCommentIds, liveRead.values) else emptyList()
+    }
+    val liveAtTop by remember(listState, commentControlsIndex) {
+        derivedStateOf { listState.firstVisibleItemIndex <= commentControlsIndex }
+    }
+    val liveMayAdd = liveWaiting.isNotEmpty() &&
+        !activeCommentComposerVisible &&
+        !threadFindOpen &&
+        redditCommentsState.loadingMoreNodeId == null
+    LaunchedEffect(liveWaiting, liveMayAdd, liveAtTop, liveShowNew) {
+        if (!liveMayAdd || !(liveAtTop || liveShowNew)) return@LaunchedEffect
+        if (!liveThread.merge(accountStableId, post.id, liveWaiting)) liveShowNew = false
     }
     val openThreadFind: () -> Unit = {
         threadFindOpen = true
@@ -3505,7 +3569,9 @@ fun PostScreen(
                                             NewCommentBadge(pluralStringResource(R.plurals.post_new_comments, newIds.size, newIds.size))
                                             Spacer(Modifier.width(6.dp))
                                         }
-                                        Box {
+                                        if (liveOn && focusedCommentId == null) {
+                                            LiveThreadChip(onTurnOff = { liveOn = false })
+                                        } else Box {
                                             TextButton(onClick = { sortMenu = true }) {
                                                 // LOWUI7_LABELS_SAY_WHAT_A_CONTROL_DOES_V1 (OCB-240)
                                                 val sortLabel = stringResource(sort.labelRes)
@@ -3542,6 +3608,30 @@ fun PostScreen(
                                                         },
                                                     )
                                                 }
+                                                if (authenticated && focusedCommentId == null) {
+                                                    HorizontalDivider()
+                                                    DropdownMenuItem(
+                                                        text = {
+                                                            Column {
+                                                                Text(stringResource(R.string.thread_live))
+                                                                Text(
+                                                                    stringResource(R.string.thread_live_description),
+                                                                    style = MaterialTheme.typography.bodySmall,
+                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                )
+                                                            }
+                                                        },
+                                                        onClick = {
+                                                            sortMenu = false
+                                                            liveRead = emptyMap()
+                                                            liveShowNew = false
+                                                            liveOn = true
+                                                            if (!liveAtTop) {
+                                                                postListScope.launch { listState.scrollToItem(commentControlsIndex) }
+                                                            }
+                                                        },
+                                                    )
+                                                }
                                             }
                                         }
                                         IconButton(onClick = openThreadFind) {
@@ -3550,6 +3640,12 @@ fun PostScreen(
                                                 contentDescription = stringResource(R.string.scr_find_in_thread),
                                             )
                                         }
+                                    }
+                                    if (liveWaiting.isNotEmpty() && !liveAtTop && !activeCommentComposerVisible) {
+                                        LiveNewCommentsRow(
+                                            count = liveWaiting.size,
+                                            onShow = { liveShowNew = true },
+                                        )
                                     }
                                     // FEEDFILTER04_THE_THREAD_SAYS_HOW_MANY_ARE_FOLDED_V1: its own line under the
                                     // header, so it never squeezes beside the new-comments badge.
@@ -4672,6 +4768,7 @@ private fun CommentRow(
                     saved = state.effectiveCommentSaved(comment),
                     saveEnabled = state.commentSaveControlEnabled(comment),
                     onSave = { state.toggleSaved(comment) },
+                    onAddToFolder = { state.savedFolderChoice = savedCommentItem(comment, post) },
                     canEdit = state.activeAccountIsAuthenticated && ownActions.canEdit && hasRedditCommentId,
                     onEdit = { onEdit(comment) },
                     canDelete = state.activeAccountIsAuthenticated && ownActions.canDelete,
@@ -5000,6 +5097,7 @@ private fun CommentActionRow(
     saved: Boolean,
     saveEnabled: Boolean,
     onSave: () -> Unit,
+    onAddToFolder: () -> Unit,
     canEdit: Boolean,
     onEdit: () -> Unit,
     canDelete: Boolean,
@@ -5112,6 +5210,16 @@ private fun CommentActionRow(
                             onSave()
                         },
                     )
+                    if (saved) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.saved_add_to_folder)) },
+                            leadingIcon = { Icon(Symbols.Folder, contentDescription = null) },
+                            onClick = {
+                                moreMenuExpanded = false
+                                onAddToFolder()
+                            },
+                        )
+                    }
                 }
                 // ISSUE295_ONE_MODERATE_ENTRY_OPENS_A_SHEET_V1: reports, approve,
                 // remove, spam, lock and distinguish are in the sheet it opens.

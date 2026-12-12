@@ -194,6 +194,11 @@
         <receiver
             android:name=".inbox.InboxReplyReceiver"
             android:exported="false" />
+        <!-- FOLLOWTHREAD01_STOP_FOLLOWING_IS_SENT_ONCE_V1: "Stop following" in a followed post's
+             notification; it takes only a sealed intent. -->
+        <receiver
+            android:name=".communityposts.FollowedPostStopReceiver"
+            android:exported="false" />
         <!-- SEC320_THE_WIDGET_NEVER_CARRIES_THE_LAUNCH_KEY_V1: an Inbox widget row lands here
              without the notification launch key; Glance starts it with Subshell's identity. -->
         <activity

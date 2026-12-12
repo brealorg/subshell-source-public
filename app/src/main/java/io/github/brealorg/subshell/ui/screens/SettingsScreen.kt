@@ -183,7 +183,7 @@ import io.github.brealorg.subshell.ui.components.SubshellSearchField
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun SettingsScreen(
+internal fun SettingsScreen(
     state: SubshellState,
     backupRepository: SettingsBackupRepository,
     onBack: () -> Unit,
@@ -209,6 +209,7 @@ fun SettingsScreen(
     // across a fold starts this screen once; it was an initial destination, so every later
     // request into Settings and every recreation sent the reader back to it.
     restoredDestinationName: String? = null,
+    offlineReadingRuntime: OfflineReadingRuntime = OfflineReadingRuntime(),
 ) {
     var destinationName by rememberSaveable {
         mutableStateOf(SettingsDestination.fromName(restoredDestinationName ?: initialDestinationName).name)
@@ -495,6 +496,16 @@ fun SettingsScreen(
     if (destination == SettingsDestination.NEW_POST_NOTIFICATIONS) {
         NewPostNotificationsSettingsScreen(
             state = state,
+            onBack = returnToSettings,
+            modifier = pageModifier,
+        )
+        return
+    }
+
+    if (destination == SettingsDestination.OFFLINE_READING) {
+        OfflineReadingSettingsScreen(
+            state = state,
+            runtime = offlineReadingRuntime,
             onBack = returnToSettings,
             modifier = pageModifier,
         )
@@ -2825,9 +2836,14 @@ fun SettingsScreen(
                         }
                     }
                 }
-                // ISSUE265_SAVE_FOR_OFFLINE_V1: images saved for offline reading.
+                // OFFLINENIGHT04_WHAT_IS_SAVED_IS_ONE_PAGE_V1: was the size of the saved images alone.
                 if (searchResult.isItemVisible("offline-images")) item("offline-images") {
-                    OfflineImagesRow()
+                    NavigationRow(
+                        icon = Symbols.CloudOff,
+                        title = stringResource(R.string.offline_reading_title),
+                        description = stringResource(R.string.offline_reading_row),
+                        onClick = { openSettingsDestination(SettingsDestination.OFFLINE_READING) },
+                    )
                 }
                 if (searchResult.isItemVisible("video-cache-limit")) item("video-cache-limit") {
                     ValueSettingRow(
@@ -3315,6 +3331,7 @@ fun SettingsScreen(
                         searchResult.isItemVisible("notify-replies") ||
                         searchResult.isItemVisible("notify-mentions") ||
                         searchResult.isItemVisible("notify-post-mentions") ||
+                        searchResult.isItemVisible("notify-followed-posts") ||
                         searchResult.isItemVisible("notify-private-messages") ||
                         searchResult.isItemVisible("notify-reddit-notices") ||
                         searchResult.isItemVisible("notify-modmail")
@@ -3325,6 +3342,7 @@ fun SettingsScreen(
                     state.notifyReplies,
                     state.notifyMentions,
                     state.notifyPostMentions,
+                    state.notifyFollowedPosts,
                     state.notifyPrivateMessages,
                     state.notifyRedditNotices,
                     state.notifyModmail,
@@ -3577,6 +3595,11 @@ private fun SettingsDestinationRow(
         } else {
             Color.Transparent
         },
+        // SETTINGSROW01_THE_AREA_LIST_IS_CENTRED_V1: material3 1.5 puts icon and text
+        // at the top of a row whose description wraps and leaves the spare height
+        // below it, so the area list looked unevenly spaced; centred, as Android's
+        // own Settings list is. Rows inside the pages keep the M3 default.
+        verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .settingsRowBleed()
             .selectable(selected = selected, onClick = onClick),
@@ -3782,7 +3805,7 @@ private fun ShownLanguagesDialog(
 }
 
 @Composable
-private fun <T> SettingsSingleChoiceDialog(
+internal fun <T> SettingsSingleChoiceDialog(
     title: String,
     options: List<T>,
     selected: T,
@@ -4022,40 +4045,6 @@ private fun pictureCacheSummary(bytes: Long?): String =
             formatVideoMediaCacheBytes(IMAGE_DISK_CACHE_MAX_BYTES),
         )
     }
-
-@Composable
-private fun OfflineImagesRow() {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val store = remember(context) { io.github.brealorg.subshell.offline.OfflineImageStore.forContext(context) }
-    var bytes by remember { mutableStateOf<Long?>(null) }
-    LaunchedEffect(store) {
-        bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { store.sizeBytes() }
-    }
-    SettingSurface(
-        icon = Symbols.Storage,
-        title = stringResource(R.string.set_saved_for_offline),
-        description = when (val used = bytes) {
-            null -> stringResource(R.string.all_checking_saved_images)
-            0L -> stringResource(R.string.all_no_images_saved_use_save_for_offline)
-            else -> stringResource(R.string.set_offline_images_saved, android.text.format.Formatter.formatShortFileSize(context, used))
-        },
-    ) {
-        TextButton(
-            enabled = (bytes ?: 0L) > 0L,
-            onClick = {
-                scope.launch {
-                    bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        store.clear()
-                        store.sizeBytes()
-                    }
-                }
-            },
-        ) {
-            Text(stringResource(R.string.set_clear))
-        }
-    }
-}
 
 /**
  * SETTINGSAUDIT02_A_CANCELLED_SETTINGS_READ_IS_RETHROWN_V1 (code review 2026-11-28): `runCatching`

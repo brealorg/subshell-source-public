@@ -32,6 +32,12 @@ PYTHONDONTWRITEBYTECODE=1 python3 tools/release-scope/selftest-credits.py >/dev/
     fail CREDITS01_SELFTEST
 echo 'PASS=CREDITS01_SELFTEST'
 
+# RELNOTES03_THE_GITHUB_NOTES_COME_FROM_THE_SCOPE_V1 (2026-12-08, owner-approved):
+# the GitHub release notes from the scope, pictures included, no network.
+PYTHONDONTWRITEBYTECODE=1 python3 tools/release-scope/selftest-release-notes.py >/dev/null ||
+    fail RELNOTES03_SELFTEST
+echo 'PASS=RELNOTES03_SELFTEST'
+
 # SIGNPASS01_A_WRONG_PASSWORD_IS_NAMED_V1 (2026-11-21, owner-approved): a wrong
 # keystore or key password is named at signing, against a throwaway keystore.
 PYTHONDONTWRITEBYTECODE=1 python3 tools/selftest-auth05d2-keytool-messages.py >/dev/null ||

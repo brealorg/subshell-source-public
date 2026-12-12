@@ -22,6 +22,8 @@ internal sealed interface RedditSavedHistoryItem {
 
     data class CommentItem(
         val comment: ProfileCommentFixture,
+        // SAVEDLIBRARY01_SAVED_COMMENTS_FOLLOW_THE_NSFW_CHOICE_V1
+        val nsfw: Boolean = false,
     ) : RedditSavedHistoryItem {
         override val fullname: String = comment.id
     }
@@ -56,6 +58,7 @@ internal data class RedditSavedCommentDataDto(
     val subreddit: String? = null,
     @SerialName("subreddit_name_prefixed") val subredditNamePrefixed: String? = null,
     @SerialName("link_title") val linkTitle: String? = null,
+    @SerialName("over_18") val over18: Boolean? = null,
     // ISSUE8_INLINE_REDDIT_MEDIA_V1
     @SerialName("media_metadata") val mediaMetadata: Map<String, RedditMediaMetadataDto> = emptyMap(),
 )
@@ -122,7 +125,7 @@ private fun RedditSavedThingDto.toSavedCommentItem(
 
     val comment = commentData.toProfileComment(nowEpochSeconds)
         ?: return null
-    return RedditSavedHistoryItem.CommentItem(comment)
+    return RedditSavedHistoryItem.CommentItem(comment, nsfw = commentData.over18 == true)
 }
 
 private fun RedditSavedCommentDataDto.toProfileComment(

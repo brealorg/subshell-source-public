@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.auth
 
+import io.github.brealorg.subshell.offline.offlineCopyDisplay
 import io.github.brealorg.subshell.data.diagnostics.recordFailureWithoutAScreen
 import io.github.brealorg.subshell.data.isValidRedditUsername
 import androidx.lifecycle.ViewModel
@@ -106,6 +107,7 @@ internal class ReadingViewModel internal constructor(
     private val redditFeedCoordinator = RedditFeedRequestCoordinator(
         scope = viewModelScope,
         updater = runtime.redditFeedUpdater,
+        offlineCopies = offlineCopyDisplay(application),
         onStart = { operation, target ->
             authDebugLog(
                 FEED_LOAD_LOG_TAG,
@@ -156,6 +158,9 @@ internal class ReadingViewModel internal constructor(
     val postVoteUiState: StateFlow<PostVoteUiState> =
         postVoteCoordinator.uiState
 
+    // SAVEDLIBRARY01: the saved items and their folders.
+    val savedLibrary = SavedLibraryController(scope = viewModelScope, store = runtime.savedLibrary)
+
     private val postSaveCoordinator = PostSaveCoordinator(
         capability = runtime.postSaveCapability,
         writer = runtime.postSaveWriter,
@@ -175,6 +180,7 @@ internal class ReadingViewModel internal constructor(
                     comment.copy(saved = request.saved)
                 }
             }
+            savedLibrary.onSaveSettled(request)
         },
     )
 
@@ -189,6 +195,13 @@ internal class ReadingViewModel internal constructor(
             runtime.accountSessionDirectory
                 ?.snapshot()
                 ?.activeAccountId
+        },
+        onSettled = { request ->
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                io.github.brealorg.subshell.bestEffort {
+                    io.github.brealorg.subshell.communityposts.followSettled(application, request)
+                }
+            }
         },
     )
 
@@ -269,6 +282,21 @@ internal class ReadingViewModel internal constructor(
 
     val redditCommentsUiState: StateFlow<RedditCommentsUiState> =
         commentThreadCoordinator.redditCommentsUiState
+
+    init {
+        viewModelScope.launch { redditCommentsUiState.collect(savedLibrary::noteThread) }
+    }
+
+    // FOLLOWTHREAD02: an open thread's Live.
+    internal suspend fun readLiveComments(accountStableId: String, postId: String, communityName: String) =
+        runtime.redditCommentLoader?.readLiveComments(accountStableId, postId, communityName)
+            ?: io.github.brealorg.subshell.data.account.LiveCommentsRead.Failed(rateLimited = false)
+
+    internal suspend fun mergeLiveComments(
+        accountStableId: String,
+        postId: String,
+        comments: List<io.github.brealorg.subshell.model.Comment>,
+    ): Boolean = runtime.redditCommentLoader?.mergeLiveComments(accountStableId, postId, comments) == true
 
     fun loadRedditComments(
         accountStableId: String,
@@ -386,6 +414,7 @@ internal class ReadingViewModel internal constructor(
 
     fun savePost(request: PostSaveRequest) {
         viewModelScope.launch {
+            savedLibrary.onSaveStarted(request)
             postSaveCoordinator.setSaved(request)
         }
     }

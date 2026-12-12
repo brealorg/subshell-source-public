@@ -119,6 +119,18 @@ fun NotificationTypesSettingsScreen(
 
                         NotificationTypeDivider()
 
+                        // FOLLOWTHREAD01_POSTS_YOU_FOLLOW_NOTIFY_V1: found by a check of its own, so
+                        // it does not wait for Inbox notifications.
+                        NotificationTypeRow(
+                            title = stringResource(R.string.sw_followed_posts),
+                            description = stringResource(R.string.sw_followed_posts_description),
+                            checked = state.notifyFollowedPosts,
+                            enabled = true,
+                            onCheckedChange = state::updateNotifyFollowedPosts,
+                        )
+
+                        NotificationTypeDivider()
+
                         NotificationTypeRow(
                             title = stringResource(R.string.sw_private_messages),
                             description = stringResource(R.string.sw_reddit_messages),

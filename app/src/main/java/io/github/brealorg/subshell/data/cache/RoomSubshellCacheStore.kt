@@ -65,6 +65,9 @@ internal data class CachedPostPageWrite(
     val terminal: Boolean,
 )
 
+/** OFFLINENIGHT01: an offline copy and when it was last saved. */
+internal data class CachedOfflineCopy(val posts: List<Post>, val savedAtEpochMs: Long)
+
 internal data class CachedSubscriptionSnapshot(
     val communities: List<Community>,
     val lastSuccessfulRefreshEpochMs: Long,
@@ -1698,6 +1701,7 @@ internal class RoomSubshellCacheStore(
                 listOf(bare, "t3_$bare").forEach { id ->
                     dao.deleteQueryEntriesForPost(id, "$CACHED_POST_ROW_SEPARATOR$id")
                     dao.deletePostRows(id, "$CACHED_POST_ROW_SEPARATOR$id")
+                    dao.deleteOfflineKeptForPost(id, "$CACHED_POST_ROW_SEPARATOR$id")
                 }
             }
         }
@@ -1718,6 +1722,7 @@ internal class RoomSubshellCacheStore(
                 dao.deleteLiveInboxSeenForAccount(account)
                 dao.deleteSubscriptions(account)
                 dao.deleteSubscriptionList(account)
+                dao.deleteOfflineKeptWithPrefix(scoped)
                 dao.deleteQueryEntriesWithPrefix(scoped)
                 dao.deleteQueriesWithPrefix(scoped)
                 dao.deletePostsWithPrefix(scoped)
@@ -1730,6 +1735,7 @@ internal class RoomSubshellCacheStore(
     fun clearRemoteCache() {
         databaseCall {
             database.runInTransaction {
+                dao.deleteAllOfflineKept()
                 dao.deleteAllQueryEntries()
                 dao.deleteAllQueries()
                 dao.deleteAllPosts()
@@ -1747,6 +1753,143 @@ internal class RoomSubshellCacheStore(
                 dao.deleteProfileComments()
             }
         }
+    }
+
+    /**
+     * OFFLINENIGHT01_A_COPY_GROWS_BY_NIGHT_AND_SHRINKS_BY_AGE_V1: tonight's [posts] first, then the
+     * earlier ones saved at [keepSince] or later, in the order they had. Written in one transaction
+     * and only with posts in hand, so a failed night leaves the copy as it was. [threadKey] names
+     * the stored comments of a post; they are kept as long as the post is.
+     */
+    fun saveOfflineCopy(
+        queryKey: RepositoryQueryKey,
+        posts: List<Post>,
+        savedAtEpochMs: Long,
+        keepSince: Long,
+        threadKey: (postId: String) -> String,
+    ) {
+        require(queryKey.isAuthenticatedAccountScoped) { "An offline copy belongs to an account" }
+        if (posts.isEmpty()) return
+        databaseCall {
+            database.runInTransaction {
+                val fresh = posts.distinctBy(Post::id)
+                dao.upsertPosts(
+                    fresh.map { post ->
+                        val rowKey = cachedPostRowKey(queryKey, post.id)
+                        CachedPostEntity(rowKey, encodePostPayload(rowKey, post), clock.nowEpochMs())
+                    },
+                )
+                val freshKept = fresh.map { post ->
+                    OfflineKeptPostEntity(
+                        queryKey = queryKey.value,
+                        postId = cachedPostRowKey(queryKey, post.id),
+                        threadKey = threadKey(post.id),
+                        savedAtEpochMs = savedAtEpochMs,
+                    )
+                }
+                val freshIds = freshKept.mapTo(hashSetOf()) { it.postId }
+                val earlier = keptInOrderLocked(queryKey.value)
+                    .filter { it.postId !in freshIds && it.savedAtEpochMs >= keepSince }
+                writeOfflineCopyLocked(
+                    queryKey.value,
+                    (freshKept + earlier).take(MAX_OFFLINE_COPY_POSTS),
+                    savedAtEpochMs,
+                )
+            }
+        }
+    }
+
+    /** The posts of an offline copy; a row that cannot be read is left out, not the whole copy. */
+    fun offlineCopy(queryKey: RepositoryQueryKey): CachedOfflineCopy? = databaseCall {
+        database.runInTransaction<CachedOfflineCopy?> {
+            val query = dao.queryMetadata(queryKey.value) ?: return@runInTransaction null
+            val posts = dao.queryPosts(queryKey.value, offset = 0, limit = dao.queryEntryCount(queryKey.value))
+                .mapNotNull(::decodePostOrNull)
+            CachedOfflineCopy(posts, query.lastSuccessfulRefreshEpochMs)
+        }
+    }
+
+    /** Every offline copy of every account, for what is kept beside the database (pictures). */
+    fun offlineCopies(): List<CachedOfflineCopy> =
+        databaseCall { dao.offlineCopyKeys(prefix = "") }
+            .mapNotNull { key -> offlineCopy(RepositoryQueryKey(key)) }
+
+    /** The space the account's saved posts and comments take, pictures not counted. */
+    fun offlineCopyBytes(accountStableId: String): Long = databaseCall {
+        val prefix = offlineCopyPrefix(accountStableId)
+        dao.offlineKeptPostBytes(prefix) + dao.offlineKeptCommentBytes(prefix)
+    }
+
+    /** Takes posts last saved before [keepSince] out of every copy of the account. */
+    fun expireOfflineCopies(accountStableId: String, keepSince: Long) {
+        val prefix = offlineCopyPrefix(accountStableId)
+        databaseCall {
+            database.runInTransaction {
+                dao.offlineCopyKeys(prefix).forEach { key ->
+                    val kept = keptInOrderLocked(key)
+                    val staying = kept.filter { it.savedAtEpochMs >= keepSince }
+                    if (staying.size == kept.size) return@forEach
+                    if (staying.isEmpty()) {
+                        removeOfflineCopyLocked(key)
+                    } else {
+                        writeOfflineCopyLocked(key, staying, requireNotNull(dao.queryMetadata(key)).lastSuccessfulRefreshEpochMs)
+                    }
+                }
+                forgetUnkeptLocked()
+            }
+        }
+    }
+
+    fun removeOfflineCopy(queryKey: RepositoryQueryKey) = databaseCall {
+        database.runInTransaction {
+            removeOfflineCopyLocked(queryKey.value)
+            forgetUnkeptLocked()
+        }
+    }
+
+    fun removeOfflineCopies(accountStableId: String) = databaseCall {
+        database.runInTransaction {
+            dao.offlineCopyKeys(offlineCopyPrefix(accountStableId)).forEach(::removeOfflineCopyLocked)
+            forgetUnkeptLocked()
+        }
+    }
+
+    private fun keptInOrderLocked(queryKey: String): List<OfflineKeptPostEntity> {
+        val kept = dao.offlineKept(queryKey).associateBy(OfflineKeptPostEntity::postId)
+        return dao.queryPostIdsInOrder(queryKey).mapNotNull(kept::get)
+    }
+
+    private fun writeOfflineCopyLocked(queryKey: String, kept: List<OfflineKeptPostEntity>, savedAtEpochMs: Long) {
+        val generation = (dao.queryMetadata(queryKey)?.generation ?: 0) + 1
+        dao.deleteQueryEntries(queryKey)
+        dao.deleteOfflineKept(queryKey)
+        dao.upsertQuery(
+            CachedQueryEntity(
+                queryKey = queryKey,
+                generation = generation,
+                nextCursor = null,
+                lastSuccessfulRefreshEpochMs = savedAtEpochMs,
+                lastAccessEpochMs = clock.nowEpochMs(),
+                terminal = true,
+            ),
+        )
+        dao.insertQueryEntries(
+            kept.mapIndexed { index, post -> CachedQueryEntryEntity(queryKey, post.postId, index, generation) },
+        )
+        dao.upsertOfflineKept(kept)
+        forgetUnkeptLocked()
+    }
+
+    private fun removeOfflineCopyLocked(queryKey: String) {
+        dao.deleteOfflineKept(queryKey)
+        dao.deleteQueryEntries(queryKey)
+        dao.deleteQuery(queryKey)
+    }
+
+    /** What no copy keeps any more is ordinary cache again, under its limits. */
+    private fun forgetUnkeptLocked() {
+        dao.deleteOrphanPosts()
+        dao.evictCommentThreadsBeyond(maxCommentThreads)
     }
 
     fun diagnostics(): SubshellCacheDiagnostics = databaseCall {
@@ -1979,6 +2122,27 @@ internal fun accountScopedPostRowKey(accountStableId: String, postId: String): S
 internal fun linkedPostQueryKey(accountStableId: String, postId: String): RepositoryQueryKey =
     RepositoryQueryKey("linked-post|${postId.replace("%", "%25").replace("|", "%7c")}")
         .scopedToAccount(stableId = accountStableId, source = AccountSessionSource.AUTHENTICATED)
+
+/**
+ * OFFLINENIGHT01_A_COPY_IS_A_LIST_OF_ITS_OWN_V1: the offline copy of one source, apart from the
+ * stored feed the reader scrolls, so saving at night never moves their place or replaces it.
+ */
+internal fun offlineCopyQueryKey(accountStableId: String, sourceKey: String): RepositoryQueryKey =
+    RepositoryQueryKey("$OFFLINE_COPY_TOKEN${sourceKey.replace("%", "%25").replace("|", "%7c")}")
+        .scopedToAccount(stableId = accountStableId, source = AccountSessionSource.AUTHENTICATED)
+
+private fun offlineCopyPrefix(accountStableId: String): String =
+    RepositoryQueryKey(OFFLINE_COPY_TOKEN)
+        .scopedToAccount(stableId = accountStableId, source = AccountSessionSource.AUTHENTICATED)
+        .value
+
+/**
+ * OFFLINENIGHT02_A_COPY_HAS_A_LIMIT_V1: what one source keeps at most, whatever "Keep for" says:
+ * the pictures have a limit of their own, the comments of a month of nights would have none.
+ */
+internal const val MAX_OFFLINE_COPY_POSTS = 200
+
+private const val OFFLINE_COPY_TOKEN = "offline-copy|"
 
 internal fun cachedPostIdOfRowKey(rowKey: String): String =
     rowKey.substringAfterLast(CACHED_POST_ROW_SEPARATOR)

@@ -109,6 +109,13 @@ if python3 -I -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).ge
     fi
 fi
 
+# RELNOTES03_A_RELEASE_CAN_SHOW_PICTURES_V1: pictures for the GitHub release
+# notes, if any, are a valid list (paths under site/assets/, alt text, at most four).
+if python3 -I -c 'import json,sys; sys.exit(0 if "media" in json.load(open(sys.argv[1])) else 1)' "$SPEC"; then
+    python3 -I tools/release-scope/release-notes.py check "$SPEC" >/dev/null &&
+        pass "${TAG}_MEDIA_VALID" || fail "${TAG}_MEDIA_VALID"
+fi
+
 while IFS= read -r marker; do
     [[ -z "$marker" || "$marker" == \#* ]] && continue
     grep -RFq "$marker" "$SOURCES" || fail "${TAG}_RELEASE_FEATURE_MISSING_${marker}"

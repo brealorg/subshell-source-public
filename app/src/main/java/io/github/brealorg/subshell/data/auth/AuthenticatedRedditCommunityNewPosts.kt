@@ -22,6 +22,41 @@ internal interface AuthenticatedRedditCommunityNewPostsLoader {
      * search (title and text), newest first; null when this account cannot read now.
      */
     suspend fun loadPostMentions(accountStableId: String, username: String, after: String? = null): PostMentionSearchPage? = null
+
+    /** FOLLOWTHREAD01: a thread's post and its newest top-level comments. */
+    suspend fun loadFollowedThread(accountStableId: String, postId: String): FollowedThreadRead? = null
+
+    /** FOLLOWTHREAD01: the community's newest comments with the post and parent each belongs to. */
+    suspend fun loadThreadComments(accountStableId: String, communityName: String): List<ThreadComment>? = null
+
+    /** FOLLOWTHREAD01: the bare ids of [username]'s newest comments. */
+    suspend fun loadOwnCommentIds(accountStableId: String, username: String): Set<String>? = null
+}
+
+/** A thread's post as a New read of it gives it, with the newest top-level comments. */
+internal data class FollowedThreadRead(
+    val community: String,
+    val title: String,
+    val author: String,
+    val permalink: String?,
+    val nsfw: Boolean,
+    val commentCount: Long,
+    val locked: Boolean,
+    val archived: Boolean,
+    val removed: Boolean,
+    val comments: List<ThreadComment>,
+)
+
+/** A comment with its place in a thread; ids are bare (no t1_/t3_). */
+internal data class ThreadComment(
+    val id: String,
+    val postId: String,
+    /** The comment it answers, or null for a top-level comment. */
+    val parentId: String?,
+    val author: String,
+    val body: String,
+) {
+    val topLevel: Boolean get() = parentId == null
 }
 
 /** A comment from a community's comment stream, with what a notification needs. */

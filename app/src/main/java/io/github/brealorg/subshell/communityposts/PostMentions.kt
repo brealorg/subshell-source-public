@@ -23,14 +23,22 @@ import kotlin.coroutines.cancellation.CancellationException
 internal fun postMentionsOf(posts: List<Post>, username: String): List<Post> {
     val name = username.trim().removePrefix("/").removePrefix("u/").trim()
     if (name.isEmpty()) return emptyList()
-    val mention = Regex(
-        "(?<![A-Za-z0-9_/-])/?u/" + Regex.escape(name) + "(?![A-Za-z0-9_-])",
-        RegexOption.IGNORE_CASE,
-    )
+    val mention = userMention(name)
     return posts.filter { post ->
         !post.author.trim().removePrefix("u/").equals(name, ignoreCase = true) &&
             (mention.containsMatchIn(unescapedMarkdown(post.title)) || mention.containsMatchIn(unescapedMarkdown(post.body)))
     }
+}
+
+private fun userMention(name: String): Regex = Regex(
+    "(?<![A-Za-z0-9_/-])/?u/" + Regex.escape(name) + "(?![A-Za-z0-9_-])",
+    RegexOption.IGNORE_CASE,
+)
+
+/** Whether [text] names [username] as u/name or /u/name. */
+internal fun textNamesUser(text: String, username: String): Boolean {
+    val name = username.trim().removePrefix("/").removePrefix("u/").trim()
+    return name.isNotEmpty() && userMention(name).containsMatchIn(unescapedMarkdown(text))
 }
 
 /**

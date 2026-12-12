@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.data.auth
 
+import io.github.brealorg.subshell.data.customFeedPostsQueryKey
 import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.error.FailureDetails
 import io.github.brealorg.subshell.data.error.LocalFailureKind
@@ -33,7 +34,6 @@ import io.github.brealorg.subshell.data.RepositoryPageRequest
 import io.github.brealorg.subshell.data.RepositoryQueryKey
 import io.github.brealorg.subshell.data.cache.RoomSubshellCacheStore
 import io.github.brealorg.subshell.data.network.NetworkPage
-import io.github.brealorg.subshell.data.scopedToAccount
 
 internal sealed interface CustomFeedReadResult {
     data class Loaded(
@@ -104,8 +104,7 @@ internal class ConfiguredCustomFeedReader(
     // ISSUE32_CUSTOM_FEED_POSTS_ARE_STORED_V1: the same account-scoped post
     // rows and query entries as Home and community feeds; no new table.
     private fun storedQueryKey(account: String, feedPath: String): RepositoryQueryKey =
-        RepositoryQueryKey("custom_feed|hot|${feedPath.trim().lowercase()}")
-            .scopedToAccount(account, AccountSessionSource.AUTHENTICATED)
+        customFeedPostsQueryKey(account, feedPath)
 
     override suspend fun storedPosts(
         accountStableId: String,

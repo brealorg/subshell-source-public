@@ -3,6 +3,10 @@ package io.github.brealorg.subshell.ui
 import io.github.brealorg.subshell.R
 import androidx.compose.ui.res.stringResource
 import android.os.Build
+import io.github.brealorg.subshell.ui.error.ErrorAction
+import io.github.brealorg.subshell.ui.error.ErrorActionKind
+import io.github.brealorg.subshell.ui.error.ErrorPresentation
+import io.github.brealorg.subshell.ui.error.ErrorPresentationKind
 import io.github.brealorg.subshell.ui.error.TrayTone
 import io.github.brealorg.subshell.ui.error.ViewportErrorHostState
 import io.github.brealorg.subshell.ui.error.presentNotice
@@ -26,6 +30,28 @@ internal fun ViewportErrorHostState?.noticeInfo(title: String, message: String) 
 
 internal fun ViewportErrorHostState?.noticeInfo(title: UiText, message: UiText) {
     this?.presentNotice(USER_NOTICE_SCOPE, title, message, TrayTone.INFO, dismissesItself = true)
+}
+
+/** A confirmation with one thing to do about it ("Undo"); it leaves by itself, or when that is done. */
+internal fun ViewportErrorHostState?.noticeInfo(title: UiText, message: UiText, action: UiText, onAction: () -> Unit) {
+    val host = this ?: return
+    host.clear(USER_NOTICE_SCOPE)
+    host.present(
+        scopeKey = USER_NOTICE_SCOPE,
+        presentation = ErrorPresentation(
+            kind = ErrorPresentationKind.DEGRADED,
+            title = title,
+            message = message,
+            primaryAction = ErrorAction(ErrorActionKind.RETRY, action),
+        ),
+        failureDetails = null,
+        tone = TrayTone.INFO,
+        dismissesItself = true,
+        onRetry = {
+            host.clear(USER_NOTICE_SCOPE)
+            onAction()
+        },
+    )
 }
 
 /**

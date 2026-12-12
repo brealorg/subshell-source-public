@@ -231,7 +231,6 @@
     <string name="set_done">Ferdig</string>
     <string name="set_avatar_for_u">Avatar for u/%1$s</string>
     <string name="set_export_your_reddit_data">Eksporter Reddit-dataene dine</string>
-    <string name="set_saved_for_offline">Lagret for frakoblet bruk</string>
     <string name="set_vote_and_reply_buttons_the_side_menu">Stemme- og svarknapper, sidemenyen og Opprett-knappen havner på den siden, der tommelen din er.</string>
     <string name="set_wallpaper_colours_instead_of_subshell_orange">Bakgrunnsbildets farger i stedet for subshell-oransje</string>
     <string name="set_1_2k">1,2k</string>
@@ -262,7 +261,7 @@
     <string name="set_swipe_left">Sveip til venstre</string>
     <string name="set_swipe_right">Sveip til høyre</string>
     <string name="set_swipe_distance">Sveipeavstand</string>
-    <string name="set_how_far_to_swipe_before_the_action_runs">Hvor langt et innlegg eller en kommentar må sveipes før handlingen skjer. Et raskt sveip virker alltid.</string>
+    <string name="set_how_far_to_swipe_before_the_action_runs">Hvor langt et innlegg eller en kommentar må sveipes før handlingen skjer. Bare avstanden teller, ikke farten.</string>
     <string name="swipe_distance_short">Kort</string>
     <string name="swipe_distance_standard">Standard</string>
     <string name="swipe_distance_long">Lang</string>
@@ -2454,7 +2453,6 @@
     <string name="all_saved_votes_your_posts_and_comments_communities">Lagret, stemmer, innleggene og kommentarene dine, fellesskap og meldinger, som ZIP i Nedlastinger</string>
     <string name="all_waiting_for_a_connection">Venter på tilkobling…</string>
     <string name="all_checking_saved_images">Sjekker lagrede bilder…</string>
-    <string name="all_no_images_saved_use_save_for_offline">Ingen lagrede bilder. Bruk Lagre for frakoblet bruk i Hjem-menyen.</string>
     <string name="all_couldn_t_load_more_profile_posts">Kunne ikke laste flere profilinnlegg</string>
     <string name="all_couldn_t_refresh_posts">Kunne ikke oppdatere innleggene</string>
     <string name="all_blocking">Blokkerer…</string>
@@ -3762,7 +3760,6 @@ Videokilden sendte data som avspilleren ikke kunne tolke.</string>
         <item quantity="other">%1$d innstillinger endres.</item>
     </plurals>
     <string name="backup_date_version">%1$s · subshell %2$s</string>
-    <string name="set_offline_images_saved">%1$s med bilder lagret for frakoblet lesing</string>
     <string name="feed_listing_empty">%1$s ga en tom liste. Prøv en annen sortering eller tidsperiode.</string>
     <string name="onb_domains_selected">%1$d av %2$d støttede Reddit-domener er valgt nå.</string>
     <string name="update_notification_fixes_it">%1$s retter det</string>
@@ -4248,6 +4245,35 @@ Videokilden sendte data som avspilleren ikke kunne tolke.</string>
         <item quantity="one">%3$s nevnte deg i et innlegg i %2$s</item>
         <item quantity="other">%1$d innlegg i %2$s nevner deg</item>
     </plurals>
+    <string name="sw_followed_posts">Innlegg du følger</string>
+    <string name="sw_followed_posts_description">Nye kommentarer i innleggene du følger, enten Innboksvarsler er på eller ikke. Slått av vises de fortsatt i Innboks › Aktivitet.</string>
+    <string name="notif_followed_posts">Innlegg du følger</string>
+    <string name="notif_channel_followed_posts_description">Nye kommentarer i innleggene du følger</string>
+    <string name="notif_followed_posts_new_comments">Nye kommentarer i innlegg du følger</string>
+    <string name="notif_stop_following">Slutt å følge</string>
+    <string name="followed_posts">Innlegg</string>
+    <string name="followed_people">Personer</string>
+    <string name="followed_post_stopped_locked">Låst, sjekkes ikke lenger</string>
+    <string name="followed_post_stopped_archived">Arkivert, sjekkes ikke lenger</string>
+    <string name="followed_post_stopped_removed">Fjernet, sjekkes ikke lenger</string>
+    <string name="followed_post_stopped_quiet">Stille i 7 dager, sjekkes ikke lenger</string>
+    <string name="followed_post_stopped_limit">Sjekkes ikke: subshell sjekker %1$d innlegg om gangen</string>
+    <string name="followed_post_notice_title">Følger innlegget</string>
+    <string name="followed_post_notice_detail">Nye kommentarer vises i Innboks › Aktivitet og som varsel.</string>
+    <string name="followed_post_notice_activity_only">Nye kommentarer vises i Innboks › Aktivitet.</string>
+    <string name="followed_post_notice_limit">subshell sjekker %1$d innlegg om gangen, så «%2$s» sjekkes ikke lenger.</string>
+    <plurals name="followed_new_comments">
+        <item quantity="one">%1$d ny kommentar</item>
+        <item quantity="other">%1$d nye kommentarer</item>
+    </plurals>
+    <plurals name="followed_new_comments_in">
+        <item quantity="one">%1$d ny kommentar i %2$s</item>
+        <item quantity="other">%1$d nye kommentarer i %2$s</item>
+    </plurals>
+    <plurals name="followed_new_comments_nsfw">
+        <item quantity="one">%1$d ny kommentar i et NSFW-innlegg</item>
+        <item quantity="other">%1$d nye kommentarer i et NSFW-innlegg</item>
+    </plurals>
     <!-- FEEDFILTER01: Settings › Content filters, account filter -->
     <string name="set_account_filter">Filtrer kontoer i Alle og Populær</string>
     <string name="set_account_filter_description">Skjuler innlegg fra nye kontoer eller kontoer med lite karma. Dine fellesskap, folk du følger og moderatorer vises alltid.</string>
@@ -4259,4 +4285,102 @@ Videokilden sendte data som avspilleren ikke kunne tolke.</string>
     <string name="set_account_no_visible_comments_description">En konto som ikke viser noen kommentarer og har under 1 000 kommentar-karma. Sjekker hver slik forfatter én gang i døgnet.</string>
     <string name="set_account_in_comments">Også i kommentarfelt</string>
     <string name="set_account_in_comments_description">Folder sammen kommentarer fra disse kontoene i alle tråder utenfor fellesskapene dine, uansett hvor du åpnet dem. Svar til deg vises alltid. Trykk for å lese en. Skjulte profiler sjekkes ikke her.</string>
+    <plurals name="saved_search_items">
+        <item quantity="one">Søk i %1$d lagret element</item>
+        <item quantity="other">Søk i %1$d lagrede elementer</item>
+    </plurals>
+    <plurals name="saved_items">
+        <item quantity="one">%1$d element</item>
+        <item quantity="other">%1$d elementer</item>
+    </plurals>
+    <string name="saved_search_not_complete">Hele Reddit-listen din er ikke lest ennå. Dette søker i det som har kommet så langt.</string>
+    <string name="saved_all_folders">Alle</string>
+    <string name="saved_new_folder">Ny mappe</string>
+    <string name="saved_rename_folder">Gi mappen nytt navn</string>
+    <string name="saved_folder_name">Mappenavn</string>
+    <string name="saved_folder_name_taken">Du har allerede en mappe med dette navnet.</string>
+    <string name="saved_folder_options">Mappevalg</string>
+    <string name="saved_delete_folder_title">Slette «%1$s»?</string>
+    <string name="saved_delete_folder_text">Bare mappen forsvinner. Alt i den er fortsatt lagret.</string>
+    <string name="saved_add_to_folder">Legg i mappe</string>
+    <string name="saved_folders_are_local">Reddit ser ikke mappene dine. De ligger på denne telefonen, og i sikkerhetskopiene dine hvis du slår det på.</string>
+    <string name="saved_backup_title">Lagrede elementer og mapper</string>
+    <string name="saved_backup_description">Mappene dine, og tittel og lenke til det du har lagret. Ikke teksten eller bildene.</string>
+    <string name="saved_backup_notice_on">Lagrede elementer og mapper blir sikkerhetskopiert</string>
+    <string name="saved_backup_notice_off">Lagrede elementer og mapper utelates</string>
+    <string name="saved_backup_preview_title">Lagrede mapper og det som ligger i dem · personvernsensitivt</string>
+    <string name="saved_from_backup">Fra en sikkerhetskopi: bare tittel og lenke</string>
+    <string name="saved_deleted_on_reddit">Slettet på Reddit</string>
+    <string name="saved_not_listed_by_reddit">Ikke i Reddit-listen din nå</string>
+    <string name="saved_nothing_found">Fant ingenting</string>
+    <string name="saved_nothing_found_text">Ingen lagrede innlegg eller kommentarer passer.</string>
+    <string name="saved_folder_empty">Denne mappen er tom</string>
+    <string name="saved_folder_empty_text">Velg «Legg i mappe» i menyen til noe du har lagret.</string>
+    <string name="saved_notice_saved">Lagret</string>
+    <string name="saved_notice_saved_text">Du kan legge det i en av mappene dine.</string>
+    <string name="saved_notice_removed">Fjernet fra lagret</string>
+    <string name="saved_notice_removed_text">Angre lagrer det igjen, i de samme mappene.</string>
+    <string name="thread_live">Direkte</string>
+    <string name="thread_live_turn_off">Slå av Direkte</string>
+    <string name="thread_live_description">Nye kommentarer etter hvert som de kommer</string>
+    <string name="thread_live_stopped">Direkte er av</string>
+    <string name="thread_live_stopped_rate_limit">Reddit ba Subshell om å vente, så nye kommentarer hentes ikke lenger av seg selv.</string>
+    <string name="thread_live_stopped_no_answer">Reddit har ikke svart på en stund, så nye kommentarer hentes ikke lenger av seg selv.</string>
+    <plurals name="thread_live_new_comments">
+        <item quantity="one">%1$d ny kommentar</item>
+        <item quantity="other">%1$d nye kommentarer</item>
+    </plurals>
+    <string name="offline_reading_title">Frakoblet lesing</string>
+    <string name="offline_reading_row">Lagre feeder hver natt, og se hva som er lagret nå</string>
+    <string name="offline_reading_about">Innlegg, kommentarene og bildene deres lagres på denne telefonen, så du kan lese dem uten nett. Videoer lagres ikke.</string>
+    <string name="offline_every_night">Lagre hver natt</string>
+    <string name="offline_every_night_description">På Wi-Fi mens telefonen lader. Bare kontoen du bruker, blir lagret.</string>
+    <string name="offline_keep_for">Behold i</string>
+    <string name="offline_keep_one_day">1 dag</string>
+    <string name="offline_keep_three_days">3 dager</string>
+    <string name="offline_keep_week">1 uke</string>
+    <string name="offline_keep_month">1 måned</string>
+    <string name="offline_sources_title">Lagres hver natt (%1$d av %2$d)</string>
+    <string name="offline_choose_sources">Velg feeder</string>
+    <string name="offline_choose_sources_description">Hjem, Populært, Alle, egne feeder og fellesskapene dine</string>
+    <string name="offline_save_now">Lagre nå</string>
+    <string name="offline_save_now_description">Venter ikke på Wi-Fi eller lading. Kan bruke mobildata.</string>
+    <string name="offline_by_hand_title">Lagret av deg</string>
+    <string name="offline_space_used">Plass brukt</string>
+    <string name="offline_remove_all">Fjern alt nå</string>
+    <string name="offline_remove_all_question">Fjerne alt som er lagret for frakoblet lesing?</string>
+    <string name="offline_remove_all_detail">Feedene du valgte, blir stående i listen og lagres igjen neste natt. Det du har lagret på Reddit, endres ikke.</string>
+    <string name="offline_rule">Et innlegg fjernes når det ikke er lagret på nytt på: %1$s. Bilder bruker høyst %2$s, og de eldste fjernes først. Et innlegg som er slettet på Reddit, kan ligge her til da. Fjerner du en feed eller logger ut, fjernes innleggene.</string>
+    <string name="offline_source_options">Valg for %1$s</string>
+    <string name="offline_open_source">Åpne %1$s</string>
+    <string name="offline_remove">Fjern</string>
+    <string name="offline_custom_feeds">Egne feeder</string>
+    <string name="offline_communities">Fellesskap</string>
+    <string name="offline_hidden_community">Skjult fellesskap</string>
+    <string name="offline_waiting_wifi">Ikke lagret i natt: ikke på Wi-Fi. Det lagres så snart telefonen er på Wi-Fi.</string>
+    <string name="offline_waiting_charging">Ikke lagret i natt: telefonen ladet ikke. Det lagres så snart den lader.</string>
+    <string name="offline_waiting_both">Ikke lagret i natt: ikke på Wi-Fi og ikke til lading. Det lagres så snart telefonen har begge deler.</string>
+    <string name="offline_problem_connection">Ikke ferdig sist: ingen tilkobling</string>
+    <string name="offline_problem_rate_limit">Ikke ferdig sist: Reddit ba appen vente</string>
+    <string name="offline_problem_sign_in">Ikke lagret sist: logg inn på Reddit på nytt</string>
+    <string name="offline_problem_not_available">Ikke lagret sist: Reddit viser den ikke til denne kontoen</string>
+    <string name="offline_problem_reddit">Ikke ferdig sist: Reddit hadde et problem</string>
+    <string name="offline_copy_title">Ingen tilkobling. Viser det som er lagret</string>
+    <string name="offline_copy_saved">Lagret %1$s</string>
+    <string name="offline_copy_follows">Først innleggene du hadde lastet, så de som ble lagret %1$s</string>
+    <string name="offline_time_today">i dag %1$s</string>
+    <string name="offline_time_yesterday">i går %1$s</string>
+    <string name="offline_time_date">%1$s, %2$s</string>
+    <plurals name="offline_post_count">
+        <item quantity="one">%d innlegg</item>
+        <item quantity="other">%d innlegg</item>
+    </plurals>
+    <plurals name="offline_source_saved">
+        <item quantity="one">Lagret %1$s · %2$d innlegg</item>
+        <item quantity="other">Lagret %1$s · %2$d innlegg</item>
+    </plurals>
+    <plurals name="offline_source_not_saved">
+        <item quantity="one">%d innlegg, ikke lagret ennå</item>
+        <item quantity="other">%d innlegg, ikke lagret ennå</item>
+    </plurals>
 </resources>

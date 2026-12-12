@@ -657,6 +657,8 @@ class MainActivity : FragmentActivity(), LegacyStorageWritePermissionRequester {
             val redditFeedState by readingViewModel.redditFeedUiState.collectAsStateWithLifecycle()
             val redditAccountHistoryState by
                 readingViewModel.redditAccountHistoryUiState.collectAsStateWithLifecycle()
+            val savedLibraries by readingViewModel.savedLibrary.uiState.collectAsStateWithLifecycle()
+            val savedLibraryChange by readingViewModel.savedLibrary.change.collectAsStateWithLifecycle()
             val redditSavedHistoryState by
                 readingViewModel.redditSavedHistoryUiState.collectAsStateWithLifecycle()
             val redditCommentsState by
@@ -769,6 +771,30 @@ class MainActivity : FragmentActivity(), LegacyStorageWritePermissionRequester {
                         onRetry = readingViewModel::retryPostFollow,
                         onAuthorize = ::launchPostFollowAuthorization,
                     ),
+                io.github.brealorg.subshell.ui.LocalLiveThread provides
+                    androidx.compose.runtime.remember(readingViewModel) {
+                        io.github.brealorg.subshell.ui.LiveThreadEntryPoints(
+                            read = readingViewModel::readLiveComments,
+                            merge = readingViewModel::mergeLiveComments,
+                        )
+                    },
+                io.github.brealorg.subshell.ui.LocalSavedLibrary provides
+                    readingViewModel.savedLibrary.let { library ->
+                        io.github.brealorg.subshell.ui.SavedLibraryEntryPoints(
+                            libraries = savedLibraries,
+                            change = savedLibraryChange,
+                            onChangeShown = library::changeShown,
+                            onLoad = library::load,
+                            onItemSeen = library::noteItem,
+                            onDeletedOnReddit = library::noteDeleted,
+                            onCreateFolder = library::createFolder,
+                            onRenameFolder = library::renameFolder,
+                            onDeleteFolder = library::deleteFolder,
+                            onSetInFolder = library::setInFolder,
+                            portable = library.portable,
+                            onRestoreBackup = library::restoreBackup,
+                        )
+                    },
             ) {
                 // ISSUE119_COMPOSE_AFTER_THE_ACCOUNT_DIRECTORY_V1
                 AccountDirectoryGate(authConnectViewModel.accountSessionDirectory) {

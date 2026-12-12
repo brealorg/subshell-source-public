@@ -17,7 +17,9 @@ import io.github.brealorg.subshell.ui.SubshellState
 internal fun CommunityPostCheckEffect(state: SubshellState) {
     val context = LocalContext.current.applicationContext
     val account = state.activeAccountId
-    val watching = state.communityPostNotificationsAvailable && state.watchedCommunityNames.isNotEmpty()
+    // FOLLOWTHREAD01: or follows a post that is still checked.
+    val watching = state.communityPostNotificationsAvailable &&
+        (state.watchedCommunityNames.isNotEmpty() || state.followedPosts.any { it.checked })
     LaunchedEffect(context, account, watching) {
         keepCommunityPostCheckScheduled(context, account, watching)
     }

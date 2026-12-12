@@ -711,6 +711,10 @@ fun rememberSubshellState(
                 SubshellSettings.NOTIFY_POST_MENTIONS,
                 DefaultSubshellSettings.notifyPostMentions,
             ),
+            initialNotifyFollowedPosts = preferences.getBoolean(
+                SubshellSettings.NOTIFY_FOLLOWED_POSTS,
+                DefaultSubshellSettings.notifyFollowedPosts,
+            ),
             initialCollapsiblePostText = preferences.getBoolean(
                 SubshellSettings.COLLAPSIBLE_POST_TEXT,
                 DefaultSubshellSettings.collapsiblePostText,

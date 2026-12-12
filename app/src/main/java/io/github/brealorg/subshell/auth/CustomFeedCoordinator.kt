@@ -52,6 +52,7 @@ internal class CustomFeedCoordinator(
     private val writeCapability: AuthCustomFeedWriteCapability?,
     private val writeClientMode: OAuthClientMode?,
     private val scope: CoroutineScope,
+    private val offlineCopies: io.github.brealorg.subshell.offline.OfflineCopyDisplay? = null,
 ) {
     private val _customFeedsUiState = MutableStateFlow(CustomFeedsUiState())
     private var customFeedJob: Job? = null
@@ -537,6 +538,18 @@ internal class CustomFeedCoordinator(
                 feedPath = normalizedPath,
                 after = after,
                 preferredSession = preferredSession,
+            )
+            // OFFLINENIGHT04_A_FEED_WITHOUT_A_NETWORK_SHOWS_ITS_COPY_V1
+            // OFFLINEREVIEW01_A_FAILED_LOAD_MORE_KEEPS_THE_FEED_V1
+            if (!append || result !is CustomFeedPostReadResult.Failed) offlineCopies?.ended(
+                accountStableId = account,
+                sourceKey = io.github.brealorg.subshell.offline.offlineSourceKey(
+                    io.github.brealorg.subshell.offline.OfflineSourceKind.CUSTOM_FEED,
+                    normalizedPath,
+                ),
+                feed = io.github.brealorg.subshell.data.customFeedPostsQueryKey(account, normalizedPath),
+                failure = (result as? CustomFeedPostReadResult.Failed)?.details,
+                failed = result is CustomFeedPostReadResult.Failed,
             )
             val latest = _customFeedPostsUiState.value
             if (!latest.matches(account, normalizedPath)) return@launch

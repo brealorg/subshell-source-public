@@ -131,6 +131,8 @@ internal data class AuthApplicationRuntime(
     val redditCommunityNewPostsLoader: AuthenticatedRedditCommunityNewPostsLoader? = null,
     // ISSUE319_A_RANDOM_COMMUNITY_IS_DRAWN_FROM_SEVERAL_SOURCES_V1
     val redditRandomCommunityLoader: RandomCommunitySource? = null,
+    // OFFLINENIGHT02_A_SAVE_NEVER_TOUCHES_THE_READERS_FEED_V1
+    val offlineSourceReader: io.github.brealorg.subshell.data.auth.OfflineSourceReader? = null,
     // WIKI01A1_RUNTIME_COMMUNITY_WIKI_READ_V1
     val communityWikiReadAuthorizer: AuthContextualCapabilityAuthorizer? = null,
     val communityWikiReadClientMode: OAuthClientMode? = null,
@@ -213,6 +215,7 @@ internal data class AuthApplicationRuntime(
     val redditAccountHistoryCommentLoader: AuthenticatedRedditAccountHistoryCommentLoader? = null,
     val redditAccountHistoryUpdater: AuthenticatedRedditAccountHistoryUpdater? = null,
     val redditSavedHistoryLoader: AuthenticatedRedditSavedHistoryLoader? = null,
+    val savedLibrary: io.github.brealorg.subshell.data.savedlibrary.SavedLibraryStore? = null,
     // REDDITEXPORT01_EXPORT_YOUR_REDDIT_DATA_V1
     val redditDataExportReader: io.github.brealorg.subshell.data.auth.reddit.RedditDataExportReader? = null,
     val messageReplyWriter: AuthenticatedRedditMessageReplyWriter? = null,
@@ -1441,6 +1444,7 @@ internal object AuthApplicationRuntimeFactory {
             redditAccountHistoryUpdater = accountHistoryUpdater,
             redditDataExportReader = dataExportReader,
             redditSavedHistoryLoader = readLoaders.redditSavedHistoryLoader,
+            savedLibrary = readLoaders.savedLibrary,
             redditCommentLoader = readLoaders.redditCommentLoader,
             redditSubscriptionsLoader = readLoaders.redditSubscriptionsLoader,
             redditCommunityDiscoveryLoader = readLoaders.redditCommunityDiscoveryLoader,
@@ -1452,6 +1456,7 @@ internal object AuthApplicationRuntimeFactory {
             redditCommunityPinnedPostsLoader = readLoaders.redditCommunityPinnedPostsLoader,
             redditCommunityNewPostsLoader = readLoaders.redditCommunityNewPostsLoader,
             redditRandomCommunityLoader = readLoaders.redditRandomCommunityLoader,
+            offlineSourceReader = readLoaders.offlineSourceReader,
             // MOD01A1_RUNTIME_MODERATION_READ_WIRING_V1
             redditModerationLoader = moderation.redditModerationLoader,
             // MODERATION02A4_RUNTIME_MOD_LOG_READ_WIRING_V1

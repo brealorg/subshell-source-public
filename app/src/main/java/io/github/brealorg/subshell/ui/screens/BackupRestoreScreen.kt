@@ -34,6 +34,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -78,7 +80,9 @@ import io.github.brealorg.subshell.backup.BackupStatus
 import io.github.brealorg.subshell.backup.SettingsBackupRepository
 import io.github.brealorg.subshell.backup.PortableCommunityMute
 import io.github.brealorg.subshell.backup.PortableModeratorSavedResponse
+import io.github.brealorg.subshell.backup.PortableSavedLibrary
 import io.github.brealorg.subshell.backup.PortableUserTag
+import io.github.brealorg.subshell.ui.LocalSavedLibrary
 import io.github.brealorg.subshell.backup.PortablePostComposerDraft
 import io.github.brealorg.subshell.backup.SettingsSnapshot
 import io.github.brealorg.subshell.backup.SnapshotKind
@@ -164,6 +168,11 @@ fun BackupRestoreScreen(
     var includeUserTags by remember(repository) {
         mutableStateOf(repository.userTagsBackupEnabled())
     }
+    // SAVEDLIBRARY02_SAVED_LIBRARY_SCHEMA_V12_OPT_IN_V1
+    val savedLibrary = LocalSavedLibrary.current
+    var includeSavedLibrary by remember(repository) {
+        mutableStateOf(repository.savedLibraryBackupEnabled())
+    }
     var automaticHistoryRetention by remember(repository) {
         mutableStateOf(repository.automaticHistoryRetention())
     }
@@ -200,6 +209,7 @@ fun BackupRestoreScreen(
         includePostComposerDrafts = repository.postComposerDraftsBackupEnabled()
         includeModeratorSavedResponses = repository.moderatorSavedResponsesBackupEnabled()
         includeUserTags = repository.userTagsBackupEnabled()
+        includeSavedLibrary = repository.savedLibraryBackupEnabled()
         automaticHistoryRetention = repository.automaticHistoryRetention()
         safetySnapshotRetention = repository.safetySnapshotRetention()
     }
@@ -243,6 +253,7 @@ fun BackupRestoreScreen(
             userTagsByAccount = currentPortable.userTagsByAccount,
             savedSearchesByAccount = currentPortable.savedSearchesByAccount,
             watchedCommunityNamesByAccount = currentPortable.watchedCommunityNamesByAccount,
+            savedLibraryByAccount = currentPortable.savedLibraryByAccount,
         )
     }
 
@@ -277,6 +288,7 @@ fun BackupRestoreScreen(
         currentUserTagsByAccount = state.captureUserTagsByAccount(),
         currentSavedSearchesByAccount = state.captureSavedSearchesByAccount(),
         currentWatchedCommunityNamesByAccount = state.captureWatchedCommunityNamesByAccount(),
+        currentSavedLibraryByAccount = state.savedLibraryForBackup,
     )
 
     // BACKUPPATH03_A_FOUND_BACKUP_CAN_BE_RESTORED_AT_ONCE_V1: arriving from the folder
@@ -536,6 +548,16 @@ fun BackupRestoreScreen(
                             title = stringResource(R.string.scr_private_notes_tags),
                             description = stringResource(R.string.scr_the_notes_and_tags_you_put_on),
                         )
+                        BackupSwitchRow(
+                            checked = includeSavedLibrary,
+                            onCheckedChange = { enabled ->
+                                includeSavedLibrary = enabled
+                                repository.setSavedLibraryBackupEnabled(enabled)
+                                recordBackupChoice(enabled, R.string.saved_backup_notice_on, R.string.saved_backup_notice_off)
+                            },
+                            title = stringResource(R.string.saved_backup_title),
+                            description = stringResource(R.string.saved_backup_description),
+                        )
                     }
                 }
             }
@@ -758,6 +780,7 @@ fun BackupRestoreScreen(
                 val currentUserTags = state.captureUserTagsByAccount()
                 val currentSavedSearches = state.captureSavedSearchesByAccount()
                 val currentWatchedCommunities = state.captureWatchedCommunityNamesByAccount()
+                val currentSavedLibrary = state.savedLibraryForBackup
                 val name = saveName
                 runInBackground(BackupFailureOperation.SAVE) {
                     val saved = repository.saveCurrent(
@@ -773,6 +796,7 @@ fun BackupRestoreScreen(
                         currentUserTags,
                         currentSavedSearches,
                         currentWatchedCommunities,
+                        currentSavedLibrary,
                     )
                     BackupNotice(UiText.Resource(R.string.backup_notice_backed_up), UiText.Resource(R.string.backup_notice_under_your_backups_as, saved.name))
                 }
@@ -865,12 +889,18 @@ fun BackupRestoreScreen(
             target = request.snapshot.watchedCommunityNamesByAccount,
         )
         val legacyWatchedCommunities = request.snapshot.watchedCommunityNamesByAccount == null
+        val savedLibraryDiffs = portableValuesRestoreDiff(
+            current = savedLibraryValuesByAccount(request.currentSavedLibraryByAccount.orEmpty()),
+            target = request.snapshot.savedLibraryByAccount?.let(::savedLibraryValuesByAccount),
+        )
 
         AlertDialog(
             onDismissRequest = { restoreTarget = null },
             title = { Text(stringResource(R.string.scr_restore, request.snapshot.displayName().asString())) },
             text = {
-                Column {
+                // SAVEDLIBRARY02_THE_RESTORE_PREVIEW_SCROLLS_V1: AlertDialog does not scroll its text,
+                // and the parts of a backup no longer fit on every phone.
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(changedLabel)
                     Spacer(Modifier.size(8.dp))
 
@@ -1007,6 +1037,15 @@ fun BackupRestoreScreen(
                         enabled = true,
                         disabledMessage = "",
                     )
+                    Spacer(Modifier.size(8.dp))
+                    PortableValuesRestorePreview(
+                        accountLabel = restoreAccountLabel,
+                        title = stringResource(R.string.saved_backup_preview_title),
+                        legacy = request.snapshot.savedLibraryByAccount == null,
+                        diffs = savedLibraryDiffs,
+                        enabled = includeSavedLibrary,
+                        disabledMessage = stringResource(R.string.scr_in_this_backup_but_turned_off),
+                    )
                     Spacer(Modifier.size(10.dp))
                     Text(
                         stringResource(R.string.scr_subshell_backs_up_your_current_setup),
@@ -1038,6 +1077,7 @@ fun BackupRestoreScreen(
                                             pending.currentUserTagsByAccount,
                                             pending.currentSavedSearchesByAccount,
                                             pending.currentWatchedCommunityNamesByAccount,
+                                            pending.currentSavedLibraryByAccount,
                                         )
                                     }
                                 }
@@ -1077,7 +1117,9 @@ fun BackupRestoreScreen(
                                             savedSearchesByAccount = target.savedSearchesByAccount,
                                             watchedCommunityNamesByAccount = target.watchedCommunityNamesByAccount,
                                         )
-                                        withContext(Dispatchers.IO) { state.persistBackupRestore(prepared) }
+                                        savedLibrary.onRestoreBackup(target.savedLibraryByAccount.takeIf { includeSavedLibrary }) {
+                                            withContext(Dispatchers.IO) { state.persistBackupRestore(prepared) }
+                                        }
                                         state.applyBackupRestore(prepared)
                                     }.onSuccess {
                                         refresh()
@@ -1664,6 +1706,7 @@ private data class PendingRestore(
     val currentUserTagsByAccount: Map<String, Map<String, PortableUserTag>>,
     val currentSavedSearchesByAccount: Map<String, List<SavedSearch>>,
     val currentWatchedCommunityNamesByAccount: Map<String, Set<String>>,
+    val currentSavedLibraryByAccount: Map<String, PortableSavedLibrary>?,
 )
 
 // BACKUP04A4: device-wide module, shown as one row (named by restoreAccountLabel).
@@ -1733,6 +1776,15 @@ internal fun savedSearchValuesByAccount(
     value: Map<String, List<SavedSearch>>,
 ): Map<String, Set<String>> = value.mapValues { (_, searches) ->
     searches.mapTo(linkedSetOf()) { search -> search.identityKey() }
+}
+
+// SAVEDLIBRARY02: one value per folder and per item in one. What is saved in no folder is Reddit's
+// and no restore removes it, so it is not counted as a change.
+internal fun savedLibraryValuesByAccount(
+    value: Map<String, PortableSavedLibrary>,
+): Map<String, Set<String>> = value.mapValues { (_, library) ->
+    library.folders.mapTo(linkedSetOf()) { folder -> "${folder.id}\u0000${folder.name}" } +
+        library.items.flatMap { item -> item.folderIds.map { folder -> "$folder\u0000${item.fullname}" } }
 }
 
 internal data class PortableValuesRestoreAccountDiff(

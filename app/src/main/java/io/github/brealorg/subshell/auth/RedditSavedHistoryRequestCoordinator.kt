@@ -29,6 +29,8 @@ internal class RedditSavedHistoryRequestCoordinator(
     private val mutableUiState = MutableStateFlow(initialState)
     private var activeJob: Job? = null
     private var latestRequestId = 0L
+    private var wholeListJob: Job? = null
+    private var wholeListAccount: String? = null
 
     val uiState: StateFlow<RedditSavedHistoryUiState> = mutableUiState.asStateFlow()
 
@@ -232,6 +234,9 @@ internal class RedditSavedHistoryRequestCoordinator(
                 return@launch
             }
 
+            if (operation == RepositoryLoadOperation.REFRESH && result is AuthenticatedRedditSavedHistoryResult.Loaded) {
+                readWholeList(resolvedLoader, accountStableId, username)
+            }
             val current = mutableUiState.value
             mutableUiState.value = when (result) {
                 is AuthenticatedRedditSavedHistoryResult.Loaded ->
@@ -281,6 +286,14 @@ internal class RedditSavedHistoryRequestCoordinator(
         }
     }
 
+    /** Beside the shown list, so scrolling it never waits; another account's read is stopped. */
+    private fun readWholeList(loader: AuthenticatedRedditSavedHistoryLoader, accountStableId: String, username: String) {
+        if (wholeListJob?.isActive == true && wholeListAccount == accountStableId) return
+        wholeListJob?.cancel()
+        wholeListAccount = accountStableId
+        wholeListJob = scope.launch { loader.readWholeListIfDue(accountStableId, username) }
+    }
+
     private fun isCurrent(
         requestId: Long,
         accountStableId: String,
@@ -314,7 +327,7 @@ private fun AuthenticatedRedditSavedHistoryFailureKind.toUiFailureKind():
             RedditAccountHistoryUiFailureKind.STORAGE
     }
 
-private fun RedditSavedHistoryItem.toUiItem(): RedditSavedHistoryUiItem =
+internal fun RedditSavedHistoryItem.toUiItem(): RedditSavedHistoryUiItem =
     when (this) {
         is RedditSavedHistoryItem.PostItem ->
             RedditSavedHistoryUiItem.PostItem(
@@ -325,5 +338,6 @@ private fun RedditSavedHistoryItem.toUiItem(): RedditSavedHistoryUiItem =
             RedditSavedHistoryUiItem.CommentItem(
                 fullname = fullname,
                 comment = comment,
+                nsfw = nsfw,
             )
     }

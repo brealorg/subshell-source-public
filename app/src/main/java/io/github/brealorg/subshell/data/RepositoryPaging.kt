@@ -747,3 +747,8 @@ private fun <T> RepositoryPagingSnapshot<T>.withLoadState(
     RepositoryLoadOperation.REFRESH -> copy(refreshLoadState = state)
     RepositoryLoadOperation.APPEND -> copy(appendLoadState = state)
 }
+
+/** A custom feed's stored pages; also names the feed for its offline copy (OFFLINENIGHT04). */
+internal fun customFeedPostsQueryKey(accountStableId: String, feedPath: String): RepositoryQueryKey =
+    RepositoryQueryKey("custom_feed|hot|${feedPath.trim().lowercase()}")
+        .scopedToAccount(accountStableId, AccountSessionSource.AUTHENTICATED)

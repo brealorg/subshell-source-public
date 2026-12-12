@@ -236,6 +236,28 @@ internal data class CachedCommentEntity(
     val lastAccessEpochMs: Long,
 )
 
+/**
+ * OFFLINENIGHT01_A_KEPT_POST_HAS_ITS_OWN_TIME_V1: a post of an offline copy (a query of its own,
+ * [offlineCopyQueryKey]) with the time it was last saved and the key its comments are stored under.
+ * The row keeps the copy out of the limits for ordinary feeds and threads.
+ */
+@Entity(
+    tableName = "offline_kept_posts",
+    primaryKeys = ["query_key", "post_id"],
+    indices = [Index(value = ["thread_key"])],
+)
+internal data class OfflineKeptPostEntity(
+    @ColumnInfo(name = "query_key")
+    val queryKey: String,
+    /** As in cached_query_entries: the account-scoped row key. */
+    @ColumnInfo(name = "post_id")
+    val postId: String,
+    @ColumnInfo(name = "thread_key")
+    val threadKey: String,
+    @ColumnInfo(name = "saved_at_epoch_ms")
+    val savedAtEpochMs: Long,
+)
+
 @Entity(
     tableName = "cached_profile_comments",
     primaryKeys = ["username", "comment_id"],
@@ -295,6 +317,9 @@ internal interface SubshellCacheDao {
     @Query("SELECT post_id FROM cached_query_entries WHERE query_key = :queryKey")
     fun queryPostIds(queryKey: String): List<String>
 
+    @Query("SELECT post_id FROM cached_query_entries WHERE query_key = :queryKey ORDER BY position ASC")
+    fun queryPostIdsInOrder(queryKey: String): List<String>
+
     @Query("SELECT MAX(position) FROM cached_query_entries WHERE query_key = :queryKey")
     fun maxQueryPosition(queryKey: String): Int?
 
@@ -337,8 +362,57 @@ internal interface SubshellCacheDao {
     @Query("DELETE FROM cached_queries WHERE query_key = :queryKey")
     fun deleteQuery(queryKey: String)
 
-    @Query("SELECT query_key FROM cached_queries ORDER BY last_access_epoch_ms ASC")
+    // OFFLINENIGHT01: an offline copy neither counts against the feed limit nor goes by it.
+    @Query(
+        """
+        SELECT query_key FROM cached_queries
+        WHERE query_key NOT IN (SELECT query_key FROM offline_kept_posts)
+        ORDER BY last_access_epoch_ms ASC
+        """,
+    )
     fun queryKeysByLeastRecentAccess(): List<String>
+
+    @Upsert
+    fun upsertOfflineKept(values: List<OfflineKeptPostEntity>)
+
+    @Query("SELECT * FROM offline_kept_posts WHERE query_key = :queryKey")
+    fun offlineKept(queryKey: String): List<OfflineKeptPostEntity>
+
+    @Query("SELECT DISTINCT query_key FROM offline_kept_posts WHERE substr(query_key, 1, length(:prefix)) = :prefix")
+    fun offlineCopyKeys(prefix: String): List<String>
+
+    @Query(
+        """
+        SELECT COALESCE(SUM(LENGTH(payload)), 0) FROM cached_posts WHERE post_id IN (
+            SELECT post_id FROM offline_kept_posts WHERE substr(query_key, 1, length(:prefix)) = :prefix
+        )
+        """,
+    )
+    fun offlineKeptPostBytes(prefix: String): Long
+
+    @Query(
+        """
+        SELECT COALESCE(SUM(LENGTH(payload)), 0) FROM cached_comments WHERE post_id IN (
+            SELECT thread_key FROM offline_kept_posts WHERE substr(query_key, 1, length(:prefix)) = :prefix
+        )
+        """,
+    )
+    fun offlineKeptCommentBytes(prefix: String): Long
+
+    @Query("DELETE FROM offline_kept_posts WHERE query_key = :queryKey")
+    fun deleteOfflineKept(queryKey: String)
+
+    @Query("DELETE FROM offline_kept_posts WHERE substr(query_key, 1, length(:prefix)) = :prefix")
+    fun deleteOfflineKeptWithPrefix(prefix: String)
+
+    @Query(
+        "DELETE FROM offline_kept_posts WHERE post_id = :postId OR " +
+            "substr(post_id, -length(:rowSuffix)) = :rowSuffix",
+    )
+    fun deleteOfflineKeptForPost(postId: String, rowSuffix: String)
+
+    @Query("DELETE FROM offline_kept_posts")
+    fun deleteAllOfflineKept()
 
     @Query("SELECT COUNT(*) FROM cached_queries")
     fun queryCount(): Int
@@ -418,7 +492,9 @@ internal interface SubshellCacheDao {
     @Query(
         """
         DELETE FROM cached_comments WHERE post_id IN (
-            SELECT post_id FROM cached_comments GROUP BY post_id
+            SELECT post_id FROM cached_comments
+            WHERE post_id NOT IN (SELECT thread_key FROM offline_kept_posts)
+            GROUP BY post_id
             ORDER BY MAX(last_access_epoch_ms) DESC LIMIT -1 OFFSET :keep
         )
         """,
@@ -655,8 +731,9 @@ internal interface SubshellCacheDao {
         CachedLiveInboxSeenEntity::class,
         CachedCommentEntity::class,
         CachedProfileCommentEntity::class,
+        OfflineKeptPostEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 internal abstract class SubshellCacheDatabase : RoomDatabase() {
@@ -877,6 +954,26 @@ internal abstract class SubshellCacheDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) = Unit
         }
 
+        /** OFFLINENIGHT01: the posts kept for offline reading; nothing stored before changes. */
+        val Migration6To7: Migration = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `offline_kept_posts` (
+                        `query_key` TEXT NOT NULL,
+                        `post_id` TEXT NOT NULL,
+                        `thread_key` TEXT NOT NULL,
+                        `saved_at_epoch_ms` INTEGER NOT NULL,
+                        PRIMARY KEY(`query_key`, `post_id`)
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_offline_kept_posts_thread_key` ON `offline_kept_posts` (`thread_key`)",
+                )
+            }
+        }
+
         /**
          * FEEDSSOT01_ONE_CACHE_DATABASE_PER_PROCESS_V1 (#244): the repository
          * and the account runtime each opened their own Room instance of this
@@ -926,6 +1023,7 @@ internal abstract class SubshellCacheDatabase : RoomDatabase() {
                     Migration3To4,
                     Migration4To5,
                     Migration5To6,
+                    Migration6To7,
                 )
                 // CACHEDOWN1_DOWNGRADE_REBUILDS_THE_CACHE_V1 (OCB-622, owner
                 // decision 2026-10-07): an older build over a newer schema used

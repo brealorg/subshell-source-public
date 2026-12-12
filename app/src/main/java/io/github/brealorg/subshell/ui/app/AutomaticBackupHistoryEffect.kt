@@ -67,6 +67,7 @@ internal suspend fun recordAutomaticBackup(
                 userTagsByAccount = portableState.userTagsByAccount,
                 savedSearchesByAccount = portableState.savedSearchesByAccount,
                 watchedCommunityNamesByAccount = portableState.watchedCommunityNamesByAccount,
+                savedLibraryByAccount = portableState.savedLibraryByAccount,
             )
         }
     } catch (cancelled: CancellationException) {

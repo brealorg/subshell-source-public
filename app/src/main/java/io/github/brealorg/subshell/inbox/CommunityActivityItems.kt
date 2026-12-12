@@ -37,8 +37,12 @@ internal fun communityActivityGroups(
     entries
         .asSequence()
         .filter { entry -> rules.showNsfw || !entry.nsfw }
-        .filterNot { entry -> rules.isCommunityMuted(entry.community) || rules.isCommunityHidden(entry.community) }
-        .groupBy { entry -> Triple(entry.stream, entry.community.lowercase(), entry.foundAtEpochMillis) }
+        // FOLLOWTHREAD01: a post the reader chose to follow shows in a muted community too.
+        .filterNot { entry ->
+            (entry.stream != CommunityStream.FOLLOWED && rules.isCommunityMuted(entry.community)) ||
+                rules.isCommunityHidden(entry.community)
+        }
+        .groupBy { entry -> Triple(entry.stream, entry.rowPlace(), entry.foundAtEpochMillis) }
         .map { (key, grouped) ->
             val (stream, community, foundAt) = key
             CommunityActivityGroup(
@@ -53,26 +57,38 @@ internal fun communityActivityGroups(
         .sortedByDescending { it.foundAtEpochMillis }
         .toList()
 
+/** FOLLOWTHREAD01_ONE_ROW_PER_FOLLOWED_POST_V1: a followed post is its own row, not its community's. */
+private fun CommunityActivityEntry.rowPlace(): String =
+    if (stream == CommunityStream.FOLLOWED) community.lowercase() + "/" + postId else community.lowercase()
+
+/** The post itself was read before its new comments came, so reading it says nothing about them. */
+private val CommunityStream.readWithItsPost: Boolean
+    get() = this == CommunityStream.POSTS || this == CommunityStream.MENTIONS
+
 internal fun CommunityActivityEntry.isRead(readPostIds: Set<String>): Boolean =
-    read || (stream != CommunityStream.COMMENTS && postId.removePrefix("t3_").lowercase() in readPostIds)
+    read || (stream.readWithItsPost && postId.removePrefix("t3_").lowercase() in readPostIds)
 
 /**
  * The unread entries the store should mark read now:
  * SEC322REVIEW01_A_POST_READ_ELSEWHERE_IS_KEPT_READ_V1: a post (or mention) read anywhere, so
  * clearing the read history or marking the post unread later does not bring the row back;
  * SEC322REVIEW01_AN_OPENED_COMMENT_IS_READ_V1: the comment the post screen has open (a tap on its
- * notification opens its link there), which [readPostIds] never covers.
+ * notification opens its link there), which [readPostIds] never covers;
+ * FOLLOWTHREAD01_AN_OPENED_FOLLOWED_POST_IS_READ_V1: the followed post that is open.
  */
 internal fun communityActivityReadElsewhere(
     entries: List<CommunityActivityEntry>,
     readPostIds: Set<String>,
     openedCommentId: String?,
+    openedPostId: String? = null,
 ): List<CommunityActivityEntry> {
+    val openedPost = openedPostId?.trim()?.removePrefix("t3_")?.lowercase()?.takeIf(String::isNotEmpty)
     val opened = openedCommentId?.trim()?.removePrefix("t1_")?.lowercase()?.takeIf(String::isNotEmpty)
     return entries.filter { entry ->
         !entry.read && (
             entry.isRead(readPostIds) ||
-                (opened != null && entry.stream == CommunityStream.COMMENTS && entry.thingId.removePrefix("t1_").lowercase() == opened)
+                (opened != null && entry.stream == CommunityStream.COMMENTS && entry.thingId.removePrefix("t1_").lowercase() == opened) ||
+                (openedPost != null && entry.stream == CommunityStream.FOLLOWED && entry.postId == openedPost)
             )
     }
 }
@@ -83,7 +99,7 @@ internal fun CommunityActivityGroup.toInboxItem(): InboxItem {
     return InboxItem(
         id = id,
         // POSTMENTION01: a post naming the account opens its post, as a new post does.
-        kind = if (stream == CommunityStream.COMMENTS) ActivityKind.COMMUNITY_COMMENTS else ActivityKind.COMMUNITY_POSTS,
+        kind = if (stream == CommunityStream.COMMENTS || stream == CommunityStream.FOLLOWED) ActivityKind.COMMUNITY_COMMENTS else ActivityKind.COMMUNITY_POSTS,
         title = single?.title.orEmpty(),
         sender = single?.author.orEmpty(),
         age = "",
@@ -101,7 +117,7 @@ internal fun CommunityActivityGroup.toInboxItem(): InboxItem {
 /** One entry as a row of its own (from a group's list), to open it like a single row. */
 internal fun CommunityActivityEntry.toInboxItem(): InboxItem =
     CommunityActivityGroup(
-        id = communityActivityRowId(stream, community.lowercase(), foundAtEpochMillis) + ":" + thingId,
+        id = communityActivityRowId(stream, rowPlace(), foundAtEpochMillis) + ":" + thingId,
         stream = stream,
         community = community,
         foundAtEpochMillis = foundAtEpochMillis,

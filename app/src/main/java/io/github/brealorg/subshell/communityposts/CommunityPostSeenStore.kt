@@ -131,6 +131,9 @@ internal enum class CommunityStream {
     // POSTMENTION01_A_POST_THAT_NAMES_YOU_IS_FOUND_V1: posts anywhere that name the account (Activity
     // only; what was seen is PostMentionSeenStore's, not a watermark here).
     MENTIONS,
+    // FOLLOWTHREAD01_ONE_ROW_PER_FOLLOWED_POST_V1: new comments in a post the reader follows (Activity
+    // only; FollowedPostStore keeps what was seen).
+    FOLLOWED,
 }
 
 internal const val COMMUNITY_POST_SEEN_PREFERENCES = SealedKeysPreferences.COMMUNITY_POST_SEEN_PREFERENCES_NAME

@@ -10,6 +10,7 @@ import io.github.brealorg.subshell.data.account.PostSavePhase
 import io.github.brealorg.subshell.data.account.PostSaveRequest
 import io.github.brealorg.subshell.data.account.saveThreadPostFullname
 import io.github.brealorg.subshell.data.account.PostSaveUiState
+import io.github.brealorg.subshell.data.account.RedditSavedHistoryUiItem
 import io.github.brealorg.subshell.data.account.normalizeCommentSaveFullname
 import io.github.brealorg.subshell.data.account.normalizePostSaveFullname
 import io.github.brealorg.subshell.model.Comment
@@ -57,6 +58,13 @@ internal class PostSaveState(
     private val authenticatedPostSaveQueuedDesired = mutableStateMapOf<String, Boolean>()
     private var authenticatedPostSaveInFlight by mutableStateOf<String?>(null)
     private var requestAuthenticatedPostSave: (PostSaveRequest) -> Unit = {}
+
+    // SAVEDLIBRARY01: told what is on screen when the reader saves or unsaves it.
+    private var onSavedItemSeen: (String, RedditSavedHistoryUiItem) -> Unit = { _, _ -> }
+
+    fun setSavedItemListener(listener: (String, RedditSavedHistoryUiItem) -> Unit) {
+        onSavedItemSeen = listener
+    }
 
     val authenticatedPostSavingEnabled: Boolean
         get() = activeAccountIsAuthenticated && authenticatedPostSaveInFlight == null
@@ -138,6 +146,7 @@ internal class PostSaveState(
 
         val currentSaved = effectivePostSaved(post)
         val targetSaved = !currentSaved
+        onSavedItemSeen(activeAccountId, RedditSavedHistoryUiItem.PostItem(postFullname, post))
 
         if (currentInFlight == postFullname) {
             authenticatedPostSaveOverrides[postFullname] = targetSaved
@@ -163,7 +172,7 @@ internal class PostSaveState(
         )
     }
 
-    fun toggleSaved(comment: Comment, threadPostId: String? = null) {
+    fun toggleSaved(comment: Comment, threadPostId: String? = null, item: RedditSavedHistoryUiItem? = null) {
         if (!activeAccountIsAuthenticated) return
         val commentFullname = runCatching {
             normalizeCommentSaveFullname(comment.id)
@@ -172,6 +181,7 @@ internal class PostSaveState(
         if (currentInFlight != null && currentInFlight != commentFullname) return
 
         val targetSaved = !effectiveCommentSaved(comment)
+        if (item != null) onSavedItemSeen(activeAccountId, item)
 
         if (currentInFlight == commentFullname) {
             authenticatedPostSaveOverrides[commentFullname] = targetSaved

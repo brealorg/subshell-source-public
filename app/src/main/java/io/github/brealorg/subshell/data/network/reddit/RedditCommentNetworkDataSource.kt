@@ -150,6 +150,28 @@ internal class RedditCommentNetworkDataSource(
         }
     }
 
+    /** FOLLOWTHREAD02: [postId]'s comments in its community's newest 100, flat. */
+    suspend fun communityStreamComments(communityName: String, postId: String): NetworkResult<RedditCommentPage> =
+        httpClient.getJson(
+            request = JsonGetRequest(
+                pathSegments = listOf("r", communityName.trim().removePrefix("r/"), "comments"),
+                queryParameters = listOf("raw_json" to "1", "limit" to REDDIT_MAX_COMMENT_LIMIT.toString()),
+            ),
+            deserializer = RedditCommentListingDto.serializer(),
+        ).map { listing ->
+            val authorFullnames = linkedMapOf<String, String>()
+            RedditCommentPage(
+                comments = listing.commentsOfPost(
+                    postFullname = normalizeRedditPostFullname(postId),
+                    jsonCodec = json,
+                    nowEpochSeconds = clock.epochSeconds(),
+                    authorFullnames = authorFullnames,
+                ),
+                suggestedSort = null,
+                authorFullnames = authorFullnames,
+            )
+        }.alsoResolveAuthors { it.authorFullnames }
+
     suspend fun moreChildren(
         postId: String,
         childIds: List<String>,

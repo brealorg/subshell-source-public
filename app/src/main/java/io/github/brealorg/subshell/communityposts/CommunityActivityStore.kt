@@ -45,6 +45,32 @@ internal class CommunityActivityStore(
         }
     }
 
+    /**
+     * FOLLOWTHREAD01_ONE_ROW_PER_FOLLOWED_POST_V1: [found] replaces the post's earlier row; comments
+     * not read yet are counted on. Returns the row as kept, or null when the account is gone.
+     */
+    fun recordFollowed(
+        accountStableId: String,
+        found: CommunityActivityEntry,
+        nowEpochMillis: Long,
+        startedAtGeneration: Long? = null,
+    ): CommunityActivityEntry? {
+        var kept: CommunityActivityEntry? = null
+        val stillOurs = { startedAtGeneration == null || generationLocked(accountStableId) == startedAtGeneration }
+        update(accountStableId, nowEpochMillis, guard = stillOurs) { entries ->
+            val unread = entries.firstOrNull { it.thingId == found.thingId && !it.read }?.count ?: 0
+            val row = found.copy(count = (found.count ?: 0) + unread)
+            kept = row
+            entries.filterNot { it.thingId == found.thingId } + row
+        }
+        return kept
+    }
+
+    /** FOLLOWTHREAD01: the reader stopped following [thingId]'s post. */
+    fun remove(accountStableId: String, thingId: String, nowEpochMillis: Long) {
+        update(accountStableId, nowEpochMillis) { entries -> entries.filterNot { it.thingId == thingId } }
+    }
+
     fun entries(accountStableId: String, nowEpochMillis: Long): List<CommunityActivityEntry> =
         bounded(read(accountStableId), nowEpochMillis)
 
@@ -185,6 +211,8 @@ internal data class CommunityActivityEntry(
     /** When the check found it: the rows are grouped per community and check. */
     val foundAtEpochMillis: Long,
     val read: Boolean = false,
+    /** FOLLOWTHREAD01: how many new comments a followed post's row stands for; null elsewhere. */
+    val count: Int? = null,
 )
 
 /** The sealed value per account in the seen file (SealedKeysPreferences seals this prefix too). */

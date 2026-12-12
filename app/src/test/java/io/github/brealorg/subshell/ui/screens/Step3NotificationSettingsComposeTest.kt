@@ -166,7 +166,7 @@ class Step3NotificationSettingsComposeTest {
         assertEquals(1, composeRule.onAllNodes(switchRow("Inbox notifications")).fetchSemanticsNodes().size)
         assertEquals(1, count("Check Reddit every 15 minutes for new notifications"))
         scrollTo("Notification types")
-        assertEquals(1, count("6 types enabled"))
+        assertEquals(1, count("7 types enabled"))
         // The types are chosen on their own page, not on this one.
         assertEquals(0, count("Mentions"))
     }
@@ -177,12 +177,13 @@ class Step3NotificationSettingsComposeTest {
         state.updateInboxNotificationsEnabled(false)
         show(state)
         scrollTo("Notification types")
-        assertEquals(1, count("Notifications off · 6 selected"))
+        assertEquals(1, count("Notifications off · 7 selected"))
 
         composeRule.runOnIdle {
             state.updateInboxNotificationsEnabled(true)
             state.updateNotifyMentions(false)
             state.updateNotifyPostMentions(false)
+            state.updateNotifyFollowedPosts(false)
             state.updateNotifyPrivateMessages(false)
             state.updateNotifyRedditNotices(false)
             state.updateNotifyModmail(false)
@@ -207,7 +208,7 @@ class Step3NotificationSettingsComposeTest {
         openTypes()
 
         assertEquals(1, count("Choose what you want to be notified about."))
-        for (title in listOf("Replies", "Mentions", "Mentions in posts", "Private messages", "Reddit notices", "Modmail")) {
+        for (title in listOf("Replies", "Mentions", "Mentions in posts", "Private messages", "Reddit notices", "Modmail", "Posts you follow")) {
             assertEquals(title, ToggleableState.On, toggleState(title))
         }
 
@@ -217,7 +218,7 @@ class Step3NotificationSettingsComposeTest {
 
         click(hasContentDescription("Back"))
         scrollTo("Notification types")
-        assertEquals(1, count("5 types enabled"))
+        assertEquals(1, count("6 types enabled"))
         assertEquals(
             SettingsDestination.NOTIFICATIONS,
             settingsDestinationBackTarget(SettingsDestination.NOTIFICATION_TYPES, SettingsDestination.NOTIFICATIONS),

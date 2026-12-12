@@ -1,22 +1,9 @@
 package io.github.brealorg.subshell.offline
 
 import android.graphics.Bitmap
-import io.github.brealorg.subshell.data.RedditCommentSort
-import io.github.brealorg.subshell.data.RepositoryLoadOperation
-import io.github.brealorg.subshell.data.RepositoryQueryKey
 import io.github.brealorg.subshell.data.SampleData
-import io.github.brealorg.subshell.data.auth.AuthenticatedRedditCommentFailureKind
-import io.github.brealorg.subshell.data.auth.AuthenticatedRedditCommentLoader
-import io.github.brealorg.subshell.data.auth.AuthenticatedRedditCommentResult
-import io.github.brealorg.subshell.data.auth.AuthenticatedRedditFeedTarget
-import io.github.brealorg.subshell.data.auth.AuthenticatedRedditFeedUpdateFailureKind
-import io.github.brealorg.subshell.data.auth.AuthenticatedRedditFeedUpdateResult
-import io.github.brealorg.subshell.data.auth.AuthenticatedRedditFeedUpdater
 import io.github.brealorg.subshell.media.RemoteImageLoader
 import io.github.brealorg.subshell.media.RemoteMediaLoadResult
-import io.github.brealorg.subshell.model.Comment
-import io.github.brealorg.subshell.model.GalleryItem
-import io.github.brealorg.subshell.model.Post
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.file.Files
@@ -43,7 +30,8 @@ import org.robolectric.annotation.Config
  * ISSUE265_SAVE_FOR_OFFLINE_V1 (owner 2026-10-27): "Save for offline" in the
  * Home menu stores the top 50 posts of the feed, each Best comment thread and
  * the posts' images (500 MB, least recently read go first); the image loader
- * reads saved images before the network. Videos are not saved.
+ * reads saved images before the network. Videos are not saved. What a save
+ * reads and in which order: OfflineNight02SaveTest (one storage for both saves).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -80,99 +68,6 @@ class Issue265SaveForOfflineTest {
     }
 
     private val base = SampleData.posts.first()
-
-    private fun post(id: String, nsfw: Boolean = false, comments: Int = 3) = base.copy(
-        id = "t3_$id",
-        nsfw = nsfw,
-        comments = comments,
-        remoteImageUri = "https://i.redd.it/$id.png",
-        gallery = listOf(GalleryItem(id = "g", label = "g", format = io.github.brealorg.subshell.model.MediaFormat.IMAGE, remoteImageUri = "https://i.redd.it/$id-g.png")),
-    )
-
-    private val key = RepositoryQueryKey("account-feed")
-
-    private class FakeComments(private val failing: Set<String> = emptySet()) : AuthenticatedRedditCommentLoader {
-        val read = mutableListOf<Pair<String, RedditCommentSort>>()
-        override suspend fun cached(accountStableId: String, postId: String, sort: RedditCommentSort) = error("unused")
-        override suspend fun synchronize(
-            accountStableId: String,
-            postId: String,
-            sort: RedditCommentSort,
-        ): AuthenticatedRedditCommentResult {
-            read += postId to sort
-            if (postId in failing) throw IllegalStateException("thread failed")
-            return AuthenticatedRedditCommentResult.Loaded(comments = emptyList<Comment>(), fromCache = false)
-        }
-        override suspend fun loadMore(
-            accountStableId: String,
-            postId: String,
-            sort: RedditCommentSort,
-            moreNodeId: String,
-        ) = error("unused")
-        override suspend fun cacheSubmittedComment(
-            accountStableId: String,
-            postId: String,
-            sort: RedditCommentSort,
-            parentFullname: String,
-            comment: Comment,
-        ) = error("unused")
-    }
-
-    @Test
-    fun aSaveReadsPagesUntilFiftyPostsThenEveryThreadAndImage() = runBlocking {
-        val stored = mutableListOf<Post>()
-        val operations = mutableListOf<RepositoryLoadOperation>()
-        val updater = AuthenticatedRedditFeedUpdater { _, operation, _ ->
-            operations += operation
-            repeat(30) { stored += post("p${stored.size}") }
-            AuthenticatedRedditFeedUpdateResult.Applied(key, operation, 30, stored.size, endReached = false)
-        }
-        val comments = FakeComments(failing = setOf("t3_p1"))
-        val savedImages = mutableListOf<String>()
-        val progress = mutableListOf<Pair<Int, Int>>()
-
-        val run = runOfflineSave(
-            accountStableId = "a",
-            target = AuthenticatedRedditFeedTarget(),
-            includeNsfw = false,
-            feedUpdater = updater,
-            storedPosts = { stored.toList() },
-            commentLoader = comments,
-            saveImage = { uri -> savedImages += uri; true },
-            progress = { done, total -> progress += done to total },
-        )
-
-        assertEquals(listOf(RepositoryLoadOperation.REFRESH, RepositoryLoadOperation.APPEND), operations)
-        assertEquals(OfflineSaveRun(posts = 50, threads = 49, images = 100, feedFailed = false), run)
-        assertEquals(50, comments.read.size)
-        assertTrue(comments.read.all { it.second == RedditCommentSort.BEST })
-        assertTrue("https://i.redd.it/p0-g.png" in savedImages)
-        assertEquals(50 to 50, progress.last())
-    }
-
-    @Test
-    fun nsfwImagesAreSavedOnlyWhileNsfwPostsAreShown() = runBlocking {
-        val stored = listOf(post("safe"), post("adult", nsfw = true))
-        val updater = AuthenticatedRedditFeedUpdater { _, operation, _ ->
-            AuthenticatedRedditFeedUpdateResult.Applied(key, operation, 2, 2, endReached = true)
-        }
-        suspend fun saved(includeNsfw: Boolean) = mutableListOf<String>().also { images ->
-            runOfflineSave("a", AuthenticatedRedditFeedTarget(), includeNsfw, updater, { stored }, null, { images += it; true }, { _, _ -> })
-        }
-        assertEquals(listOf("https://i.redd.it/safe.png", "https://i.redd.it/safe-g.png"), saved(includeNsfw = false))
-        assertEquals(4, saved(includeNsfw = true).size)
-    }
-
-    @Test
-    fun aFeedThatCannotBeReadSavesNothing() = runBlocking {
-        val updater = AuthenticatedRedditFeedUpdater { _, _, _ ->
-            AuthenticatedRedditFeedUpdateResult.Failed(AuthenticatedRedditFeedUpdateFailureKind.entries.first(), retryable = true)
-        }
-        var images = 0
-        val run = runOfflineSave("a", AuthenticatedRedditFeedTarget(), true, updater, { emptyList() }, FakeComments(), { images += 1; true }, { _, _ -> })
-        assertTrue(run.feedFailed)
-        assertEquals(0, images)
-    }
 
     @Test
     fun videosAreNotSavedOnlyTheirStillImages() {

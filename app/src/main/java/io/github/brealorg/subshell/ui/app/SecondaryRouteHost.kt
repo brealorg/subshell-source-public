@@ -27,9 +27,11 @@ import io.github.brealorg.subshell.data.account.RedditSavedHistoryUiState
 import io.github.brealorg.subshell.data.account.RedditSubscriptionsUiState
 import io.github.brealorg.subshell.model.CommunityDiscoverySort
 import io.github.brealorg.subshell.model.Post
+import io.github.brealorg.subshell.offline.OfflineSourceKind
 import io.github.brealorg.subshell.ui.ExpandedContextDiscoveryMaxWidth
 import io.github.brealorg.subshell.ui.ExpandedContextReadingMaxWidth
 import io.github.brealorg.subshell.ui.ExpandedContextUtilityMaxWidth
+import io.github.brealorg.subshell.ui.FeedSource
 import io.github.brealorg.subshell.ui.RedditLinkHandlingState
 import io.github.brealorg.subshell.ui.SecondaryDestination
 import io.github.brealorg.subshell.ui.SubshellRoute
@@ -37,6 +39,7 @@ import io.github.brealorg.subshell.ui.SubshellState
 import io.github.brealorg.subshell.ui.app.ExpandedContextSurface
 import io.github.brealorg.subshell.ui.screens.ExploreCommunitiesScreen
 import io.github.brealorg.subshell.ui.screens.HelpScreen
+import io.github.brealorg.subshell.ui.screens.OfflineReadingRuntime
 import io.github.brealorg.subshell.ui.screens.SettingsDestination
 import io.github.brealorg.subshell.ui.screens.settingsDestinationParent
 import io.github.brealorg.subshell.ui.screens.SettingsPaneRole
@@ -51,6 +54,7 @@ import io.github.brealorg.subshell.ui.screens.settingsRootDestinations
 @Composable
 internal fun SecondaryRouteHost(
     accountConnect: AccountConnectEntryPoints,
+    customFeeds: CustomFeedsEntryPoints,
     redditAccountHistoryState: RedditAccountHistoryUiState,
     onRefreshRedditAccountHistory: (String, String, RedditAccountHistoryKind) -> Unit,
     onAppendRedditAccountHistory: (String, String, RedditAccountHistoryKind) -> Unit,
@@ -153,6 +157,20 @@ internal fun SecondaryRouteHost(
                         redditLinkHandlingState,
                     onOpenRedditLinkSettings =
                         onOpenRedditLinkSettings,
+                    offlineReadingRuntime = OfflineReadingRuntime(
+                        customFeedsState = customFeeds.customFeedsState,
+                        onLoadCustomFeeds = customFeeds.onLoadCustomFeeds,
+                        onOpenSource = { source ->
+                            when (source.kind) {
+                                OfflineSourceKind.MAIN_FEED -> {
+                                    activeCustomFeedPath = null
+                                    state.selectFeedSource(FeedSource.valueOf(source.id), mainFeedShown = false)
+                                }
+                                OfflineSourceKind.COMMUNITY -> state.openSubreddit(source.id)
+                                OfflineSourceKind.CUSTOM_FEED -> state.openCustomFeed(source.id)
+                            }
+                        },
+                    ),
                     paneRole = paneRole,
                     selectedDestinationName = selectedDestination,
                     onOpenDestination = onOpenDestination,

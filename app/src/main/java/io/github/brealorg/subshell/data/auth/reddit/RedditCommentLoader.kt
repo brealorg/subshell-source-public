@@ -1,5 +1,7 @@
 package io.github.brealorg.subshell.data.auth.reddit
 
+import io.github.brealorg.subshell.communityposts.redditCommentOrdinal
+import io.github.brealorg.subshell.data.account.LiveCommentsRead
 import io.github.brealorg.subshell.auth.authDebugLog
 import io.github.brealorg.subshell.data.network.reddit.mergeContinuedThread
 import io.github.brealorg.subshell.model.isContinueThreadNode
@@ -1058,6 +1060,61 @@ internal class RedditCommentLoader(
         }
     }
 
+    // FOLLOWTHREAD02_LIVE_READS_THE_COMMUNITYS_STREAM_V1: the stream has every new comment but in a
+    // busy community only the last seconds; the thread's New read has every new top-level one.
+    override suspend fun readLiveComments(
+        accountStableId: String,
+        postId: String,
+        communityName: String,
+    ): LiveCommentsRead = withContext(ioDispatcher) {
+        val client = activeAccountRedditClient(
+            callFactory = callFactory,
+            endpoint = endpoint,
+            userAgent = userAgent,
+            configuration = configuration,
+            accountCoordinator = accountCoordinator,
+            accountStableId = accountStableId,
+        ) ?: return@withContext LiveCommentsRead.Failed(rateLimited = false)
+        val source = RedditCommentNetworkDataSource(client)
+        val thread = source.comments(postId, RedditCommentSort.NEW, limit = LIVE_THREAD_COMMENT_LIMIT, depth = 1)
+        if (thread !is NetworkResult.Success) {
+            return@withContext LiveCommentsRead.Failed(rateLimited = (thread as? NetworkResult.HttpFailure)?.statusCode == HTTP_RATE_LIMITED)
+        }
+        val stream = source.communityStreamComments(communityName, postId)
+        if ((stream as? NetworkResult.HttpFailure)?.statusCode == HTTP_RATE_LIMITED) {
+            return@withContext LiveCommentsRead.Failed(rateLimited = true)
+        }
+        val streamPage = (stream as? NetworkResult.Success)?.value
+        LiveCommentsRead.Loaded(
+            comments = (
+                thread.value.comments.filterNot { it.isMoreRepliesNode }.map { it.copy(children = emptyList()) } +
+                    streamPage?.comments.orEmpty()
+                ).distinctBy { it.id },
+            authorFullnames = thread.value.authorFullnames + streamPage?.authorFullnames.orEmpty(),
+        )
+    }
+
+    override suspend fun mergeLiveComments(
+        accountStableId: String,
+        postId: String,
+        comments: List<Comment>,
+    ): Boolean = withContext(ioDispatcher) {
+        loadMutex.withLock {
+            if (!hasExpectedConfiguration() || !isActiveAuthenticatedAccount(accountStableId)) return@withLock false
+            val cacheKey = live03CommentCacheKey(accountStableId, postId, RedditCommentSort.NEW)
+            try {
+                val stored = storedThread(cacheKey)
+                val merged = mergeLiveCommentsIntoThread(stored, comments)
+                if (merged != stored) cacheStore.cacheComments(postId = cacheKey, values = merged)
+                true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+        }
+    }
+
     override suspend fun readCommentBody(
         accountStableId: String,
         postId: String,
@@ -1143,6 +1200,28 @@ internal class RedditCommentLoader(
         },
     )
 }
+
+/**
+ * FOLLOWTHREAD02: each new comment under its parent, newest first, as Reddit's New sort has them.
+ * One already there is left as it is (with its replies), one whose parent is not loaded waits for it.
+ */
+internal fun mergeLiveCommentsIntoThread(
+    current: List<Comment>,
+    new: List<Comment>,
+): List<Comment> {
+    val known = hashSetOf<String>()
+    current.forEach { it.collectCommentIds(known) }
+    return new
+        .filterNot { normalizeCommentFullname(it.id) in known }
+        // A parent is older than its replies.
+        .sortedWith(compareBy({ redditCommentOrdinal(it.id.lowercase()) ?: Long.MAX_VALUE }, { it.id }))
+        .fold(current) { thread, comment ->
+            mergeSubmittedCommentIntoThread(thread, comment.parentId ?: return@fold thread, comment) ?: thread
+        }
+}
+
+private const val LIVE_THREAD_COMMENT_LIMIT = 25
+private const val HTTP_RATE_LIMITED = 429
 
 internal fun mergeSubmittedCommentIntoThread(
     current: List<io.github.brealorg.subshell.model.Comment>,

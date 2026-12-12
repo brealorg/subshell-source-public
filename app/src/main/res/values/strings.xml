@@ -215,6 +215,7 @@
     <string name="error_read_there_are_no_more_posts_in_this">There are no more posts in this listing.</string>
     <!-- Used in: RedditReadErrorPresentations -->
     <string name="error_read_posts_already_loaded_remain_visible">Posts already loaded remain visible.</string>
+    <!-- Used in: UserProfileScreen -->
     <string name="error_read_profile_posts_already_loaded_remain_visible">Profile posts already loaded remain visible.</string>
     <!-- Used in: RedditReadErrorPresentations -->
     <string name="error_read_couldn_t_load_more_posts">Couldn\'t load more posts</string>
@@ -888,7 +889,7 @@
     <string name="feed_reply">Reply</string>
     <!-- Used in: PostScreen -->
     <string name="feed_your_comment">Your comment</string>
-    <!-- Used in: PostScreen -->
+    <!-- Used in: PostScreen, SavedLibraryParts -->
     <string name="feed_comment_options">Comment options</string>
     <!-- Used in: PostScreen -->
     <string name="feed_your_comment_2">Your comment…</string>
@@ -944,15 +945,15 @@
     <string name="feed_open_community">Open community</string>
     <!-- Used in: Common -->
     <string name="feed_open_profile">Open profile</string>
-    <!-- Used in: Common -->
+    <!-- Used in: Common, PostLayouts -->
     <string name="feed_spoiler">SPOILER</string>
-    <!-- Used in: Common -->
+    <!-- Used in: Common, PostLayouts -->
     <string name="feed_nsfw">NSFW</string>
     <!-- Used in: Common -->
     <string name="feed_text_hidden">Text hidden</string>
     <!-- Used in: Common -->
     <string name="feed_show_post_text">Show post text</string>
-    <!-- Used in: Common -->
+    <!-- Used in: Common, PostLayouts -->
     <string name="feed_share">Share</string>
     <!-- Used in: Common -->
     <string name="feed_comments">Comments</string>
@@ -1130,7 +1131,7 @@
     <string name="comp_discard_changes">Discard changes?</string>
     <!-- Used in: ComposerActions -->
     <string name="comp_keep_editing">Keep editing</string>
-    <!-- Used in: ComposerFormattingDock -->
+    <!-- Used in: ComposerFormattingDock, SavedFolders -->
     <string name="comp_undo">Undo</string>
     <!-- Used in: ComposerFormattingDock -->
     <string name="comp_redo">Redo</string>
@@ -1416,7 +1417,7 @@
     <string name="comp_change">Change</string>
     <!-- Used in: MutedCommunitiesSheet, RemovalResponseSection -->
     <string name="comp_close">Close</string>
-    <!-- Used in: MutedCommunityDirectView -->
+    <!-- Used in: MutedCommunityDirectView, SettingsSearchIndex -->
     <string name="comp_when_opening_a_muted_community">When opening a muted community</string>
     <!-- Used in: MutedCommunityDirectView -->
     <string name="comp_choose_whether_direct_visits_can_show_posts">Choose whether direct visits can show posts while the community is muted.</string>
@@ -1540,10 +1541,15 @@
     <string name="comp_play_video">Play video</string>
     <!-- Used in: VideoPlayer -->
     <string name="comp_video_seek_back_hint">−%1$d s</string>
+    <!-- Used in: VideoPlayer -->
     <string name="comp_video_seek_forward_hint">+%1$d s</string>
+    <!-- Used in: VideoPlayback -->
     <string name="comp_pip_play">Play</string>
+    <!-- Used in: VideoPlayback -->
     <string name="comp_pip_pause">Pause</string>
+    <!-- Used in: VideoPlayback -->
     <string name="comp_speed_normal">Normal</string>
+    <!-- Used in: VideoPlayer -->
     <string name="comp_2_speed">2× speed</string>
     <!-- Used in: VideoPlayer -->
     <string name="comp_exit_full_screen">Exit full screen</string>
@@ -1563,7 +1569,7 @@
     <string name="comp_error_details">Error details</string>
     <!-- Used in: MainRouteHost -->
     <string name="scr_select_a_community">Select a community</string>
-    <!-- Used in: InboxScreen, MainRouteHost -->
+    <!-- Used in: CommunityActivityRows, InboxScreen, MainRouteHost -->
     <string name="scr_select_activity">Select activity</string>
     <!-- Used in: MainRouteHost -->
     <string name="scr_select_a_conversation">Select a conversation</string>
@@ -1633,9 +1639,9 @@
     <string name="scr_restore">Restore %1$s?</string>
     <!-- Used in: BackupRestoreScreen -->
     <string name="scr_joined_communities_will_stay_unchanged">Joined communities will stay unchanged.</string>
-    <!-- Used in: BackupRestoreScreen -->
+    <!-- Used in: BackupRestoreScreen, DeviceSyncEffect -->
     <string name="scr_favorite_communities">Favorite communities</string>
-    <!-- Used in: BackupRestoreScreen -->
+    <!-- Used in: BackupRestoreScreen, DeviceSyncEffect -->
     <string name="scr_favorite_custom_feeds">Favorite custom feeds</string>
     <!-- Used in: BackupRestoreScreen -->
     <string name="scr_hidden_communities_privacy_sensitive">Hidden communities · privacy-sensitive</string>
@@ -1647,7 +1653,7 @@
     <string name="scr_private_notes_tags_privacy_sensitive">Private notes &amp; tags · privacy-sensitive</string>
     <!-- Used in: BackupRestoreScreen -->
     <string name="scr_saved_searches">Saved searches</string>
-    <!-- Used in: BackupRestoreScreen -->
+    <!-- Used in: BackupRestoreScreen, DeviceSyncEffect -->
     <string name="scr_new_post_notifications">New-post notifications</string>
     <!-- Used in: BackupRestoreScreen -->
     <string name="scr_restore_2">Restore</string>
@@ -1841,7 +1847,7 @@
     <string name="scr_add_filter">Add filter</string>
     <!-- Used in: ContentFiltersScreen -->
     <string name="scr_only_in_community_optional">Only in community (optional)</string>
-    <!-- Used in: ContentFiltersScreen -->
+    <!-- Used in: ContentFilterChips -->
     <string name="scr_remove">Remove %1$s</string>
     <!-- Used in: ConversationScreen -->
     <string name="scr_open_u_profile">Open u/%1$s profile</string>
@@ -1985,6 +1991,7 @@
     <string name="scr_u">u/%1$s</string>
     <!-- Used in: NewMessageScreen -->
     <string name="scr_direct_chat_recipient">Direct Chat recipient</string>
+    <!-- Used in: NewMessageScreen -->
     <string name="scr_filled_in_from_a_link">Filled in from a link. Check it before you send.</string>
     <!-- Used in: NewMessageScreen -->
     <string name="scr_change_recipient">Change recipient</string>
@@ -2092,9 +2099,9 @@
     <string name="scr_close_find">Close find</string>
     <!-- Used in: UserProfileScreen -->
     <string name="scr_this_user_can_t_be_shown">This user can\'t be shown</string>
-    <!-- Used in: UserProfileScreen -->
+    <!-- Used in: ProfileActions -->
     <string name="scr_following">Following</string>
-    <!-- Used in: UserProfileScreen -->
+    <!-- Used in: ProfileActions, UserProfileScreen -->
     <string name="scr_follow">Follow</string>
     <!-- Used in: UserProfileScreen -->
     <string name="scr_loading_posts">Loading posts…</string>
@@ -2108,84 +2115,82 @@
     <string name="scr_retry">Retry</string>
     <!-- Used in: UserProfileScreen -->
     <string name="scr_saved_comment">Saved comment</string>
-    <!-- Used in: SettingsScreen -->
     <string name="set_theme">Theme</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_ui_size">UI size</string>
-    <!-- Used in: FirstRunSetup, SettingsScreen -->
+    <!-- Used in: FirstRunSetup, SettingsScreen, SettingsSearchIndex -->
     <string name="set_text_size">Text size</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_video_cache_size">Video cache size</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_vote_controls">Vote controls</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_vote_colours">Vote colours</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_sensitive_media_previews">Sensitive media previews</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_autoplay_videos_and_gifs">Autoplay videos and GIFs</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_video_quality_on_wi_fi">Video quality on Wi-Fi</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_video_quality_on_mobile_data">Video quality on mobile data</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_subtitles">Subtitles</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_audio_language">Audio language</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_playback_options_button">Playback options button</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_video_timeline_size">Video timeline size</string>
-    <!-- Used in: SettingsScreen -->
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_post_layout">Post layout</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_thumbnail">Thumbnail</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_start_feed">Start feed</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_feed_sort">Feed sort</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_community_sort">Community sort</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_keep_my_place_for">Keep my place for</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_when_the_app_starts">When the app starts</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_pinned_posts">Pinned posts</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_feed_preview">Feed preview</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_gallery_captions">Gallery captions</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_fullscreen_gallery_captions">Fullscreen gallery captions</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_comment_hierarchy">Comment hierarchy</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_thread_colours">Thread colours</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_reply_indent">Reply indent</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_action_placement">Action placement</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_comment_time">Comment time</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_top_bar">Top bar</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_bottom_navigation">Bottom navigation</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_communities_in_drawer">Communities in drawer</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_navigation_labels">Navigation labels</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_communities_labels">Communities labels</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_log_out_of_u">Log out of u/%1$s?</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_log_out">Log out</string>
-    <!-- Used in: Settings03SwipeActionsSheet, SettingsScreen -->
+    <!-- Used in: OfflineReadingSettingsScreen, PostScreen, Settings03SwipeActionsSheet +1 -->
     <string name="set_cancel">Cancel</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_redreader_compatibility">RedReader compatibility</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_oauth_client_id">OAuth client ID</string>
@@ -2219,17 +2224,17 @@
     <string name="set_large_cards_compact_cards_a_list_or">Large cards, compact cards, a list or a grid</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_which_side_of_a_list_row_shows">Which side of a list row shows the picture</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_show_unread_marker">Show unread marker</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_show_a_small_dot_after_a_post">Show a small dot after a post’s age until you open it</string>
-    <!-- Used in: FirstRunSetup, SettingsScreen -->
+    <!-- Used in: FirstRunSetup, SettingsScreen, SettingsSearchIndex -->
     <string name="set_show_nsfw_posts">Show NSFW posts</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_show_nsfw_posts_reddit_provides_also_available">Show NSFW posts Reddit provides; also available in the navigation menu</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_how_a_community_s_pinned_posts_show">How a community\'s pinned posts show at the top of its feed</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_resume_where_you_left_off">Resume where you left off</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_home_and_community_feeds_open_where_you">Home and community feeds open where you were, also after the app was closed</string>
@@ -2237,46 +2242,44 @@
     <string name="set_after_this_long_a_feed_starts_at">After this long a feed starts at the top again</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_show_the_posts_you_were_reading_or">Show the posts you were reading, or load new ones and look for your place in the first four pages</string>
-    <!-- Used in: SettingsScreen -->
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_show_filtered_post_count">Show filtered post count</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_a_row_at_the_top_of_a">A row at the top of a feed says how many posts your filters hide, with a way to show them</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_scroll_position_indicator">Scroll position indicator</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_a_thin_bar_on_the_edge_of">A thin bar on the edge of feeds and comment threads shows where you are while you scroll</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_content_filters">Content filters</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_scales_all_text_in_subshell_on_top">Scales all text in subshell, on top of the system font size</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_thumbs_with_the_score_between_them_or">Thumbs with the score between them, or smaller arrows</string>
-    <!-- Used in: SettingsScreen -->
     <string name="set_follow_the_system_or_use_light_dark">Follow the system, or use light, dark or pure black</string>
-    <!-- Used in: FirstRunSetup, SettingsScreen -->
+    <!-- Used in: FirstRunSetup -->
     <string name="set_dynamic_colour">Dynamic colour</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_theme_accent_or_red_upvotes_and_blue">Theme accent, or red upvotes and blue downvotes</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_code_font">Code font</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_used_by_inline_code_and_fenced_code">Used by inline code and fenced code blocks</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_behaviour_while_scrolling">Behaviour while scrolling</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_tablet_mode">Tablet mode</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_choose_how_content_is_shown_on_wider">Choose how content is shown on wider screens</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_community_discovery">Community discovery</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_choose_how_popular_communities_are_shown">Choose how popular communities are shown</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_interaction_side">Interaction side</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_preferred_side_for_thumb_controls_and_floating">Preferred side for thumb controls and floating actions</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_side_menu_position">Side menu position</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_choose_which_edge_the_side_menu_opens">Choose which edge the side menu opens from</string>
@@ -2284,57 +2287,57 @@
     <string name="set_how_community_names_are_written">How community names are written</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_simple_shortcut_dropdown_or_full_list">Simple shortcut, dropdown, or full list</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_recent_communities_in_drawer">Recent communities in drawer</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_show_up_to_five_recently_visited_communities">Show up to five recently visited communities</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_press_back_twice_to_exit">Press Back twice to exit</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_ask_for_a_second_back_before_leaving">Ask for a second Back before leaving the app</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_launcher_shortcuts">Launcher shortcuts</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_favorite_communities_on_the_app_icon_and">Favorite communities on the app icon, and Add to home screen for a community</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_sync_favorites_with_reddit">Sync favorites with Reddit</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_show_your_reddit_favorites_and_star_joined">Show your Reddit favorites, and star joined communities and your custom feeds on Reddit too</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_share_into_subshell">Share into subshell</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_show_subshell_in_android_s_share_menu">Show subshell in Android\'s share menu to start a post from a link, text or images</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_all_labels_selected_only_or_icons_only">All labels, selected only, or icons only</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_require_device_unlock_to_view_hidden_communities">Require device unlock to view hidden communities</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_lock_subshell">Lock subshell</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_lock_after">Lock after</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_how_long_subshell_can_be_in_the">How long subshell can be in the background before it locks</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_hide_notification_content">Hide notification content</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_while_the_lock_is_on_notifications_only">While the lock is on, notifications only say there is new activity</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_your_reading">Your reading</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_count_opens_and_time_per_community_on">Count opens and time per community on this device only, shown in You › Library. Turning it off deletes the counts</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_open_keyboard_when_entering_search">Open keyboard when entering Search</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_explicit_search_taps_focus_the_field_immediately">Explicit Search taps focus the field immediately</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_saved_searches">Saved searches</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_save_a_search_to_run_it_again">Save a search to run it again from the Search screen; included in backups</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_languages">Languages</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_blurred_loaded_in_the_background_load_on">Blurred (loaded in the background), load on tap, or hide</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_show_nsfw_media">Show NSFW media</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_nsfw_images_gifs_and_videos_show_and">NSFW images, GIFs and videos show and play without a tap; spoilers stay covered</string>
@@ -2344,11 +2347,11 @@
     <string name="set_dev2_only_raw_reddit_json_through_the">DEV2 only · raw Reddit JSON through the production mapper and media UI</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_always_wi_fi_only_or_never">Always, Wi-Fi only, or never</string>
-    <!-- Used in: FirstRunSetup, SettingsScreen -->
+    <!-- Used in: FirstRunSetup, SettingsScreen, SettingsSearchIndex -->
     <string name="set_start_videos_muted">Start videos muted</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_begin_playback_without_audio">Begin playback without audio</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_loop_videos">Loop videos</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_restart_videos_automatically_after_they_finish">Restart videos automatically after they finish</string>
@@ -2362,39 +2365,39 @@
     <string name="set_compact_standard_or_large">Compact, standard, or large</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_adaptive_quality_ceiling">Adaptive quality ceiling</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_double_tap_to_skip">Double-tap to skip</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_full_screen_left_side_back_10_s">Full screen · left side back 10 s, right side forward</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_hold_for_2_speed">Hold for 2× speed</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_full_screen_press_and_hold_the_picture">Full screen · press and hold the picture</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_pinch_to_zoom_videos">Pinch to zoom videos</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_full_screen_pinch_to_zoom_in_drag">Full screen · pinch to zoom in, drag to look around</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_picture_in_picture">Picture-in-picture</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_a_full_screen_video_keeps_playing_in">A full-screen video keeps playing in a small window when you leave</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_rotate_for_wide_videos">Rotate for wide videos</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_full_screen_turns_a_wide_video_to">Full screen turns a wide video to landscape</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_technical_details">Technical details</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_codecs_decoders_and_dropped_frames_in_playback">Codecs, decoders and dropped frames in playback options</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_landscape_swipe_controls">Landscape swipe controls</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_swipe_vertically_while_a_video_is_fullscreen">Swipe vertically while a video is fullscreen in landscape</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_brightness_gesture">Brightness gesture</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_left_side_changes_brightness_for_this_window">Left side · changes brightness for this window only</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_volume_gesture">Volume gesture</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_right_side_changes_media_volume">Right side · changes media volume</string>
@@ -2402,39 +2405,38 @@
     <string name="set_overlay_below_media_or_hidden">Overlay, below media, or hidden</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_with_controls_or_always_visible">With controls or always visible</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_media_labels">Media labels</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_show_short_labels_over_images_gifs_and">Show short labels over images, GIFs and videos</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_open_reddit_links">Open Reddit links</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_clean_links">Clean links</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_remove_tracking_parameters_utm_fbclid_and_similar">Remove tracking parameters (utm_, fbclid and similar) from links you open, copy or share</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_media_cache">Media cache</string>
     <!-- ISSUE313_IMAGES_HAVE_A_DISK_CACHE_V1 -->
     <!-- Used in: SettingsScreen -->
     <string name="set_media_cache_pictures">Pictures %1$s of %2$s</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_downloaded_videos">Downloaded videos</string>
-    <!-- Used in: SettingsScreen -->
     <!-- Used in: SettingsScreen -->
     <string name="set_inspect_loading_offline_error_and_empty_layouts">Inspect loading, offline, error and empty layouts</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_how_replies_connect_to_parent_comments">How replies connect to parent comments</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_reply_lines_start_in_the_parent">Reply lines start in the parent</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_highlight_new_comments">Highlight new comments</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_mark_replies_added_since_your_previous_visit">Mark replies added since your previous visit and reveal their parent path</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_show_author_avatars">Show author avatars</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_show_each_commenter_s_reddit_avatar_instead">Show each commenter\'s Reddit avatar instead of a letter</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_top_level_comment_jump_button">Top-level comment jump button</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_tap_to_jump_to_the_next_top">Tap to jump to the next top-level comment, hold for the previous</string>
@@ -2442,44 +2444,42 @@
     <string name="set_place_comment_actions_on_the_preferred_side">Place comment actions on the preferred side or balance them</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_relative_age_or_a_compact_local_timestamp">Relative age or a compact local timestamp</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_collapse_comments">Collapse comments</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_choose_the_tap_target_used_to_collapse">Choose the tap target used to collapse a comment</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_collapse_post_text">Collapse post text</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_tap_a_post_s_title_to_hide">Tap a post\'s title to hide its text, like a comment</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_follow_suggested_comment_sort">Follow suggested comment sort</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_use_reddit_s_suggested_order_when_opening">Use Reddit\'s suggested order when opening a post</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_inbox_notifications">Inbox notifications</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_check_reddit_every_15_minutes_for_new">Check Reddit every 15 minutes for new notifications</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_new_posts">New posts</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_notification_types">Notification types</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_diagnostics">Diagnostics</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_inspect_local_app_events_and_create_a">Inspect local app events and create a privacy-safe report</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_backups">Backups</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_updates">Updates</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_help_about">Help &amp; about</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_done">Done</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_avatar_for_u">Avatar for u/%1$s</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_export_your_reddit_data">Export your Reddit data</string>
-    <!-- Used in: SettingsScreen -->
-    <string name="set_saved_for_offline">Saved for offline</string>
     <!-- Used in: FirstRunSetup -->
     <string name="set_vote_and_reply_buttons_the_side_menu">Vote and reply buttons, the side menu and the Create button go on that side, where your thumb is.</string>
     <!-- Used in: FirstRunSetup -->
@@ -2520,33 +2520,33 @@
     <string name="set_brightness">Brightness</string>
     <!-- Used in: Settings03MediaPreview -->
     <string name="set_volume">Volume</string>
-    <!-- Used in: Settings03SwipeActionsSheet -->
+    <!-- Used in: Settings03SwipeActionsSheet, SettingsSearchIndex -->
     <string name="set_swipe_actions">Swipe actions</string>
     <!-- Used in: Settings03SwipeActionsSheet -->
     <string name="set_posts">Posts</string>
     <!-- Used in: Settings03SwipeActionsSheet -->
     <string name="set_comments">Comments</string>
-    <!-- Used in: Settings03SwipeActionsSheet -->
+    <!-- Used in: Settings03SwipeActionsSheet, SettingsSearchIndex -->
     <string name="set_post_swipe_left">Post · swipe left</string>
-    <!-- Used in: Settings03SwipeActionsSheet -->
+    <!-- Used in: Settings03SwipeActionsSheet, SettingsSearchIndex -->
     <string name="set_post_swipe_right">Post · swipe right</string>
-    <!-- Used in: Settings03SwipeActionsSheet -->
+    <!-- Used in: Settings03SwipeActionsSheet, SettingsSearchIndex -->
     <string name="set_comment_swipe_left">Comment · swipe left</string>
-    <!-- Used in: Settings03SwipeActionsSheet -->
+    <!-- Used in: Settings03SwipeActionsSheet, SettingsSearchIndex -->
     <string name="set_comment_swipe_right">Comment · swipe right</string>
     <!-- Used in: Settings03SwipeActionsSheet -->
     <string name="set_swipe_left">Swipe left</string>
     <!-- Used in: Settings03SwipeActionsSheet -->
     <string name="set_swipe_right">Swipe right</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_swipe_distance">Swipe distance</string>
     <!-- Used in: SettingsScreen -->
-    <string name="set_how_far_to_swipe_before_the_action_runs">How far a post or comment must be swiped before its action runs. A quick flick always works.</string>
-    <!-- Used in: SettingsScreen -->
+    <string name="set_how_far_to_swipe_before_the_action_runs">How far a post or comment must be swiped before its action runs. Only the distance counts, not the speed.</string>
+    <!-- Used in: SubshellSettings -->
     <string name="swipe_distance_short">Short</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SubshellSettings -->
     <string name="swipe_distance_standard">Standard</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SubshellSettings -->
     <string name="swipe_distance_long">Long</string>
     <!-- Used in: SwipeDistanceTryCard -->
     <string name="set_swipe_try_title">Try it here</string>
@@ -2572,7 +2572,7 @@
     <string name="sw_not_now">Not now</string>
     <!-- Used in: UpdatesScreen -->
     <string name="sw_updates">Updates</string>
-    <!-- Used in: NewPostNotificationsSettingsScreen, NotificationTypesSettingsScreen, UpdatePresentationUi +1 -->
+    <!-- Used in: NewPostNotificationsSettingsScreen, NotificationTypesSettingsScreen, OfflineReadingSettingsScreen +2 -->
     <string name="sw_back">Back</string>
     <!-- Used in: UpdatesScreen -->
     <string name="sw_continue">Continue</string>
@@ -2616,23 +2616,23 @@
     <string name="sw_cancel_authorization">Cancel authorization</string>
     <!-- Used in: NotificationTypesSettingsScreen -->
     <string name="sw_choose_what_you_want_to_be_notified">Choose what you want to be notified about.</string>
-    <!-- Used in: NotificationTypesSettingsScreen -->
+    <!-- Used in: NotificationTypesSettingsScreen, SettingsSearchIndex -->
     <string name="sw_replies">Replies</string>
     <!-- Used in: NotificationTypesSettingsScreen -->
     <string name="sw_post_and_comment_replies">Post and comment replies</string>
-    <!-- Used in: NotificationTypesSettingsScreen -->
+    <!-- Used in: NotificationTypesSettingsScreen, SettingsSearchIndex -->
     <string name="sw_mentions">Mentions</string>
     <!-- Used in: NotificationTypesSettingsScreen -->
     <string name="sw_username_mentions">Username mentions</string>
-    <!-- Used in: NotificationTypesSettingsScreen -->
+    <!-- Used in: NotificationTypesSettingsScreen, SettingsSearchIndex -->
     <string name="sw_private_messages">Private messages</string>
     <!-- Used in: NotificationTypesSettingsScreen -->
     <string name="sw_reddit_messages">Reddit messages</string>
-    <!-- Used in: NotificationTypesSettingsScreen -->
+    <!-- Used in: NotificationTypesSettingsScreen, SettingsSearchIndex -->
     <string name="sw_reddit_notices">Reddit notices</string>
     <!-- Used in: NotificationTypesSettingsScreen -->
     <string name="sw_system_messages">System messages</string>
-    <!-- Used in: NotificationTypesSettingsScreen -->
+    <!-- Used in: NotificationTypesSettingsScreen, SettingsSearchIndex -->
     <string name="sw_modmail">Modmail</string>
     <!-- Used in: NotificationTypesSettingsScreen -->
     <string name="sw_moderator_conversations">Moderator conversations</string>
@@ -2765,13 +2765,17 @@
     <string name="settings_destination_media_links_title">Media &amp; links</string>
     <!-- Used in: Settings03Navigation -->
     <string name="settings_destination_playback_quality_storage_and_captions_description">Previews, video, captions, links and storage</string>
+    <!-- Used in: Settings03Navigation, SettingsScreen -->
     <string name="settings_destination_video_description">Playback, quality and full-screen gestures</string>
     <!-- Used in: Settings03Navigation -->
     <string name="settings_destination_comments_notifications_title">Comments</string>
     <!-- Used in: Settings03Navigation -->
     <string name="settings_destination_comment_behaviour_actions_and_inbox_alerts_description">How comments look and behave</string>
+    <!-- Used in: Settings03Navigation -->
     <string name="settings_destination_notifications_description">Inbox, new posts and notification types</string>
+    <!-- Used in: Settings03Navigation -->
     <string name="settings_destination_privacy_security_title">Privacy &amp; security</string>
+    <!-- Used in: Settings03Navigation -->
     <string name="settings_destination_privacy_security_description">App lock, hidden communities and your reading</string>
     <!-- Used in: Settings03Navigation -->
     <string name="settings_destination_backup_restore_title">Backup &amp; restore</string>
@@ -2854,7 +2858,6 @@
     <string name="notice_randomnsfwco_couldn_t_reach_reddit_try_again_in">Couldn\'t reach Reddit. Try again in a moment.</string>
     <!-- Used in: RandomCommunityAction -->
     <string name="notice_randomnsfwco_finding_a_community">Finding a community…</string>
-    <!-- Used in: RandomCommunityAction -->
     <!-- TRANSLATE03_NOTICE_SHAREINTOSUB_V1 -->
     <!-- Used in: ShareIntoSubshellEffect -->
     <string name="notice_shareintosub_nothing_to_post">Nothing to post</string>
@@ -2947,9 +2950,9 @@
     <!-- Used in: ConversationNotifications -->
     <string name="notif_reply_unknown">Your reply may not have been sent. Open the conversation to check.</string>
     <!-- ISSUE316_A_NOTIFICATION_SAYS_WHAT_IT_IS_V1 -->
-    <!-- Used in: CommunityPostNotifications -->
+    <!-- Used in: CommunityPostNotifications, InboxScreen -->
     <string name="notif_community_new_posts">New posts</string>
-    <!-- Used in: CommunityPostNotifications -->
+    <!-- Used in: CommunityPostNotifications, InboxScreen -->
     <string name="notif_community_new_comments">New comments</string>
     <!-- Used in: CommunityPostNotifications -->
     <string name="notif_channel_community_posts_description">New posts in the communities you get notifications from</string>
@@ -2959,15 +2962,15 @@
     <string name="notif_community_new_post_in">New post in %1$s</string>
     <!-- Used in: CommunityPostNotifications -->
     <string name="notif_community_new_comment_in">New comment in %1$s</string>
-    <!-- Used in: CommunityPostNotifications -->
+    <!-- Used in: CommunityActivityRows, CommunityPostNotifications, FollowedPostRows -->
     <string name="notif_community_nsfw_post_title_hidden">NSFW post, title hidden</string>
-    <!-- Used in: CommunityPostNotifications -->
+    <!-- Used in: CommunityActivityRows, CommunityPostNotifications -->
     <string name="notif_community_nsfw_comment_text_hidden">In an NSFW post, text hidden</string>
-    <!-- Used in: CommunityPostNotifications -->
+    <!-- Used in: CommunityActivityRows, CommunityPostNotifications, FollowedPostRows -->
     <string name="notif_community_post_without_title">Post without a title</string>
     <!-- Used in: CommunityPostNotifications -->
     <string name="notif_community_comment_by">%1$s: %2$s</string>
-    <!-- Used in: CommunityPostNotifications -->
+    <!-- Used in: CommunityActivityRows, CommunityPostNotifications -->
     <string name="notif_community_comment_by_on">%1$s on “%2$s”: %3$s</string>
     <!-- TRANSLATE06_WIDGETS_V1 -->
     <!-- Used in: SubshellWidgets -->
@@ -2997,20 +3000,25 @@
     <!-- TRANSLATE07_ENUM_LABELS_V1 -->
     <!-- Used in: SubshellState -->
     <string name="sort_feed_best">Best</string>
-    <!-- Used in: SubshellState -->
+    <!-- Used in: RepositoryPaging, SubshellState -->
     <string name="sort_feed_hot">Hot</string>
-    <!-- Used in: SubshellState -->
+    <!-- Used in: RepositoryPaging, SubshellState -->
     <string name="sort_feed_new">New</string>
     <!-- Used in: SubshellState -->
     <string name="sort_feed_rising">Rising</string>
-    <!-- Used in: SubshellState -->
+    <!-- Used in: RepositoryPaging, SubshellState -->
     <string name="sort_feed_top">Top</string>
-    <!-- Used in: SubshellState -->
+    <!-- Used in: RepositoryPaging, SubshellState -->
     <string name="sort_feed_controversial">Controversial</string>
+    <!-- Used in: RepositoryPaging -->
     <string name="sort_comment_best">Best</string>
+    <!-- Used in: RepositoryPaging -->
     <string name="sort_comment_top">Top</string>
+    <!-- Used in: RepositoryPaging -->
     <string name="sort_comment_new">New</string>
+    <!-- Used in: RepositoryPaging -->
     <string name="sort_comment_controversial">Controversial</string>
+    <!-- Used in: RepositoryPaging -->
     <string name="sort_comment_old">Old</string>
     <!-- Used in: SubshellState -->
     <string name="sort_community_hot">Hot</string>
@@ -3022,11 +3030,11 @@
     <string name="sort_community_top">Top</string>
     <!-- Used in: SubshellState -->
     <string name="sort_community_controversial">Controversial</string>
-    <!-- Used in: SubshellState -->
+    <!-- Used in: OfflineReadingSettingsScreen, SubshellState -->
     <string name="source_feed_home">Home</string>
-    <!-- Used in: SubshellState -->
+    <!-- Used in: OfflineReadingSettingsScreen, SubshellState -->
     <string name="source_feed_popular">Popular</string>
-    <!-- Used in: SubshellState -->
+    <!-- Used in: OfflineReadingSettingsScreen, SubshellState -->
     <string name="source_feed_all">All</string>
     <!-- Used in: SubshellState -->
     <string name="source_feed_saved">Saved</string>
@@ -3055,7 +3063,7 @@
     <string name="search_direct_open_community">Open r/%1$s</string>
     <!-- Used in: SearchFoundation -->
     <string name="search_direct_community_sorted">Community · %1$s</string>
-    <!-- Used in: SearchFoundation -->
+    <!-- Used in: SavedLibraryParts, SearchFoundation -->
     <string name="search_direct_community">Community</string>
     <!-- Used in: SearchFoundation -->
     <string name="search_direct_search_reddit_for">Search Reddit for \"%1$s\"</string>
@@ -3310,7 +3318,7 @@
     <string name="post_swipe_action_downvote">Downvote</string>
     <!-- Used in: SubshellSettings, SwipeActionSurface -->
     <string name="post_swipe_action_upvote">Upvote</string>
-    <!-- Used in: SubshellSettings, SwipeActionSurface -->
+    <!-- Used in: SubshellSettings, SwipeActionSurface, SwipeDistanceTryCard -->
     <string name="post_swipe_action_none">None</string>
     <!-- Used in: SubshellSettings, SwipeActionSurface -->
     <string name="comment_swipe_action_downvote">Downvote</string>
@@ -3387,7 +3395,7 @@
     <string name="content_filter_community_label">Communities</string>
     <!-- Used in: ContentFilters -->
     <string name="content_filter_community_singular_label">community</string>
-    <!-- Used in: ContentFilters -->
+    <!-- Used in: ContentFilters, ContentFiltersScreen -->
     <string name="content_filter_community_placeholder">e.g. r/example</string>
     <!-- Used in: ContentFilters -->
     <string name="content_filter_community_description">Matches a complete community name</string>
@@ -3428,9 +3436,9 @@
     <string name="biometric_unlock_hidden_title">Unlock hidden subscriptions</string>
     <!-- Used in: MainActivity -->
     <string name="biometric_unlock_hidden_subtitle">Confirm your device unlock to reveal hidden community names</string>
-    <!-- Used in: MainActivity -->
+    <!-- Used in: AppLock, MainActivity -->
     <string name="biometric_unlock_app_title">Unlock subshell</string>
-    <!-- Used in: MainActivity -->
+    <!-- Used in: AppLock, MainActivity -->
     <string name="biometric_unlock_app_subtitle">Confirm your device unlock to open subshell</string>
     <!-- Used in: MainActivity -->
     <string name="biometric_turn_on_lock_title">Turn on app lock</string>
@@ -3464,7 +3472,7 @@
     <string name="all_what_do_you_want_to_see">What do you want to see?</string>
     <!-- Used in: FirstRunSetup -->
     <string name="all_turn_on_nsfw_posts_first">Turn on NSFW posts first</string>
-    <!-- Used in: FirstRunSetup, Settings03MediaPreview, SettingsScreen -->
+    <!-- Used in: FirstRunSetup, Settings03MediaPreview, Settings03Navigation +1 -->
     <string name="all_video">Video</string>
     <!-- Used in: FirstRunSetup -->
     <string name="all_open_reddit_links_here">Open Reddit links here?</string>
@@ -3486,15 +3494,15 @@
     <string name="all_couldn_t_use_that_folder_try_another">Couldn\'t use that folder. Try another.</string>
     <!-- Used in: FirstRunSetup -->
     <string name="all_copies_that_survive_removing_subshell">Copies that survive removing subshell</string>
-    <!-- Used in: FirstRunSetup -->
+    <!-- Used in: DeviceSyncEffect, FirstRunSetup -->
     <string name="all_hidden_communities">Hidden communities</string>
-    <!-- Used in: FirstRunSetup -->
+    <!-- Used in: DeviceSyncEffect, FirstRunSetup -->
     <string name="all_muted_communities">Muted communities</string>
     <!-- Used in: FirstRunSetup -->
     <string name="all_post_drafts">Post drafts</string>
-    <!-- Used in: FirstRunSetup -->
+    <!-- Used in: DeviceSyncEffect, FirstRunSetup -->
     <string name="all_saved_moderator_responses">Saved moderator responses</string>
-    <!-- Used in: FirstRunSetup -->
+    <!-- Used in: DeviceSyncEffect, FirstRunSetup -->
     <string name="all_private_notes_tags">Private notes &amp; tags</string>
     <!-- Used in: FirstRunSetup -->
     <string name="all_everything_here_lives_in_settings_if_you">Everything here lives in Settings if you change your mind.</string>
@@ -3502,7 +3510,7 @@
     <string name="all_theme_posts_text">Theme · Posts · Text</string>
     <!-- Used in: FirstRunSetup -->
     <string name="all_videos">Videos</string>
-    <!-- Used in: FirstRunSetup, SettingsScreen -->
+    <!-- Used in: FirstRunSetup, Settings03Navigation, SettingsScreen -->
     <string name="all_notifications">Notifications</string>
     <!-- Used in: BackupRestoreScreen, FirstRunSetup -->
     <string name="all_backup_folder">Backup folder</string>
@@ -3574,7 +3582,7 @@
     <string name="all_hide_post_text">Hide post text</string>
     <!-- Used in: Common -->
     <string name="all_unsave">Unsave</string>
-    <!-- Used in: CommentEditScreen, Common, PostEditScreen +1 -->
+    <!-- Used in: CommentEditScreen, Common, PostEditScreen +2 -->
     <string name="all_save">Save</string>
     <!-- Used in: CommunityAboutSheet -->
     <string name="all_back_to_community_info">Back to Community info</string>
@@ -3656,7 +3664,7 @@
     <string name="all_brightness">Brightness</string>
     <!-- Used in: FullscreenVideoGestures -->
     <string name="all_media_volume">Media volume</string>
-    <!-- Used in: InboxModeratorQueue, ModeratorLog, ModeratorToolsSheet +3 -->
+    <!-- Used in: InboxModeratorQueue, ModeratorLog, ModeratorToolsSheet +4 -->
     <string name="all_retry">Retry</string>
     <!-- Used in: InboxModmail -->
     <string name="all_unarchive">Unarchive</string>
@@ -3918,7 +3926,7 @@
     <string name="all_invite_moderator">Invite moderator</string>
     <!-- Used in: InboxScreen -->
     <string name="all_modmail">Modmail</string>
-    <!-- Used in: CommunityScreen, SearchScreen -->
+    <!-- Used in: CommunityScreen, SavedLibraryParts, SearchScreen -->
     <string name="all_posts">Posts</string>
     <!-- Used in: ModeratorTeam -->
     <string name="all_choose_at_least_one_permission_or_all">Choose at least one permission or All permissions.</string>
@@ -3938,7 +3946,7 @@
     <string name="all_remove_this_post">Remove this post?</string>
     <!-- Used in: ModeratorToolsSheet -->
     <string name="all_remove_this_comment">Remove this comment?</string>
-    <!-- Used in: CommunitiesScreen, ModeratorToolsSheet, PostScreen -->
+    <!-- Used in: CommunitiesScreen, ModeratorToolsSheet, PostScreen +2 -->
     <string name="all_cancel">Cancel</string>
     <!-- Used in: ModeratorToolsSheet -->
     <string name="all_remove_and_send">Remove and send</string>
@@ -4014,7 +4022,7 @@
     <string name="all_posts_hidden_while_muted">Posts hidden while muted</string>
     <!-- Used in: MutedCommunityDirectView -->
     <string name="all_community_information_remains_available">Community information remains available.</string>
-    <!-- Used in: OnlineVisibilityCard -->
+    <!-- Used in: OnlineVisibilityCard, SettingsSearchIndex -->
     <string name="all_show_online_status">Show online status</string>
     <!-- Used in: OnlineVisibilityCard -->
     <string name="all_reddit_did_not_return_this_setting_nothing">Reddit did not return this setting. Nothing has been changed.</string>
@@ -4044,7 +4052,7 @@
     <string name="all_could_not_refresh">Could not refresh</string>
     <!-- Used in: PagingComponents -->
     <string name="all_could_not_load">Could not load</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SavedLibraryParts, SettingsScreen -->
     <string name="all_comments">Comments</string>
     <!-- Used in: PostLayouts -->
     <string name="all_upvoted">Upvoted</string>
@@ -4092,7 +4100,7 @@
     <string name="all_source">Source</string>
     <!-- Used in: VideoPlaybackPanels -->
     <string name="all_video_tracks">Video tracks</string>
-    <!-- Used in: VideoPlaybackPanels -->
+    <!-- Used in: SettingsSearchIndex, VideoPlaybackPanels -->
     <string name="all_audio_tracks">Audio tracks</string>
     <!-- Used in: VideoPlaybackPanels -->
     <string name="all_text_tracks">Text tracks</string>
@@ -4154,7 +4162,7 @@
     <string name="all_before_every_restore_subshell_backs_up_your">Before every restore, subshell backs up your current setup here, so you can undo it.</string>
     <!-- Used in: BackupRestoreScreen -->
     <string name="all_back_up">Back up</string>
-    <!-- Used in: BackupRestoreScreen -->
+    <!-- Used in: BackupRestoreScreen, SavedLibraryParts -->
     <string name="all_rename">Rename</string>
     <!-- Used in: BackupRestoreScreen -->
     <string name="all_settings_will_stay_unchanged">Settings will stay unchanged.</string>
@@ -4186,7 +4194,7 @@
     <string name="all_backups_are_lost_if_subshell_is_uninstalled">Backups are lost if subshell is uninstalled or its data is cleared.</string>
     <!-- Used in: BackupRestoreScreen -->
     <string name="all_selected_folder">Selected folder</string>
-    <!-- Used in: BackupRestoreScreen, PostScreen -->
+    <!-- Used in: BackupRestoreScreen, PostScreen, SavedLibraryParts -->
     <string name="all_delete">Delete</string>
     <!-- Used in: BackupRestoreScreen -->
     <string name="all_not_included_in_this_older_backup_current">Not included in this older backup; current values will be kept unchanged.</string>
@@ -4298,7 +4306,6 @@
     <string name="all_nothing_is_currently_being_hidden_by_a">Nothing is currently being hidden by a content filter.</string>
     <!-- Used in: ContentFiltersScreen -->
     <string name="all_leave_empty_to_filter_everywhere">Leave empty to filter everywhere</string>
-    <!-- Used in: ContentFiltersScreen -->
     <string name="all_only_in_r">Only in r/%1$s</string>
     <!-- Used in: ConversationScreen -->
     <string name="all_this_chat_does_not_expose_a_reply">This chat does not expose a reply target.</string>
@@ -4410,6 +4417,7 @@
     <string name="all_this_community_requires_flair_but_reddit_returned">This community requires flair, but Reddit returned no selectable flair.</string>
     <!-- Used in: CreatePostScreenV4, PostFlairPickerSheet -->
     <string name="all_no_post_flair_is_available_for_this">No post flair is available for this community.</string>
+    <!-- Used in: PostManageScreen -->
     <string name="scr_post_flair_options_not_loaded">Couldn\'t load this community\'s post flairs.</string>
     <!-- Used in: CreatePostScreenV4 -->
     <string name="all_no_flairs_match_your_search">No flairs match your search.</string>
@@ -4621,9 +4629,9 @@
     <string name="all_edit_comment">Edit comment</string>
     <!-- Used in: PostScreen -->
     <string name="all_delete_comment_2">Delete comment</string>
-    <!-- Used in: PostScreen -->
+    <!-- Used in: PostScreen, SavedLibraryParts -->
     <string name="all_unsave_comment">Unsave comment</string>
-    <!-- Used in: PostScreen -->
+    <!-- Used in: PostScreen, SavedLibraryParts -->
     <string name="all_save_comment">Save comment</string>
     <!-- Used in: ReadingStatsPanel -->
     <string name="all_what_was_counted_is_deleted_and_nothing">What was counted is deleted and nothing more is counted.</string>
@@ -4713,7 +4721,7 @@
     <string name="all_couldn_t_load_more_search_results">Couldn\'t load more search results</string>
     <!-- Used in: SearchScreen -->
     <string name="all_couldn_t_refresh_search">Couldn\'t refresh search</string>
-    <!-- Used in: SearchScreen -->
+    <!-- Used in: DeviceSyncEffect, SearchScreen -->
     <string name="all_saved_searches">Saved searches</string>
     <!-- Used in: SearchScreen -->
     <string name="all_recent_communities">Recent communities</string>
@@ -4753,11 +4761,8 @@
     <string name="all_no_reddit_posts_found_for">No Reddit posts found for “%1$s”</string>
     <!-- Used in: SearchScreen -->
     <string name="all_search_is_ready_for">Search is ready for “%1$s”</string>
-    <!-- Used in: Settings03AppearancePreview, Settings03CommentsPreview, Settings03FeedsPreview +2 -->
+    <!-- Used in: Settings03CommentsPreview, Settings03FeedsPreview, Settings03MediaPreview +1 -->
     <string name="all_live_preview">Live preview</string>
-    <!-- Used in: Settings03AppearancePreview -->
-    <!-- Used in: Settings03AppearancePreview -->
-    <!-- Used in: Settings03AppearancePreview -->
     <!-- Used in: Settings03AppearancePreview -->
     <string name="all_reduced">Reduced</string>
     <!-- Used in: Settings03AppearancePreview -->
@@ -4828,7 +4833,7 @@
     <string name="all_try_another_word_or_clear_the_search">Try another word or clear the search.</string>
     <!-- Used in: SettingsScreen -->
     <string name="all_browse_by_area">Browse by area</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="all_accounts">Accounts</string>
     <!-- Used in: SettingsScreen -->
     <string name="all_add_reddit_account">Add Reddit account</string>
@@ -4840,7 +4845,7 @@
     <string name="all_log_out">Log out</string>
     <!-- Used in: SettingsScreen -->
     <string name="all_account_privacy">Account privacy</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: Settings03Navigation, SettingsScreen -->
     <string name="all_feed">Feed</string>
     <!-- Used in: SettingsScreen -->
     <string name="all_feeds">Feeds</string>
@@ -4848,13 +4853,9 @@
     <string name="all_filtering">Filtering</string>
     <!-- Used in: Settings03Navigation, SettingsScreen -->
     <string name="all_appearance">Appearance</string>
-    <!-- Used in: SettingsScreen -->
     <string name="all_size">Size</string>
-    <!-- Used in: SettingsScreen -->
     <string name="all_colours_fonts">Colours &amp; fonts</string>
-    <!-- Used in: SettingsScreen -->
     <string name="all_use_the_device_palette_instead_of_subshell">Use the device palette instead of subshell orange</string>
-    <!-- Used in: SettingsScreen -->
     <string name="all_needs_android_12_or_later">Needs Android 12 or later</string>
     <!-- Used in: Settings03Navigation, SettingsScreen -->
     <string name="all_home_feeds">Home &amp; feeds</string>
@@ -4862,7 +4863,7 @@
     <string name="all_navigation">Navigation</string>
     <!-- Used in: SettingsScreen -->
     <string name="all_side_menu">Side menu</string>
-    <!-- Used in: Settings03Navigation, SettingsScreen -->
+    <!-- Used in: SettingsScreen -->
     <string name="all_privacy">Privacy</string>
     <!-- Used in: SettingsScreen -->
     <string name="all_ask_for_biometrics_or_your_device_screen">Ask for biometrics or your device screen lock before revealing hidden community names</string>
@@ -4873,16 +4874,14 @@
     <!-- Used in: SettingsScreen -->
     <string name="all_preview_playback">Preview &amp; playback</string>
     <!-- Used in: SettingsScreen -->
-    <!-- Used in: SettingsScreen -->
     <string name="all_gallery_captions_labels">Gallery captions &amp; labels</string>
-    <!-- Used in: SettingsScreen -->
     <!-- Used in: SettingsScreen -->
     <string name="all_enabled_supported_reddit_links_open_in_subshell">Enabled · supported Reddit links open in subshell</string>
     <!-- Used in: SettingsScreen -->
     <string name="all_off_choose_subshell_for_supported_reddit_links">Off · choose subshell for supported Reddit links in Android</string>
     <!-- Used in: SettingsScreen -->
     <string name="all_managed_by_android">Managed by Android</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: OfflineReadingSettingsScreen, SettingsScreen -->
     <string name="all_storage">Storage</string>
     <!-- Used in: SettingsScreen -->
     <string name="all_clearing_cached_media">Clearing cached media…</string>
@@ -4896,10 +4895,8 @@
     <string name="all_how_much_watched_video_to_keep_on">How much watched video to keep on this device</string>
     <!-- Used in: SettingsScreen -->
     <string name="all_deleting_downloaded_videos">Deleting downloaded videos…</string>
-    <!-- Used in: Settings03Navigation, SettingsScreen -->
+    <!-- Used in: Settings03Navigation -->
     <string name="all_accessibility">Accessibility</string>
-    <!-- Used in: SettingsScreen -->
-    <!-- Used in: SettingsScreen -->
     <!-- Used in: Settings03Navigation, SettingsScreen -->
     <string name="all_developer_states">Developer states</string>
     <!-- Used in: SettingsScreen -->
@@ -4910,7 +4907,7 @@
     <string name="all_how_far_each_reply_level_steps_to">How far each reply level steps to the right</string>
     <!-- Used in: SettingsScreen -->
     <string name="all_the_line_a_reply_starts_leaves_the">The line a reply starts leaves the middle of the comment it answers</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: ContentFiltersScreen, SettingsScreen -->
     <string name="all_behaviour">Behaviour</string>
     <!-- Used in: Settings03Navigation, SettingsScreen -->
     <string name="all_reddit_connection">Reddit connection</string>
@@ -4926,23 +4923,19 @@
     <string name="all_saved_votes_your_posts_and_comments_communities">Saved, votes, your posts and comments, communities and messages, as a ZIP in Downloads</string>
     <!-- Used in: SettingsScreen -->
     <string name="all_waiting_for_a_connection">Waiting for a connection…</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: OfflineReadingSettingsScreen -->
     <string name="all_checking_saved_images">Checking saved images…</string>
-    <!-- Used in: SettingsScreen -->
-    <string name="all_no_images_saved_use_save_for_offline">No images saved. Use Save for offline in the Home menu.</string>
     <!-- Used in: UserProfileScreen -->
     <string name="all_couldn_t_load_more_profile_posts">Couldn\'t load more profile posts</string>
     <!-- Used in: UserProfileScreen -->
     <string name="all_couldn_t_refresh_posts">Couldn\'t refresh posts</string>
-    <!-- Used in: UserProfileScreen -->
-    <!-- Used in: UserProfileScreen -->
-    <!-- Used in: UserProfileScreen -->
+    <!-- Used in: ProfileActions -->
     <string name="all_blocking">Blocking…</string>
-    <!-- Used in: UserProfileScreen -->
+    <!-- Used in: ProfileActions, UserProfileScreen -->
     <string name="all_unblock">Unblock</string>
-    <!-- Used in: UserProfileScreen -->
+    <!-- Used in: ProfileActions, UserProfileScreen -->
     <string name="all_unblocking">Unblocking…</string>
-    <!-- Used in: UserProfileScreen -->
+    <!-- Used in: ProfileActions -->
     <string name="all_block">Block</string>
     <!-- Used in: UserProfileScreen -->
     <string name="all_no_profile_banner">No profile banner</string>
@@ -5195,7 +5188,7 @@
     <string name="sysact_share_post">Share post</string>
     <!-- Used in: PostSystemActions -->
     <string name="sysact_couldn_t_share_this_post">Couldn\'t share this post</string>
-    <!-- Used in: PostSystemActions -->
+    <!-- Used in: PostSystemActions, ProfileActions -->
     <string name="sysact_no_app_on_this_device_can_share">No app on this device can share it</string>
     <!-- Used in: PostSystemActions -->
     <string name="sysact_share_comment">Share comment</string>
@@ -5251,9 +5244,9 @@
     <!-- Used in: Common -->
     <string name="nt_its_posts_are_hidden_from_your_feeds">Its posts are hidden from your feeds</string>
     <!-- TRANSLATE03_NT_V1 -->
-    <!-- Used in: MediaComponents -->
+    <!-- Used in: MediaComponents, PostLayouts -->
     <string name="nt_couldn_t_open_the_link_2">Couldn\'t open the link</string>
-    <!-- Used in: MediaComponents -->
+    <!-- Used in: MediaComponents, PostLayouts -->
     <string name="nt_no_app_on_this_device_can_open_2">No app on this device can open it</string>
     <!-- Used in: MediaComponents -->
     <string name="nt_couldn_t_open_the_poll_on_reddit">Couldn\'t open the poll on Reddit</string>
@@ -5305,8 +5298,11 @@
     <string name="composer_the_title_contains_text_blocked_by_this">The title contains text blocked by this community</string>
     <!-- Used in: PostComposer -->
     <string name="composer_community_does_not_allow_text_posts">This community doesn\'t allow text posts</string>
+    <!-- Used in: PostComposer -->
     <string name="composer_community_does_not_allow_link_posts">This community doesn\'t allow link posts</string>
+    <!-- Used in: PostComposer -->
     <string name="composer_community_does_not_allow_media_posts">This community doesn\'t allow media posts</string>
+    <!-- Used in: PostComposer -->
     <string name="composer_community_does_not_allow_crossposts">This community doesn\'t allow crossposts</string>
     <!-- Used in: PostComposer -->
     <string name="composer_post_flair_is_required">Post flair is required</string>
@@ -5475,7 +5471,7 @@
         <item quantity="one">%1$d reaction</item>
         <item quantity="other">%1$d reactions</item>
     </plurals>
-    <!-- Used in: ReadingStatsPanel -->
+    <!-- Used in: PostScreen, ReadingStatsPanel -->
     <string name="join_middot">%1$s · %2$s</string>
     <!-- Used in: VideoDownloadUi -->
     <string name="video_download_summary">%1$s · %2$s</string>
@@ -5536,6 +5532,7 @@
     </plurals>
     <!-- Used in: PostScreen -->
     <string name="comment_collapsed">Comment collapsed</string>
+    <!-- Used in: PostScreen -->
     <string name="comment_hidden_by_account_filter">Hidden by your account filter</string>
     <!-- TRANSLATE15_PLURALS_2_V1 -->
     <!-- Used in: MediaComponents -->
@@ -5810,7 +5807,9 @@
     <string name="video_err_msg_this_video_cannot_be_played_nthe_video_s">This video cannot be played.\nThe video source returned data the player could not parse.</string>
     <!-- Used in: VideoPlaybackFailure -->
     <string name="video_err_title_media3_4006_decoder_reclaimed">Media3 4006 · Video decoder taken back</string>
+    <!-- Used in: VideoPlaybackFailure -->
     <string name="video_err_msg_android_took_the_video_decoder">This video stopped.\nAndroid gave the video decoder to another app. Try again.</string>
+    <!-- Used in: VideoPlaybackFailure -->
     <string name="video_err_title_media3_n_decoding_failed">Media3 %1$d · Decoding failed</string>
     <!-- Used in: VideoPlaybackFailure -->
     <string name="video_err_msg_this_video_cannot_be_played_nthe_device">This video cannot be played.\nThe device could not decode this video format.</string>
@@ -5921,6 +5920,7 @@
     <string name="export_failed_not_saved">Couldn\'t save the file to Downloads.</string>
     <!-- Used in: RedditDataExportWork -->
     <string name="export_failed_not_available">Export isn\'t available with this sign-in.</string>
+    <!-- Used in: RedditDataExportWork -->
     <string name="export_failed_stopped">The export stopped before it was done. Try again.</string>
     <!-- Used in: ModeratorTeam, ModeratorTeamPolicy -->
     <string name="comp_mod_permission_access">Access</string>
@@ -6048,6 +6048,7 @@
     <string name="update_install_storage">There isn\'t enough storage to install the update.</string>
     <!-- Used in: UpdateInstall -->
     <string name="update_install_invalid">Android couldn\'t read the downloaded update.</string>
+    <!-- Used in: UpdateInstall -->
     <string name="update_install_not_this_app">The downloaded update isn\'t signed like the installed app, so it wasn\'t installed.</string>
     <!-- Used in: UpdateInstall -->
     <string name="update_install_failed">Android didn\'t install the update.</string>
@@ -6182,13 +6183,13 @@
     <string name="comp_tag_color_blue">Blue</string>
     <!-- Used in: UserActionDialogs -->
     <string name="comp_tag_color_purple">Purple</string>
-    <!-- Used in: LayoutPolicy, UserProfileScreen -->
+    <!-- Used in: LayoutPolicy, SearchFoundation, UserProfileScreen -->
     <string name="scr_profile_tab_posts">Posts</string>
-    <!-- Used in: LayoutPolicy, UserProfileScreen -->
+    <!-- Used in: LayoutPolicy, SearchFoundation, UserProfileScreen -->
     <string name="scr_profile_tab_comments">Comments</string>
-    <!-- Used in: LayoutPolicy, UserProfileScreen -->
+    <!-- Used in: LayoutPolicy, SearchFoundation, UserProfileScreen -->
     <string name="scr_profile_tab_saved">Saved</string>
-    <!-- Used in: LayoutPolicy, UserProfileScreen -->
+    <!-- Used in: LayoutPolicy, SearchFoundation, UserProfileScreen -->
     <string name="scr_profile_tab_upvotes">Upvotes</string>
     <!-- Used in: LayoutPolicy, UserProfileScreen -->
     <string name="scr_profile_tab_downvotes">Downvotes</string>
@@ -6816,7 +6817,7 @@
     <string name="layout_select_an_account">Select an account</string>
     <!-- Used in: LayoutPolicy -->
     <string name="layout_select_a_draft">Select a draft</string>
-    <!-- Used in: LayoutPolicy -->
+    <!-- Used in: LayoutPolicy, MainRouteHost, PostRouteHost +2 -->
     <string name="layout_you">You</string>
     <!-- Used in: LayoutPolicy -->
     <string name="layout_select_a_comment">Select a comment</string>
@@ -6832,8 +6833,6 @@
     <string name="scr_community_notifications_limit">You get notifications from %1$d communities</string>
     <!-- Used in: CommunityScreen -->
     <string name="scr_community_notifications_limit_detail">Turn one off in Settings › Notifications › New posts first</string>
-    <!-- Used in: CommunityScreen -->
-    <!-- Used in: CommunityScreen -->
     <!-- Used in: CommunityScreen -->
     <string name="scr_community_notifications_off">Notifications off for %1$s</string>
     <!-- Used in: CommunityScreen -->
@@ -6898,9 +6897,9 @@
     <string name="feed_unread_post">Unread post</string>
     <!-- Used in: CompactReplyComposer -->
     <string name="comp_reply_gif">GIF</string>
-    <!-- Used in: InboxScreen -->
+    <!-- Used in: CommunityActivityRows, InboxScreen -->
     <string name="scr_inbox_read">Read</string>
-    <!-- Used in: InboxScreen -->
+    <!-- Used in: CommunityActivityRows, InboxScreen -->
     <string name="scr_inbox_unread">Unread</string>
     <!-- Used in: InboxScreen -->
     <string name="scr_inbox_opening">Opening</string>
@@ -6921,15 +6920,10 @@
         <item quantity="one">Copied to %1$s · %2$d backup found</item>
         <item quantity="other">Copied to %1$s · %2$d backups found</item>
     </plurals>
-    <!-- Used in: Settings03AppearancePreview -->
     <string name="set_theme_system">System</string>
-    <!-- Used in: Settings03AppearancePreview -->
     <string name="set_theme_system_pure_black">System · Pure black</string>
-    <!-- Used in: Settings03AppearancePreview -->
     <string name="set_theme_light">Light</string>
-    <!-- Used in: Settings03AppearancePreview -->
     <string name="set_theme_dark">Dark</string>
-    <!-- Used in: Settings03AppearancePreview -->
     <string name="set_theme_pure_black">Pure black</string>
     <!-- Used in: CodeFont -->
     <string name="code_font_balanced">Balanced</string>
@@ -7091,7 +7085,7 @@
     <string name="error_write_message_not_sent">The message couldn\'t be sent.</string>
     <!-- Used in: RedditWriteErrorPresentations -->
     <string name="error_write_reply_not_sent">The reply couldn\'t be sent.</string>
-    <!-- Used in: Settings03Navigation -->
+    <!-- Used in: Settings03Navigation, SettingsScreen -->
     <string name="set_section_theme_style">Theme &amp; style</string>
     <!-- Used in: Settings03Navigation -->
     <string name="set_section_motion">Motion</string>
@@ -7099,12 +7093,16 @@
     <string name="set_section_navigation_bars">Navigation bars</string>
     <!-- Used in: Settings03Navigation -->
     <string name="set_section_gestures">Gestures</string>
+    <!-- Used in: SettingsScreen -->
     <string name="set_section_layout">Layout</string>
+    <!-- Used in: SettingsScreen -->
     <string name="set_section_full_screen">Full screen</string>
+    <!-- Used in: SettingsScreen -->
     <string name="set_section_sensitive_content">Sensitive content</string>
+    <!-- Used in: SettingsScreen -->
     <string name="set_section_links_sharing">Links &amp; sharing</string>
+    <!-- Used in: SettingsScreen -->
     <string name="set_section_app_lock">App lock</string>
-    <!-- Used in: Settings03Navigation -->
     <!-- Used in: Settings03Navigation -->
     <string name="set_section_feed_content">Feed &amp; content</string>
     <!-- Used in: Settings03Navigation -->
@@ -7229,30 +7227,41 @@
     <string name="feed_resume_not_found_title">Couldn\'t find where you left off</string>
     <!-- Used in: FeedPositionResume -->
     <string name="feed_resume_not_found">It wasn\'t in the newest posts, so the feed starts at the top.</string>
-    <!-- Used in: AppTopBar -->
+    <!-- Used in: OfflineSave -->
     <string name="offline_saved_title">Saved for offline</string>
+    <!-- Used in: OfflineSave -->
     <string name="offline_not_saved_title">Not saved for offline</string>
+    <!-- Used in: OfflineReadingSettingsScreen, OfflineSave -->
     <string name="offline_sign_in_to_save">Sign in to Reddit to save posts for offline.</string>
+    <!-- Used in: OfflineSave -->
     <string name="offline_feed_failed">Couldn\'t read the feed from Reddit. Nothing new was saved.</string>
+    <!-- Used in: OfflineSave -->
     <string name="offline_save_stopped">The save stopped before it finished. Try again.</string>
+    <!-- Used in: OfflineSave -->
     <string name="offline_channel_name">Offline</string>
+    <!-- Used in: OfflineSave -->
     <string name="offline_channel_description">Progress while posts are saved for offline reading</string>
+    <!-- Used in: OfflineReadingSettingsScreen, OfflineSave -->
     <plurals name="offline_progress">
         <item quantity="one">%1$d of %2$d post</item>
         <item quantity="other">%1$d of %2$d posts</item>
     </plurals>
+    <!-- Used in: OfflineSave -->
     <plurals name="offline_ready_posts">
         <item quantity="one">%1$d post, %2$s and %3$s are ready offline.</item>
         <item quantity="other">%1$d posts, %2$s and %3$s are ready offline.</item>
     </plurals>
+    <!-- Used in: OfflineSave -->
     <plurals name="offline_ready_threads">
         <item quantity="one">%d comment thread</item>
         <item quantity="other">%d comment threads</item>
     </plurals>
+    <!-- Used in: OfflineSave -->
     <plurals name="offline_ready_images">
         <item quantity="one">%d image</item>
         <item quantity="other">%d images</item>
     </plurals>
+    <!-- Used in: AppTopBar, OfflineReadingSettingsScreen, OfflineSave -->
     <string name="offline_saving_title">Saving for offline</string>
     <!-- Used in: AppTopBar -->
     <string name="offline_saving">The top %1$d posts, their comments and images download in the background</string>
@@ -7317,6 +7326,7 @@
         <item quantity="one">%1$d new</item>
         <item quantity="other">%1$d new</item>
     </plurals>
+    <!-- Used in: PostScreen -->
     <plurals name="comments_folded_by_account_filter">
         <item quantity="one">%1$d folded by your account filter</item>
         <item quantity="other">%1$d folded by your account filter</item>
@@ -7372,8 +7382,6 @@
     </plurals>
     <!-- Used in: BackupRestoreScreen -->
     <string name="backup_date_version">%1$s · subshell %2$s</string>
-    <!-- Used in: SettingsScreen -->
-    <string name="set_offline_images_saved">%1$s of images saved for offline reading</string>
     <!-- Used in: HomeScreen -->
     <string name="feed_listing_empty">%1$s returned an empty listing. Try another sort or time period.</string>
     <!-- Used in: RedditOnboardingScreen -->
@@ -7511,7 +7519,7 @@
         <item quantity="one">%1$d month</item>
         <item quantity="other">%1$d months</item>
     </plurals>
-    <!-- Used in: UserProfileScreen -->
+    <!-- Used in: SettingsScreen, UserProfileScreen -->
     <plurals name="profile_age_days">
         <item quantity="one">%1$d day</item>
         <item quantity="other">%1$d days</item>
@@ -7727,9 +7735,11 @@
     <string name="upd_couldn_t_reach_the_update_information">Couldn\'t reach the update information. Try again later.</string>
     <!-- Used in: UpdatesScreen -->
     <string name="upd_the_update_information_couldn_t_be_read">The update information couldn\'t be read. Try again later.</string>
+    <!-- Used in: UpdateNotifications -->
     <string name="update_notification_confirm">Finish the subshell update</string>
-    <string name="upd_you_have_the_latest_version">You have the latest version.</string>
     <!-- Used in: UpdatesScreen -->
+    <string name="upd_you_have_the_latest_version">You have the latest version.</string>
+    <!-- Used in: UpdateNotifications, UpdatesScreen -->
     <string name="upd_android_is_waiting_for_you_to">Android is waiting for you to confirm the update.</string>
     <!-- Used in: UpdatesScreen -->
     <string name="upd_update_checks_are_off_in_this">Update checks are off in this build.</string>
@@ -7858,7 +7868,7 @@
     <string name="row_label_full_screen">Full screen</string>
     <!-- Used in: SubshellState -->
     <string name="row_label_everywhere">Everywhere</string>
-    <!-- Used in: SubshellState -->
+    <!-- Used in: SettingsScreen, SubshellState -->
     <string name="row_label_off">Off</string>
     <!-- Used in: SubshellState -->
     <string name="row_label_auto">Auto</string>
@@ -7884,9 +7894,9 @@
     <string name="all_yes">Yes</string>
     <!-- Used in: ModeratorReports -->
     <string name="comp_reports_title">Reports</string>
-    <!-- Used in: PostScreen -->
+    <!-- Used in: CommentRemoteMedia, PostScreen -->
     <string name="comp_gif_pause">Pause</string>
-    <!-- Used in: PostScreen -->
+    <!-- Used in: CommentRemoteMedia, PostScreen -->
     <string name="comp_gif_play">Play</string>
     <!-- Used in: FirstRunSetup -->
     <string name="app_summary_hand">Hand</string>
@@ -7896,15 +7906,15 @@
     <string name="app_summary_off">Off</string>
     <!-- Used in: FirstRunSetup -->
     <string name="app_summary_videos_muted">%1$s, muted</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_comment_picture_loading">Load pictures in comments</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_comment_picture_loading_description">Always, Wi-Fi only or when you tap them. On mobile data, Wi-Fi only saves data in long threads.</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SubshellSettings -->
     <string name="comment_picture_loading_always">Always</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SubshellSettings -->
     <string name="comment_picture_loading_wifi_only">Wi-Fi only</string>
-    <!-- Used in: SettingsScreen -->
+    <!-- Used in: SubshellSettings -->
     <string name="comment_picture_loading_tap">Tap to load</string>
     <!-- Used in: CommentRemoteMedia -->
     <string name="comp_comment_picture_tap_to_load">Picture, tap to load</string>
@@ -7912,37 +7922,37 @@
     <string name="comp_comment_gif_tap_to_load">GIF, tap to load</string>
     <!-- Used in: CommentRemoteMedia -->
     <string name="comp_load_comment_picture">Load</string>
-    <!-- Used in: BackupFolderOnboarding, FirstRunSetup, BackupRestoreScreen, BackupFolderNudge -->
+    <!-- Used in: BackupFolderOnboarding -->
     <string name="backup_found_title">Backup found</string>
-    <!-- Used in: BackupFolderOnboarding, FirstRunSetup, BackupRestoreScreen, BackupFolderNudge -->
+    <!-- Used in: BackupFolderOnboarding, FirstRunSetup -->
     <string name="backup_found_text">This folder has a backup from another phone: %1$s. Review it and choose what to restore?</string>
-    <!-- Used in: BackupFolderOnboarding, FirstRunSetup, BackupRestoreScreen, BackupFolderNudge -->
+    <!-- Used in: BackupFolderOnboarding, FirstRunSetup -->
     <string name="backup_review_and_restore">Review and restore</string>
-    <!-- Used in: BackupFolderOnboarding, FirstRunSetup, BackupRestoreScreen, BackupFolderNudge -->
+    <!-- Used in: BackupFolderNudge, BackupFolderOnboarding -->
     <string name="backup_not_now">Not now</string>
-    <!-- Used in: BackupFolderOnboarding, FirstRunSetup, BackupRestoreScreen, BackupFolderNudge -->
+    <!-- Used in: BackupFolderOnboarding, BackupRestoreScreen, FirstRunSetup -->
     <string name="backup_cloud_folder_hint">A folder that Google Drive, Nextcloud or Syncthing keeps in sync also takes your backups to a new phone.</string>
-    <!-- Used in: BackupFolderOnboarding, FirstRunSetup, BackupRestoreScreen, BackupFolderNudge -->
+    <!-- Used in: BackupFolderNudge -->
     <string name="notice_backupnudge_title">Keep a copy of your setup?</string>
-    <!-- Used in: BackupFolderOnboarding, FirstRunSetup, BackupRestoreScreen, BackupFolderNudge -->
+    <!-- Used in: BackupFolderNudge -->
     <string name="notice_backupnudge_text">Choose a backup folder so your settings survive a new phone or a reinstall. A folder that Google Drive, Nextcloud or Syncthing keeps in sync works too.</string>
-    <!-- Used in: BackupFolderOnboarding, FirstRunSetup, BackupRestoreScreen, BackupFolderNudge -->
+    <!-- Used in: BackupFolderNudge -->
     <string name="notice_backupnudge_choose">Choose folder</string>
-    <!-- Used in: DeviceSyncEffect, BackupRestoreScreen -->
+    <!-- Used in: BackupRestoreScreen -->
     <string name="sync_title">Keep these devices in step</string>
-    <!-- Used in: DeviceSyncEffect, BackupRestoreScreen -->
+    <!-- Used in: BackupRestoreScreen -->
     <string name="sync_description">Hidden and muted communities, favourites, new-post notifications, private notes, saved searches and saved moderator responses follow you between devices that use this backup folder (a folder Syncthing, Nextcloud or Google Drive keeps in sync). Settings, drafts and sign-ins stay on each device. The latest change wins; a removal is remembered for 90 days.</string>
-    <!-- Used in: DeviceSyncEffect, BackupRestoreScreen -->
+    <!-- Used in: DeviceSyncEffect -->
     <string name="sync_first_title">Sync with your other devices?</string>
-    <!-- Used in: DeviceSyncEffect, BackupRestoreScreen -->
+    <!-- Used in: DeviceSyncEffect -->
     <string name="sync_first_text">This changes the following here. A backup of how it is now is saved first, so you can undo it in Backup &amp; restore.</string>
-    <!-- Used in: DeviceSyncEffect, BackupRestoreScreen -->
+    <!-- Used in: DeviceSyncEffect -->
     <string name="sync_apply">Sync</string>
-    <!-- Used in: DeviceSyncEffect, BackupRestoreScreen -->
+    <!-- Used in: DeviceSyncEffect -->
     <string name="sync_not_now">Not now</string>
-    <!-- Used in: DeviceSyncEffect, BackupRestoreScreen -->
+    <!-- Used in: DeviceSyncEffect -->
     <string name="sync_safety_name">Before syncing with other devices</string>
-    <!-- Used in: DeviceSyncEffect, BackupRestoreScreen -->
+    <!-- Used in: BackupRestoreScreen -->
     <string name="sync_no_devices_yet">No other device has synced through this folder yet.</string>
     <!-- Used in: DeviceSyncEffect -->
     <string name="sync_count_line">%1$s: %2$d added, %3$d removed, %4$d changed</string>
@@ -7959,232 +7969,569 @@
         <item quantity="other">%1$s\'s clock looks %2$d minutes ahead of this device. Its changes count as made now.</item>
     </plurals>
     <!-- ISSUE319 random community -->
+    <!-- Used in: SubshellDrawer -->
     <string name="drawer_random_community">Random community</string>
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_random_community">Random community</string>
+    <!-- Used in: SettingsScreen -->
     <string name="set_where_buttons_open_a_random_community">Where buttons open a random community from Reddit, and a random NSFW community beside it while NSFW posts show</string>
+    <!-- Used in: RandomCommunityAction -->
     <string name="random_community_chip">Random</string>
+    <!-- Used in: RandomCommunityAction -->
     <string name="random_nsfw_community_chip">Random NSFW</string>
+    <!-- Used in: RandomCommunityAction -->
     <string name="random_community_another_one">Another one</string>
+    <!-- Used in: RandomCommunityAction -->
     <string name="notice_random_reddit_offered_no_community">Reddit offered no community to open</string>
+    <!-- Used in: RandomCommunityAction -->
     <string name="notice_random_none_could_be_opened">None of the communities Reddit offered could be opened. Try again.</string>
+    <!-- Used in: RandomCommunityAction -->
     <string name="notice_random_no_community_in_your_languages">No community in your languages</string>
+    <!-- Used in: RandomCommunityAction -->
     <string name="notice_random_every_community_reddit_offered_is_in">Every community Reddit offered is in a language left out in Settings › Feeds &amp; content › Content filters › Languages.</string>
+    <!-- Used in: RandomCommunityAction -->
     <string name="notice_random_couldn_t_find_a_community">Couldn\'t find a community</string>
     <!-- ISSUE318 topic filter -->
+    <!-- Used in: ContentFiltersScreen -->
     <string name="topic_filter_title">Topics</string>
+    <!-- Used in: ContentFiltersScreen -->
     <string name="topic_filter_row_description">Hide communities in Popular and All by what they say they are about</string>
+    <!-- Used in: TopicFilterEditor -->
     <string name="topic_filter_explanation">A community in Popular or All is hidden when its own title or short description names one of these words or phrases. Communities you joined are never hidden, and a mention after “no” or “without” does not count.</string>
+    <!-- Used in: TopicFilterEditor -->
     <string name="topic_filter_add_label">Word or phrase</string>
+    <!-- Used in: TopicFilterEditor -->
     <string name="topic_filter_placeholder">anime, U.S. politics, Bollywood</string>
+    <!-- Used in: TopicFilterEditor -->
     <string name="topic_filter_add">Add topic</string>
+    <!-- Used in: TopicFilterEditor -->
     <string name="topic_filter_draft_matches_none">No community seen so far names it.</string>
+    <!-- Used in: TopicFilterEditor -->
     <string name="topic_filter_draft_matches">Would hide: %1$s</string>
+    <!-- Used in: TopicFilterEditor -->
     <string name="topic_filter_no_topics">No topics yet</string>
+    <!-- Used in: TopicFilterEditor -->
     <string name="topic_filter_topics_title">Topics · %1$d</string>
+    <!-- Used in: TopicFilterEditor -->
     <string name="topic_filter_matches_title">Communities they name · %1$d</string>
+    <!-- Used in: TopicFilterEditor -->
     <string name="topic_filter_matches_none">None of the communities seen in Popular and All so far. More appear as you scroll there.</string>
+    <!-- Used in: TopicFilterEditor -->
     <string name="topic_filter_match_hidden">Hidden: names “%1$s”</string>
+    <!-- Used in: TopicFilterEditor -->
     <string name="topic_filter_match_kept">Not hidden by you: names “%1$s”</string>
+    <!-- Used in: TopicFilterEditor -->
     <string name="topic_filter_match_joined">You joined it, so it stays: names “%1$s”</string>
+    <!-- Used in: TopicFilterEditor -->
     <string name="topic_filter_dont_hide">Don\'t hide</string>
+    <!-- Used in: TopicFilterEditor -->
     <string name="topic_filter_hide_it">Hide</string>
+    <!-- Used in: RepositoryPaging -->
     <string name="sort_search_relevance">Relevance</string>
+    <!-- Used in: RepositoryPaging -->
     <string name="sort_search_most_comments">Most comments</string>
+    <!-- Used in: SearchRouteHost -->
     <string name="search_select_a_community">Select a community</string>
+    <!-- Used in: SearchRouteHost -->
     <string name="search_select_a_person">Select a person</string>
     <!-- ISSUE321 profile actions and Following -->
+    <!-- Used in: UserProfileScreen -->
     <string name="scr_profile_tab_following">Following</string>
+    <!-- Used in: ProfileActions -->
     <string name="profile_actions_for">Actions for u/%1$s</string>
+    <!-- Used in: FollowedPostRows, ProfileActions, UserProfileScreen -->
     <string name="profile_unfollow">Unfollow</string>
+    <!-- Used in: ProfileActions, UserProfileScreen -->
     <string name="profile_unfollowing">Unfollowing…</string>
+    <!-- Used in: ProfileActions, UserProfileScreen -->
     <string name="profile_following_in_progress">Following…</string>
+    <!-- Used in: ProfileActions -->
     <string name="profile_message">Message</string>
+    <!-- Used in: ProfileActions -->
     <string name="profile_share">Share</string>
+    <!-- Used in: ProfileActions -->
     <string name="profile_share_title">Share profile</string>
+    <!-- Used in: ProfileActions -->
     <string name="profile_couldn_t_share">Couldn\'t share this profile</string>
+    <!-- Used in: UserProfileScreen -->
     <string name="profile_following_loading">Loading who you follow…</string>
+    <!-- Used in: UserProfileScreen -->
     <string name="profile_following_loading_detail">Reading the list from Reddit.</string>
+    <!-- Used in: UserProfileScreen -->
     <string name="profile_following_empty">You don\'t follow anyone</string>
+    <!-- Used in: UserProfileScreen -->
     <string name="profile_following_empty_detail">Follow people from their profile to see them here.</string>
+    <!-- Used in: UserProfileScreen -->
     <string name="profile_following_couldn_t_load">Couldn\'t load who you follow</string>
+    <!-- Used in: CommunitiesScreen -->
     <plurals name="custom_feeds_count">
         <item quantity="one">%1$d feed</item>
         <item quantity="other">%1$d feeds</item>
     </plurals>
+    <!-- Used in: CustomFeedFlow -->
     <string name="custom_feed_visibility_private">Private</string>
+    <!-- Used in: CustomFeedFlow -->
     <string name="custom_feed_visibility_public">Public</string>
+    <!-- Used in: CustomFeedFlow -->
     <string name="custom_feed_visibility_hidden">Hidden</string>
     <!-- ISSUE322 community activity -->
+    <!-- Used in: CommunityScreen -->
     <string name="scr_community_watched_without_notifications">Watching %1$s without notifications</string>
+    <!-- Used in: CommunityScreen -->
     <string name="scr_community_watched_without_notifications_detail">New posts show in Inbox › Activity. Allow notifications for subshell to get them in the shade too.</string>
+    <!-- Used in: CommunityActivityRows -->
     <plurals name="activity_community_new_posts">
         <item quantity="one">New post in %2$s</item>
         <item quantity="other">%1$d new posts in %2$s</item>
     </plurals>
+    <!-- Used in: CommunityActivityRows -->
     <plurals name="activity_community_new_comments">
         <item quantity="one">New comment in %2$s</item>
         <item quantity="other">%1$d new comments in %2$s</item>
     </plurals>
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_theme_colours">Theme &amp; colours</string>
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
+    <!-- Used in: SettingsScreen -->
     <string name="set_theme_colours_description">Light or dark, colours, style and contrast</string>
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
+    <!-- Used in: SettingsScreen -->
     <string name="set_theme_colours_value">%1$s · %2$s</string>
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
+    <!-- Used in: SettingsScreen -->
     <string name="set_section_size_text">Size &amp; text</string>
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
+    <!-- Used in: SettingsScreen -->
     <string name="set_section_voting">Voting</string>
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
+    <!-- Used in: SettingsScreen -->
     <string name="set_section_colours">Colours</string>
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
+    <!-- Used in: ThemeColourSwatches -->
     <string name="theme_colour_wallpaper">Wallpaper colours</string>
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
+    <!-- Used in: SettingsScreen -->
     <string name="theme_colour_wallpaper_short">Wallpaper</string>
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
+    <!-- Used in: ThemePalette -->
     <string name="theme_colour_subshell">Subshell</string>
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
+    <!-- Used in: ThemePalette -->
     <string name="theme_colour_red">Red</string>
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
+    <!-- Used in: ThemePalette -->
     <string name="theme_colour_pink">Pink</string>
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
+    <!-- Used in: ThemePalette -->
     <string name="theme_colour_purple">Purple</string>
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
+    <!-- Used in: ThemePalette -->
     <string name="theme_colour_indigo">Indigo</string>
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
+    <!-- Used in: ThemePalette -->
     <string name="theme_colour_blue">Blue</string>
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
+    <!-- Used in: ThemePalette -->
     <string name="theme_colour_teal">Teal</string>
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
+    <!-- Used in: ThemePalette -->
     <string name="theme_colour_green">Green</string>
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
+    <!-- Used in: ThemePalette -->
     <string name="theme_colour_yellow">Yellow</string>
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
+    <!-- Used in: SettingsScreen -->
     <string name="theme_style">Style</string>
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
+    <!-- Used in: SettingsScreen -->
     <string name="theme_style_description">How strongly the colour is used</string>
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
+    <!-- Used in: ThemePalette -->
     <string name="theme_style_tonal_spot">Tonal spot</string>
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
+    <!-- Used in: ThemePalette -->
     <string name="theme_style_neutral">Neutral</string>
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
+    <!-- Used in: ThemePalette -->
     <string name="theme_style_vibrant">Vibrant</string>
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
+    <!-- Used in: ThemePalette -->
     <string name="theme_style_expressive">Expressive</string>
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
+    <!-- Used in: ThemePalette -->
     <string name="theme_style_monochrome">Monochrome</string>
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
+    <!-- Used in: SettingsScreen -->
     <string name="theme_contrast">Contrast</string>
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
+    <!-- Used in: ThemePalette -->
     <string name="theme_contrast_system">System</string>
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
+    <!-- Used in: ThemePalette -->
     <string name="theme_contrast_standard">Standard</string>
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
+    <!-- Used in: ThemePalette -->
     <string name="theme_contrast_medium">Medium</string>
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
+    <!-- Used in: ThemePalette -->
     <string name="theme_contrast_high">High</string>
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
+    <!-- Used in: SettingsScreen -->
     <string name="theme_contrast_description">How far text and buttons stand out from the background</string>
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
+    <!-- Used in: SettingsScreen -->
     <string name="theme_contrast_follows_wallpaper">Wallpaper colours follow Android\'s own contrast setting.</string>
-    <!-- Used in: ThemeColoursSettingsScreen (#317) -->
+    <!-- Used in: SettingsScreen -->
     <string name="theme_contrast_system_before_14">Android has a contrast setting from Android 14; before that, System is Standard.</string>
+    <!-- Used in: CreatePostScreenV4 -->
     <string name="composer_draft_not_saved_on_this_device">Not saved on this device</string>
+    <!-- Used in: PostComposer -->
     <string name="composer_md_bold_text">bold text</string>
+    <!-- Used in: PostComposer -->
     <string name="composer_md_italic_text">italic text</string>
+    <!-- Used in: PostComposer -->
     <string name="composer_md_struck_text">struck text</string>
+    <!-- Used in: PostComposer -->
     <string name="composer_md_code">code</string>
+    <!-- Used in: PostComposer -->
     <string name="composer_md_quote">quote</string>
+    <!-- Used in: PostComposer -->
     <string name="composer_md_list_item">list item</string>
+    <!-- Used in: PostComposer -->
     <string name="composer_md_link_text">link text</string>
+    <!-- Used in: PostComposer -->
     <string name="composer_md_spoiler">spoiler</string>
+    <!-- Used in: CreatePostScreenV4 -->
     <string name="composer_uploading">Uploading…</string>
+    <!-- Used in: CreatePostScreenV4 -->
     <string name="composer_your_profile">Your profile</string>
+    <!-- Used in: CommentComposerScreen -->
     <string name="composer_unknown_author">unknown</string>
+    <!-- Used in: SettingsScreen -->
     <string name="theme_system_pure_black_when_dark">Pure black while the system is dark</string>
+    <!-- Used in: PostScreen -->
     <string name="all_ok">OK</string>
+    <!-- Used in: PostScreen -->
     <string name="feed_sign_in_to_comment">Sign in to comment</string>
+    <!-- Used in: PostScreen -->
     <string name="feed_comments_need_a_reddit_account">Comments are posted on Reddit, so they need a Reddit account.</string>
+    <!-- Used in: PostScreen -->
     <string name="feed_sign_in">Sign in</string>
+    <!-- Used in: ContentFiltersScreen -->
     <string name="content_filter_entry_in_community">%1$s in r/%2$s</string>
+    <!-- Used in: ReadingStatsPanel -->
     <string name="reading_counts_could_not_be_read">Your reading counts can\'t be read right now. Try again after unlocking your phone; nothing is suggested until then.</string>
+    <!-- Used in: UserProfileScreen -->
     <string name="you_draft_cannot_reopen_title">Can\'t open this crosspost draft</string>
+    <!-- Used in: UserProfileScreen -->
     <string name="you_draft_cannot_reopen_message">It belongs to the account that wrote it. Sign in with that account to continue it, or delete it.</string>
     <!-- SHORTAGE01: short ages on rows ("5m"); the stored code stays English, see ShortAge.kt -->
+    <!-- Used in: ShortAge -->
     <string name="short_age_now">now</string>
+    <!-- Used in: ShortAge -->
     <plurals name="short_age_minutes">
         <item quantity="one">%1$dm</item>
         <item quantity="other">%1$dm</item>
     </plurals>
+    <!-- Used in: ShortAge -->
     <plurals name="short_age_hours">
         <item quantity="one">%1$dh</item>
         <item quantity="other">%1$dh</item>
     </plurals>
+    <!-- Used in: ShortAge -->
     <plurals name="short_age_days">
         <item quantity="one">%1$dd</item>
         <item quantity="other">%1$dd</item>
     </plurals>
+    <!-- Used in: ShortAge -->
     <plurals name="short_age_weeks">
         <item quantity="one">%1$dw</item>
         <item quantity="other">%1$dw</item>
     </plurals>
+    <!-- Used in: ShortAge -->
     <plurals name="short_age_months">
         <item quantity="one">%1$dmo</item>
         <item quantity="other">%1$dmo</item>
     </plurals>
+    <!-- Used in: ShortAge -->
     <plurals name="short_age_years">
         <item quantity="one">%1$dy</item>
         <item quantity="other">%1$dy</item>
     </plurals>
+    <!-- Used in: ContentFiltersScreen -->
     <string name="content_filter_only_in_one_community">Only in one community</string>
+    <!-- Used in: ContentFilterChips -->
     <string name="content_filter_chip_in_community">%1$s · r/%2$s</string>
     <!-- FEEDCARDAUDIT01: post labels and the List thumbnail side as whole sentences -->
+    <!-- Used in: Common, PostLayouts -->
     <string name="feed_label_removed">REMOVED</string>
+    <!-- Used in: Common, PostLayouts -->
     <string name="feed_label_pinned">PINNED</string>
+    <!-- Used in: Common, PostLayouts, PostScreen -->
     <string name="feed_label_mod">MOD</string>
+    <!-- Used in: PostLayouts -->
     <string name="feed_thumbnail_left">Thumbnail on the left</string>
+    <!-- Used in: PostLayouts -->
     <string name="feed_thumbnail_right">Thumbnail on the right</string>
     <!-- Used in: Settings03MediaPreview -->
     <string name="all_media_preview_media_description">Captions, labels and autoplay. Tap to show or hide the controls.</string>
     <!-- Used in: Settings03MediaPreview -->
     <string name="all_media_preview_video_description">Muting, timeline and full-screen gestures. Tap to show or hide the controls.</string>
     <!-- COMMENTROWAUDIT01: comment badges, the collapsed line in two parts, an unsent reply to a comment without an author -->
+    <!-- Used in: PostScreen -->
     <string name="comment_badge_op">OP</string>
+    <!-- Used in: PostScreen -->
     <string name="comment_badge_new">NEW</string>
+    <!-- Used in: PostScreen -->
     <plurals name="comment_new_replies">
         <item quantity="one">%1$d new reply</item>
         <item quantity="other">%1$d new replies</item>
     </plurals>
+    <!-- Used in: PostScreen -->
     <plurals name="comment_replies_hidden">
         <item quantity="one">%1$d hidden</item>
         <item quantity="other">%1$d hidden</item>
     </plurals>
+    <!-- Used in: PostScreen -->
     <string name="scr_unsent_reply_to_comment">You have an unsent reply to a comment. Discard it to start this one?</string>
+    <!-- Used in: PostScreen -->
     <string name="scr_unsent_reply_to_comment_other_account">You have an unsent reply to a comment, written with another account. Discard it to start this one?</string>
     <!-- POSTMENTION01: posts that name the account (Used in: NotificationTypesSettingsScreen, CommunityPostNotifications, CommunityActivityRows) -->
+    <!-- Used in: NotificationTypesSettingsScreen, SettingsSearchIndex -->
     <string name="sw_post_mentions">Mentions in posts</string>
+    <!-- Used in: NotificationTypesSettingsScreen -->
     <string name="sw_post_mentions_description">Posts that name you as u/name. Reddit tells apps only about mentions in comments, so subshell searches for these while Inbox notifications are on. Turned off, they still show in Inbox › Activity.</string>
+    <!-- Used in: CommunityPostNotifications -->
     <string name="notif_post_mentions">Mentions in posts</string>
+    <!-- Used in: CommunityPostNotifications -->
     <string name="notif_channel_post_mentions_description">Posts that name you as u/name</string>
+    <!-- Used in: CommunityPostNotifications -->
     <string name="notif_post_mention_title">%1$s mentioned you in %2$s</string>
+    <!-- Used in: CommunityActivityRows -->
     <string name="activity_post_mention_by">%1$s: %2$s</string>
+    <!-- Used in: CommunityActivityRows -->
     <plurals name="activity_post_mentions">
         <item quantity="one">%3$s mentioned you in a post in %2$s</item>
         <item quantity="other">%1$d posts in %2$s mention you</item>
     </plurals>
+    <!-- FOLLOWTHREAD01: posts the reader follows (Used in: NotificationTypesSettingsScreen, CommunityPostNotifications, CommunityActivityRows, FollowedPostRows, FollowedPostsEffect) -->
+    <!-- Used in: NotificationTypesSettingsScreen, SettingsSearchIndex -->
+    <string name="sw_followed_posts">Posts you follow</string>
+    <!-- Used in: NotificationTypesSettingsScreen -->
+    <string name="sw_followed_posts_description">New comments in the posts you follow, whether or not Inbox notifications are on. Turned off, they still show in Inbox › Activity.</string>
+    <!-- Used in: CommunityPostNotifications -->
+    <string name="notif_followed_posts">Posts you follow</string>
+    <!-- Used in: CommunityPostNotifications -->
+    <string name="notif_channel_followed_posts_description">New comments in the posts you follow</string>
+    <!-- Used in: CommunityPostNotifications -->
+    <string name="notif_followed_posts_new_comments">New comments in posts you follow</string>
+    <!-- Used in: CommunityPostNotifications -->
+    <string name="notif_stop_following">Stop following</string>
+    <!-- Used in: FollowedPostRows -->
+    <string name="followed_posts">Posts</string>
+    <!-- Used in: FollowedPostRows -->
+    <string name="followed_people">People</string>
+    <!-- Used in: FollowedPostRows -->
+    <string name="followed_post_stopped_locked">Locked, no longer checked</string>
+    <!-- Used in: FollowedPostRows -->
+    <string name="followed_post_stopped_archived">Archived, no longer checked</string>
+    <!-- Used in: FollowedPostRows -->
+    <string name="followed_post_stopped_removed">Removed, no longer checked</string>
+    <!-- Used in: FollowedPostRows -->
+    <string name="followed_post_stopped_quiet">Quiet for 7 days, no longer checked</string>
+    <!-- Used in: FollowedPostRows -->
+    <string name="followed_post_stopped_limit">Not checked: subshell checks %1$d posts at a time</string>
+    <!-- Used in: FollowedPostsEffect -->
+    <string name="followed_post_notice_title">Following this post</string>
+    <!-- Used in: FollowedPostsEffect -->
+    <string name="followed_post_notice_detail">New comments show in Inbox › Activity and as a notification.</string>
+    <!-- Used in: FollowedPostsEffect -->
+    <string name="followed_post_notice_activity_only">New comments show in Inbox › Activity.</string>
+    <!-- Used in: FollowedPostsEffect -->
+    <string name="followed_post_notice_limit">subshell checks %1$d posts at a time, so it no longer checks \u201c%2$s\u201d.</string>
+    <!-- Used in: CommunityPostNotifications -->
+    <plurals name="followed_new_comments">
+        <item quantity="one">%1$d new comment</item>
+        <item quantity="other">%1$d new comments</item>
+    </plurals>
+    <!-- Used in: CommunityActivityRows -->
+    <plurals name="followed_new_comments_in">
+        <item quantity="one">%1$d new comment in %2$s</item>
+        <item quantity="other">%1$d new comments in %2$s</item>
+    </plurals>
+    <!-- Used in: CommunityActivityRows -->
+    <plurals name="followed_new_comments_nsfw">
+        <item quantity="one">%1$d new comment in an NSFW post</item>
+        <item quantity="other">%1$d new comments in an NSFW post</item>
+    </plurals>
     <!-- FEEDFILTER01: Settings › Content filters, account filter -->
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_account_filter">Filter accounts in All and Popular</string>
+    <!-- Used in: SettingsScreen -->
     <string name="set_account_filter_description">Hides posts from new or low-karma accounts. Your communities, people you follow and moderators are always shown.</string>
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_account_min_comment_karma">Minimum comment karma</string>
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_account_min_age">Minimum account age</string>
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_account_max_post_karma">Maximum post karma</string>
+    <!-- Used in: SettingsScreen -->
     <string name="set_account_max_post_karma_description">Hides accounts that post far more than they talk.</string>
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_account_no_visible_comments">Hide hidden profiles with little karma</string>
+    <!-- Used in: SettingsScreen -->
     <string name="set_account_no_visible_comments_description">An account that shows no comments and has under 1,000 comment karma. Checks each such author once a day.</string>
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_account_in_comments">Also in comment sections</string>
+    <!-- Used in: SettingsScreen -->
     <string name="set_account_in_comments_description">Folds comments from these accounts in every thread outside your communities, wherever you opened it. Replies to you stay open. Tap to read one. Hidden profiles are not checked here.</string>
+    <!-- Used in: SavedLibraryParts -->
+    <plurals name="saved_search_items">
+        <item quantity="one">Search %1$d saved item</item>
+        <item quantity="other">Search %1$d saved items</item>
+    </plurals>
+    <!-- Used in: SavedFolders, SavedLibraryParts -->
+    <plurals name="saved_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <!-- Used in: SavedLibraryParts -->
+    <string name="saved_search_not_complete">Your whole Reddit list hasn\'t been read yet. This searches what has come so far.</string>
+    <!-- Used in: SavedLibraryParts -->
+    <string name="saved_all_folders">All</string>
+    <!-- Used in: SavedFolders, SavedLibraryParts -->
+    <string name="saved_new_folder">New folder</string>
+    <!-- Used in: SavedLibraryParts -->
+    <string name="saved_rename_folder">Rename folder</string>
+    <!-- Used in: SavedFolders -->
+    <string name="saved_folder_name">Folder name</string>
+    <!-- Used in: SavedFolders -->
+    <string name="saved_folder_name_taken">You already have a folder with this name.</string>
+    <!-- Used in: SavedLibraryParts -->
+    <string name="saved_folder_options">Folder options</string>
+    <!-- Used in: SavedLibraryParts -->
+    <string name="saved_delete_folder_title">Delete “%1$s”?</string>
+    <!-- Used in: SavedLibraryParts -->
+    <string name="saved_delete_folder_text">Only the folder goes. Everything in it stays saved.</string>
+    <!-- Used in: Common, PostScreen, SavedFolders +1 -->
+    <string name="saved_add_to_folder">Add to folder</string>
+    <!-- Used in: SavedFolders -->
+    <string name="saved_folders_are_local">Reddit doesn\'t see your folders. They stay on this phone, and in your backups if you turn that on.</string>
+    <!-- Used in: BackupRestoreScreen, FirstRunSetup -->
+    <string name="saved_backup_title">Saved items and folders</string>
+    <!-- Used in: BackupRestoreScreen -->
+    <string name="saved_backup_description">Your folders, and the title and link of what you saved. Not the text or pictures.</string>
+    <!-- Used in: BackupRestoreScreen -->
+    <string name="saved_backup_notice_on">Saved items and folders will be backed up</string>
+    <!-- Used in: BackupRestoreScreen -->
+    <string name="saved_backup_notice_off">Saved items and folders are left out</string>
+    <!-- Used in: BackupRestoreScreen -->
+    <string name="saved_backup_preview_title">Saved folders and what is in them · privacy-sensitive</string>
+    <!-- Used in: SavedLibraryParts -->
+    <string name="saved_from_backup">From a backup: title and link only</string>
+    <!-- Used in: SavedLibraryParts -->
+    <string name="saved_deleted_on_reddit">Deleted on Reddit</string>
+    <!-- Used in: SavedLibraryParts -->
+    <string name="saved_not_listed_by_reddit">Not in your Reddit list now</string>
+    <!-- Used in: UserProfileScreen -->
+    <string name="saved_nothing_found">Nothing found</string>
+    <!-- Used in: UserProfileScreen -->
+    <string name="saved_nothing_found_text">No saved posts or comments match.</string>
+    <!-- Used in: UserProfileScreen -->
+    <string name="saved_folder_empty">This folder is empty</string>
+    <!-- Used in: UserProfileScreen -->
+    <string name="saved_folder_empty_text">Choose “Add to folder” in the menu of something you saved.</string>
+    <!-- Used in: SavedFolders -->
+    <string name="saved_notice_saved">Saved</string>
+    <!-- Used in: SavedFolders -->
+    <string name="saved_notice_saved_text">You can put it in one of your folders.</string>
+    <!-- Used in: SavedFolders -->
+    <string name="saved_notice_removed">Removed from Saved</string>
+    <!-- Used in: SavedFolders -->
+    <string name="saved_notice_removed_text">Undo saves it again, in the same folders.</string>
+    <!-- Used in: LiveThread, PostScreen -->
+    <string name="thread_live">Live</string>
+    <!-- Used in: LiveThread -->
+    <string name="thread_live_turn_off">Turn off Live</string>
+    <!-- Used in: PostScreen -->
+    <string name="thread_live_description">New comments as they come</string>
+    <!-- Used in: PostScreen -->
+    <string name="thread_live_stopped">Live is off</string>
+    <!-- Used in: PostScreen -->
+    <string name="thread_live_stopped_rate_limit">Reddit asked Subshell to wait, so new comments are no longer read by themselves.</string>
+    <!-- Used in: PostScreen -->
+    <string name="thread_live_stopped_no_answer">Reddit has not answered for a while, so new comments are no longer read by themselves.</string>
+    <!-- Used in: LiveThread -->
+    <plurals name="thread_live_new_comments">
+        <item quantity="one">%1$d new comment</item>
+        <item quantity="other">%1$d new comments</item>
+    </plurals>
+    <!-- OFFLINENIGHT04: Settings > Offline reading, and the saved copy shown without a connection. -->
+    <!-- Used in: OfflineReadingSettingsScreen, Settings03Navigation, SettingsScreen +1 -->
+    <string name="offline_reading_title">Offline reading</string>
+    <!-- Used in: Settings03Navigation, SettingsScreen -->
+    <string name="offline_reading_row">Save feeds every night, and what is saved now</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_reading_about">Posts, their comments and images are saved on this phone, so you can read them without a connection. Videos are not saved.</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_every_night">Save every night</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_every_night_description">On Wi-Fi while the phone is charging. Only the account you are using is saved.</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_keep_for">Keep for</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_keep_one_day">1 day</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_keep_three_days">3 days</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_keep_week">1 week</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_keep_month">1 month</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_sources_title">Saved every night (%1$d of %2$d)</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_choose_sources">Choose feeds</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_choose_sources_description">Home, Popular, All, custom feeds and your communities</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_save_now">Save now</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_save_now_description">Does not wait for Wi-Fi or the charger. May use mobile data.</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_by_hand_title">Saved by you</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_space_used">Space used</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_remove_all">Remove all now</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_remove_all_question">Remove everything saved for offline?</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_remove_all_detail">The feeds you chose stay on the list and are saved again the next night. Your saved posts on Reddit are not changed.</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_rule">A post is removed when it has not been saved again for: %1$s. Images take at most %2$s; the oldest go first. A post deleted on Reddit can stay here until then. Removing a feed or logging out removes its posts.</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_source_options">Options for %1$s</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_open_source">Open %1$s</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_remove">Remove</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_custom_feeds">Custom feeds</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_communities">Communities</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_hidden_community">Hidden community</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_waiting_wifi">Not saved last night: no Wi-Fi. It is saved as soon as the phone is on Wi-Fi.</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_waiting_charging">Not saved last night: the phone was not charging. It is saved as soon as it charges.</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_waiting_both">Not saved last night: no Wi-Fi and not charging. It is saved as soon as the phone has both.</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_problem_connection">Not finished last time: no connection</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_problem_rate_limit">Not finished last time: Reddit asked the app to wait</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_problem_sign_in">Not saved last time: sign in to Reddit again</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_problem_not_available">Not saved last time: Reddit does not show it to this account</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <string name="offline_problem_reddit">Not finished last time: Reddit had a problem</string>
+    <!-- Used in: OfflineCopyRow -->
+    <string name="offline_copy_title">No connection. Showing what is saved</string>
+    <!-- Used in: OfflineCopyRow -->
+    <string name="offline_copy_saved">Saved %1$s</string>
+    <!-- Used in: OfflineCopyRow -->
+    <string name="offline_copy_follows">The posts you had loaded first, then those saved %1$s</string>
+    <!-- Used in: OfflineCopyRow -->
+    <string name="offline_time_today">today %1$s</string>
+    <!-- Used in: OfflineCopyRow -->
+    <string name="offline_time_yesterday">yesterday %1$s</string>
+    <!-- Used in: OfflineCopyRow -->
+    <string name="offline_time_date">%1$s, %2$s</string>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <plurals name="offline_post_count">
+        <item quantity="one">%d post</item>
+        <item quantity="other">%d posts</item>
+    </plurals>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <plurals name="offline_source_saved">
+        <item quantity="one">Saved %1$s · %2$d post</item>
+        <item quantity="other">Saved %1$s · %2$d posts</item>
+    </plurals>
+    <!-- Used in: OfflineReadingSettingsScreen -->
+    <plurals name="offline_source_not_saved">
+        <item quantity="one">%d post, not saved yet</item>
+        <item quantity="other">%d posts, not saved yet</item>
+    </plurals>
 </resources>

@@ -8,7 +8,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.hardware.biometrics.BiometricManager
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
-import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import io.github.brealorg.subshell.applock.AppLockSettings
@@ -18,6 +18,8 @@ import io.github.brealorg.subshell.data.cache.CipherCachePayloadSeal
 import io.github.brealorg.subshell.data.cache.SoftwareAesCipher
 import io.github.brealorg.subshell.harness.ensureWorkManagerInitialized
 import org.junit.After
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -76,14 +78,26 @@ class AppLockAudit01WidgetSetupTest {
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId),
         )
 
+    /** The picker reads the theme off the main thread first, which waitForIdle does not wait for. */
+    private fun pickerShows(waitMillis: Long): Boolean {
+        val end = System.nanoTime() + waitMillis * 1_000_000
+        while (true) {
+            composeRule.waitForIdle()
+            val shown = runCatching {
+                composeRule.onAllNodesWithText("Show posts from").fetchSemanticsNodes().isNotEmpty()
+            }.getOrDefault(false)
+            if (shown || System.nanoTime() > end) return shown
+            Thread.sleep(20)
+        }
+    }
+
     @Test
     fun withTheAppLockOnTheCommunitiesWaitForTheUnlock() {
         screenLock(on = true)
         AppLockSettingsStore.write(context, AppLockSettings(enabled = true))
 
         openSetup().use {
-            composeRule.waitForIdle()
-            composeRule.onNodeWithText("Show posts from").assertDoesNotExist()
+            assertFalse(pickerShows(waitMillis = 1_000))
         }
     }
 
@@ -92,8 +106,7 @@ class AppLockAudit01WidgetSetupTest {
         screenLock(on = true)
 
         openSetup().use {
-            composeRule.waitForIdle()
-            composeRule.onNodeWithText("Show posts from").assertExists()
+            assertTrue(pickerShows(waitMillis = 10_000))
         }
     }
 
@@ -103,8 +116,7 @@ class AppLockAudit01WidgetSetupTest {
         AppLockSettingsStore.write(context, AppLockSettings(enabled = true))
 
         openSetup().use {
-            composeRule.waitForIdle()
-            composeRule.onNodeWithText("Show posts from").assertExists()
+            assertTrue(pickerShows(waitMillis = 10_000))
         }
     }
 }

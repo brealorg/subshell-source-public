@@ -180,6 +180,8 @@ internal class AuthConnectViewModel internal constructor(
         // ACCOUNT01_REACTION_CACHE_ACCOUNT_SCOPED_V1: account-scoped chat
         // presentation state goes with the account.
         runtime.directChatReactionPresentationCache?.removeAccount(removed)
+        // OFFLINENIGHT02_LOGOUT_TAKES_THE_COPIES_V1: the sources, the saves under way and the pictures.
+        io.github.brealorg.subshell.offline.OfflineNight.forgetAccount(application, removed)
         // MED4A_LOGOUT_REMOVES_ACCOUNT_CACHE_V1 (OCB-527)
         runtime.accountCacheRemover?.let { remover ->
             withContext(Dispatchers.IO) {
@@ -196,6 +198,10 @@ internal class AuthConnectViewModel internal constructor(
                     ),
                 ).removeAccount(removed)
             }
+        }
+        // SAVEDLIBRARY01_LOGOUT_TAKES_THE_LIBRARY_V1: the saved items and the reader's folders.
+        io.github.brealorg.subshell.bestEffort {
+            io.github.brealorg.subshell.data.savedlibrary.SavedLibraryStore.of(application).forgetAccount(removed)
         }
         // INBOX08_LOGOUT_FORGETS_ACCOUNT_NOTIFICATIONS_V1 (#147)
         forgetInboxNotificationsForAccount(application, removed)

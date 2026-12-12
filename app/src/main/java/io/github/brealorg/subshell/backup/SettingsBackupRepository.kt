@@ -15,6 +15,9 @@ import io.github.brealorg.subshell.data.error.FailureDetails
 import io.github.brealorg.subshell.ui.SubshellSettings
 import java.io.File
 import java.util.UUID
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 enum class BackupProtection {
     PROTECTED,
@@ -110,6 +113,7 @@ class SettingsBackupRepository internal constructor(
         userTagsByAccount: Map<String, Map<String, PortableUserTag>>? = null,
         savedSearchesByAccount: Map<String, List<SavedSearch>>? = null,
         watchedCommunityNamesByAccount: Map<String, Set<String>>? = null,
+        savedLibraryByAccount: Map<String, PortableSavedLibrary>? = null,
     ): SettingsSnapshot {
         val externalReady = refreshFromVault()
         return store
@@ -132,6 +136,7 @@ class SettingsBackupRepository internal constructor(
                 // ISSUE206: saved searches go into every backup (owner decision).
                 savedSearchesByAccount = savedSearchesByAccount,
                 watchedCommunityNamesByAccount = watchedCommunityNamesByAccount,
+                savedLibraryByAccount = savedLibraryByAccount.takeIf { savedLibraryBackupEnabled() },
             )
             .also { if (externalReady) pushToVault() }
     }
@@ -149,6 +154,7 @@ class SettingsBackupRepository internal constructor(
         userTagsByAccount: Map<String, Map<String, PortableUserTag>>? = null,
         savedSearchesByAccount: Map<String, List<SavedSearch>>? = null,
         watchedCommunityNamesByAccount: Map<String, Set<String>>? = null,
+        savedLibraryByAccount: Map<String, PortableSavedLibrary>? = null,
     ): SettingsSnapshot? {
         val externalReady = refreshFromVault()
         val snapshot = if (automaticHistoryEnabled()) {
@@ -170,6 +176,8 @@ class SettingsBackupRepository internal constructor(
                 // ISSUE206: saved searches go into every backup (owner decision).
                 savedSearchesByAccount = savedSearchesByAccount,
                 watchedCommunityNamesByAccount = watchedCommunityNamesByAccount,
+                savedLibraryByAccount = savedLibraryByAccount.takeIf { savedLibraryBackupEnabled() },
+                savedLibraryUnread = savedLibraryBackupEnabled() && savedLibraryByAccount == null,
             )
         } else {
             null
@@ -188,6 +196,7 @@ class SettingsBackupRepository internal constructor(
                 PrivacyModule.POST_DRAFTS -> postComposerDraftsBackupEnabled()
                 PrivacyModule.MODERATOR_RESPONSES -> moderatorSavedResponsesBackupEnabled()
                 PrivacyModule.USER_TAGS -> userTagsBackupEnabled()
+                PrivacyModule.SAVED_LIBRARY -> savedLibraryBackupEnabled()
             }
         }.also { if (externalReady) pushToVault() }
     }
@@ -233,6 +242,7 @@ class SettingsBackupRepository internal constructor(
         currentUserTagsByAccount: Map<String, Map<String, PortableUserTag>>? = null,
         currentSavedSearchesByAccount: Map<String, List<SavedSearch>>? = null,
         currentWatchedCommunityNamesByAccount: Map<String, Set<String>>? = null,
+        currentSavedLibraryByAccount: Map<String, PortableSavedLibrary>? = null,
     ): SettingsSnapshot {
         val externalReady = refreshFromVault()
         return store
@@ -260,6 +270,7 @@ class SettingsBackupRepository internal constructor(
                     currentUserTagsByAccount.takeIf { userTagsBackupEnabled() },
                 currentSavedSearchesByAccount = currentSavedSearchesByAccount,
                 currentWatchedCommunityNamesByAccount = currentWatchedCommunityNamesByAccount,
+                currentSavedLibraryByAccount = currentSavedLibraryByAccount.takeIf { savedLibraryBackupEnabled() },
             )
             .also { if (externalReady) pushToVault() }
     }
@@ -361,6 +372,18 @@ class SettingsBackupRepository internal constructor(
 
     fun setUserTagsBackupEnabled(enabled: Boolean) {
         preferences.edit { putBoolean(KEY_USER_TAGS_BACKUP, enabled) }
+    }
+
+    // SAVEDLIBRARY02_SAVED_LIBRARY_DEVICE_LOCAL_PRIVACY_OPT_IN_V1: a flow, because the library is read
+    // from its own database only while the reader backs it up.
+    private val mutableSavedLibraryBackup = MutableStateFlow(preferences.getBoolean(KEY_SAVED_LIBRARY_BACKUP, false))
+    internal val savedLibraryBackup: StateFlow<Boolean> = mutableSavedLibraryBackup.asStateFlow()
+
+    fun savedLibraryBackupEnabled(): Boolean = mutableSavedLibraryBackup.value
+
+    fun setSavedLibraryBackupEnabled(enabled: Boolean) {
+        preferences.edit { putBoolean(KEY_SAVED_LIBRARY_BACKUP, enabled) }
+        mutableSavedLibraryBackup.value = enabled
     }
 
     // BACKUP04A4_MODERATOR_SAVED_RESPONSES_DEVICE_LOCAL_OPT_IN_V1
@@ -529,6 +552,7 @@ class SettingsBackupRepository internal constructor(
             userTagsByAccount = current.userTagsByAccount.takeIf { userTagsBackupEnabled() },
             savedSearchesByAccount = current.savedSearchesByAccount,
             watchedCommunityNamesByAccount = current.watchedCommunityNamesByAccount,
+            savedLibraryByAccount = current.savedLibraryByAccount.takeIf { savedLibraryBackupEnabled() },
         )
 
     fun backupFolderNudgeDue(): Boolean = backupFolderNudgeDue(
@@ -734,6 +758,7 @@ class SettingsBackupRepository internal constructor(
         const val KEY_POST_COMPOSER_DRAFTS_BACKUP = "privacy_post_composer_drafts_backup"
         const val KEY_MODERATOR_SAVED_RESPONSES_BACKUP = "privacy_moderator_saved_responses_backup"
         const val KEY_USER_TAGS_BACKUP = "privacy_user_tags_backup"
+        const val KEY_SAVED_LIBRARY_BACKUP = "privacy_saved_library_backup"
         const val KEY_AUTOMATIC_HISTORY_RETENTION = "automatic_history_retention"
         const val KEY_SAFETY_SNAPSHOT_RETENTION = "safety_snapshot_retention"
         const val KEY_ONBOARDING_COMPLETE = "folder_onboarding_complete"

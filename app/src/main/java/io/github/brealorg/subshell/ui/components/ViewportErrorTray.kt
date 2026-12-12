@@ -53,6 +53,7 @@ import kotlinx.coroutines.delay
 // ISSUE238_CONFIRMATIONS_DISMISS_THEMSELVES_V1: Google's short snackbar time;
 // Android lengthens it for accessibility services, as SnackbarHost does.
 internal const val SelfDismissingNoticeMillis = 4_000L
+internal const val SelfDismissingActionMillis = 10_000L
 
 @Composable
 internal fun ViewportErrorTrayHost(
@@ -65,11 +66,12 @@ internal fun ViewportErrorTrayHost(
         val shown = request?.takeIf { it.dismissesItself } ?: return@LaunchedEffect
         delay(
             accessibilityManager?.calculateRecommendedTimeoutMillis(
-                originalTimeoutMillis = SelfDismissingNoticeMillis,
+                // As Material's snackbar: one with an action stays longer.
+                originalTimeoutMillis = if (shown.onRetry == null) SelfDismissingNoticeMillis else SelfDismissingActionMillis,
                 containsIcons = true,
                 containsText = true,
-                containsControls = false,
-            ) ?: SelfDismissingNoticeMillis,
+                containsControls = shown.onRetry != null,
+            ) ?: if (shown.onRetry == null) SelfDismissingNoticeMillis else SelfDismissingActionMillis,
         )
         state.clear(shown.scopeKey)
     }

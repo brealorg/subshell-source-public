@@ -19,7 +19,8 @@ import io.github.brealorg.subshell.communityposts.normalizeWatchedCommunityNames
 // BACKUP04A5_USER_TAGS_SCHEMA_V9_OPT_IN_V1
 // ISSUE206_SAVED_SEARCHES_SCHEMA_V10_V1
 // ISSUE239_WATCHED_COMMUNITIES_SCHEMA_V11_V1
-const val SETTINGS_BACKUP_SCHEMA_VERSION = 11
+// SAVEDLIBRARY02_SAVED_LIBRARY_SCHEMA_V12_OPT_IN_V1
+const val SETTINGS_BACKUP_SCHEMA_VERSION = 12
 
 const val RECENT_CHANGE_SNAPSHOT_LIMIT = 20
 const val DAILY_HISTORY_DAYS = 30
@@ -128,6 +129,9 @@ data class SettingsSnapshot(
     // account, like favourites): null = module missing (an older backup),
     // empty = authoritatively no community watched.
     val watchedCommunityNamesByAccount: Map<String, Set<String>>? = null,
+    // SAVEDLIBRARY02_SAVED_LIBRARY_SCHEMA_V12_OPT_IN_V1: null = module missing (an older backup, or
+    // the switch is off), empty = authoritatively no folder.
+    val savedLibraryByAccount: Map<String, PortableSavedLibrary>? = null,
     // BACKUP07_ONLY_BACKED_UP_SETTINGS_OVERWRITE_V1 (generalises
     // CONTENTFILTER07_SCOPED_FILTERS_MISSING_KEEPS_CURRENT_V1): the settings
     // keys this backup actually contains. A backup from an older build lacks

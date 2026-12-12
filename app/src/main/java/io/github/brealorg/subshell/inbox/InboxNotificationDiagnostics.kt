@@ -14,7 +14,9 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import io.github.brealorg.subshell.communityposts.COMMUNITY_COMMENTS_NOTIFICATION_CHANNEL_ID
 import io.github.brealorg.subshell.communityposts.COMMUNITY_POSTS_NOTIFICATION_CHANNEL_ID
+import io.github.brealorg.subshell.communityposts.FOLLOWED_POSTS_NOTIFICATION_CHANNEL_ID
 import io.github.brealorg.subshell.communityposts.POST_MENTIONS_NOTIFICATION_CHANNEL_ID
+import io.github.brealorg.subshell.communityposts.followedPostNotificationsEnabled
 import io.github.brealorg.subshell.data.diagnostics.NotificationDiagnostics
 import io.github.brealorg.subshell.export.REDDIT_EXPORT_CHANNEL_ID
 import io.github.brealorg.subshell.offline.OFFLINE_SAVE_CHANNEL_ID
@@ -52,6 +54,7 @@ internal fun readNotificationDiagnostics(context: Context): NotificationDiagnost
                 "modmail" to policy.modmail,
                 // DIAGAUDIT01_POST_MENTIONS_ARE_IN_THE_REPORT_V1: the worker's own switch.
                 "post_mentions" to postMentionsEnabled(appContext),
+                "followed_posts" to followedPostNotificationsEnabled(appContext),
             )
         },
         channels = notificationChannelImportance(appContext),
@@ -88,6 +91,7 @@ private val DIAGNOSED_CHANNEL_IDS = listOf(
     COMMUNITY_POSTS_NOTIFICATION_CHANNEL_ID,
     COMMUNITY_COMMENTS_NOTIFICATION_CHANNEL_ID,
     POST_MENTIONS_NOTIFICATION_CHANNEL_ID,
+    FOLLOWED_POSTS_NOTIFICATION_CHANNEL_ID,
     UpdateNotificationCenter.CHANNEL_ID,
     OFFLINE_SAVE_CHANNEL_ID,
     REDDIT_EXPORT_CHANNEL_ID,

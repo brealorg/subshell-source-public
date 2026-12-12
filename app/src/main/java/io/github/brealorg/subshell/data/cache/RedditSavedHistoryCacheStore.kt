@@ -300,6 +300,7 @@ private data class RedditSavedHistoryCacheDto(
 private data class RedditSavedHistoryCacheEntryDto(
     val kind: String,
     val payload: String,
+    val nsfw: Boolean = false,
 ) {
     fun toDomain(): RedditSavedHistoryItem = when (kind) {
         SAVED_HISTORY_POST -> RedditSavedHistoryItem.PostItem(
@@ -307,6 +308,7 @@ private data class RedditSavedHistoryCacheEntryDto(
         )
         SAVED_HISTORY_COMMENT -> RedditSavedHistoryItem.CommentItem(
             comment = SubshellCacheCodec.decodeProfileComment(payload),
+            nsfw = nsfw,
         )
         else -> error("Unsupported saved history cache item kind")
     }
@@ -324,6 +326,7 @@ private data class RedditSavedHistoryCacheEntryDto(
                 RedditSavedHistoryCacheEntryDto(
                     kind = SAVED_HISTORY_COMMENT,
                     payload = SubshellCacheCodec.encodeProfileComment(item.comment),
+                    nsfw = item.nsfw,
                 )
         }
     }

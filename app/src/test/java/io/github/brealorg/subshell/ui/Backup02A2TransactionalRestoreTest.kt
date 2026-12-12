@@ -180,11 +180,12 @@ class Backup02A2TransactionalRestoreTest {
         // COMMIT01 (#243): the screen prepares on Main, commits on IO and
         // applies after the commit.
         assertTrue(screenSource.contains("val prepared = state.prepareBackupRestore("))
+        // SAVEDLIBRARY02: the saved library's own database is written around the commit, so that a
+        // failed commit puts it back; the app still shows the restore only after both.
         assertTrue(
-            screenSource.contains(
-                "withContext(Dispatchers.IO) { state.persistBackupRestore(prepared) }\n" +
-                    "                                        state.applyBackupRestore(prepared)",
-            ),
+            Regex(
+                """savedLibrary\.onRestoreBackup\([^\n]*\) \{\s*withContext\(Dispatchers\.IO\) \{ state\.persistBackupRestore\(prepared\) \}\s*\}\s*state\.applyBackupRestore\(prepared\)""",
+            ).containsMatchIn(screenSource),
         )
         assertFalse(
             screenSource.contains(

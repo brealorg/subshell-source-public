@@ -55,6 +55,8 @@ internal data class RedditCommentDataDto(
     @SerialName("is_submitter") val isSubmitter: Boolean = false,
     @SerialName("total_awards_received") val totalAwardsReceived: Int = 0,
     @SerialName("parent_id") val parentId: String? = null,
+    // FOLLOWTHREAD02: a community's comment stream names the post of each comment.
+    @SerialName("link_id") val linkId: String? = null,
     @SerialName("suggested_sort") val suggestedSort: String? = null,
     val count: Int = 0,
     val children: List<String> = emptyList(),
@@ -401,6 +403,26 @@ internal fun RedditMoreChildrenResponseDto.toComments(
     )
     return assembleExpandedCommentForest(mapped)
 }
+
+/**
+ * FOLLOWTHREAD02_LIVE_READS_THE_COMMUNITYS_STREAM_V1: a post's comments in its community's newest
+ * ones, flat, each with its parent (a New read of the thread leaves out replies in older branches).
+ */
+internal fun RedditCommentListingDto.commentsOfPost(
+    postFullname: String,
+    jsonCodec: Json,
+    nowEpochSeconds: Long,
+    authorFullnames: MutableMap<String, String>? = null,
+): List<Comment> = RedditCommentListingDataDto(
+    children = data.children.filter { it.kind == "t1" && it.data.linkId.equals(postFullname, ignoreCase = true) },
+).toComments(
+    json = jsonCodec,
+    nowEpochSeconds = nowEpochSeconds,
+    maxDepth = 1,
+    treeDepth = 0,
+    budget = CommentMappingBudget(RedditCommentNetworkDataSource.REDDIT_MAX_COMMENT_LIMIT),
+    authorFullnames = authorFullnames,
+)
 
 /**
  * DATALAYER02: a refused expansion is not an empty one. Merging it would

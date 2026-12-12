@@ -56,6 +56,8 @@ internal class ReadLoaderRuntimeParts(
     val redditCommunityNewPostsLoader: AuthenticatedRedditCommunityNewPostsLoader?,
     // ISSUE319_A_RANDOM_COMMUNITY_IS_DRAWN_FROM_SEVERAL_SOURCES_V1
     val redditRandomCommunityLoader: RandomCommunitySource? = null,
+    val savedLibrary: io.github.brealorg.subshell.data.savedlibrary.SavedLibraryStore? = null,
+    val offlineSourceReader: io.github.brealorg.subshell.data.auth.OfflineSourceReader? = null,
 )
 
 /**
@@ -121,6 +123,7 @@ internal fun readLoaderRuntimeParts(
                         seal = CachePayloadSeal.production(appContext),
                     ),
                     capability = requireNotNull(profileHistoryCapability),
+                    library = io.github.brealorg.subshell.data.savedlibrary.SavedLibraryStore.of(appContext),
                 )
             } else {
                 null
@@ -184,7 +187,16 @@ internal fun readLoaderRuntimeParts(
             accountCoordinator = coordinator,
         ),
         // ISSUE319_A_RANDOM_COMMUNITY_IS_DRAWN_FROM_SEVERAL_SOURCES_V1
+        savedLibrary = io.github.brealorg.subshell.data.savedlibrary.SavedLibraryStore.of(appContext),
         redditRandomCommunityLoader = io.github.brealorg.subshell.data.auth.reddit.RedditRandomCommunityLoader(
+            callFactory = callFactory,
+            endpoint = NetworkEndpoint.https(RedditOAuth.apiEndpoint),
+            userAgent = selected.userAgent,
+            configuration = configuration,
+            accountCoordinator = coordinator,
+        ),
+        // OFFLINENIGHT02_A_SAVE_NEVER_TOUCHES_THE_READERS_FEED_V1
+        offlineSourceReader = io.github.brealorg.subshell.data.auth.reddit.RedditOfflineSourceReader(
             callFactory = callFactory,
             endpoint = NetworkEndpoint.https(RedditOAuth.apiEndpoint),
             userAgent = selected.userAgent,

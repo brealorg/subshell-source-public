@@ -20,34 +20,20 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import io.github.brealorg.subshell.R
 import io.github.brealorg.subshell.auth.AuthApplicationRuntimeFactory
-import io.github.brealorg.subshell.data.RedditCommentSort
 import io.github.brealorg.subshell.data.RedditFeedSort
 import io.github.brealorg.subshell.data.RedditListingTimePeriod
 import io.github.brealorg.subshell.data.RedditMainFeed
-import io.github.brealorg.subshell.data.RepositoryLoadOperation
-import io.github.brealorg.subshell.data.RepositoryPageRequest
-import io.github.brealorg.subshell.data.RepositoryQueryKey
-import io.github.brealorg.subshell.data.RepositoryResult
-import io.github.brealorg.subshell.data.auth.AuthenticatedRedditCommentLoader
-import io.github.brealorg.subshell.data.auth.AuthenticatedRedditCommentResult
-import io.github.brealorg.subshell.data.auth.AuthenticatedRedditFeedTarget
-import io.github.brealorg.subshell.data.auth.AuthenticatedRedditFeedUpdateResult
-import io.github.brealorg.subshell.data.auth.AuthenticatedRedditFeedUpdater
-import io.github.brealorg.subshell.data.createPersistentSubshellRepository
+import io.github.brealorg.subshell.data.auth.OfflineReadTarget
 import io.github.brealorg.subshell.inbox.inboxWorkerAccountSignedIn
 import io.github.brealorg.subshell.media.RemoteImageLoader
 import io.github.brealorg.subshell.model.Post
-import io.github.brealorg.subshell.model.feedImageTargetWidthPx
 import io.github.brealorg.subshell.model.feedImageUri
 import kotlin.coroutines.cancellation.CancellationException
 
 /** ISSUE265_SAVE_FOR_OFFLINE_V1 (owner 2026-10-27): the top 50 posts of the feed. */
 internal const val OFFLINE_SAVE_POST_COUNT = 50
 
-/** Feed pages read at most (the first page plus appends) to reach [OFFLINE_SAVE_POST_COUNT]. */
-private const val OFFLINE_SAVE_MAX_FEED_PAGES = 4
-
-/** What one save did, apart from the worker so it can be tested without WorkManager. */
+/** What a save by hand says when it is done. */
 internal data class OfflineSaveRun(
     val posts: Int,
     val threads: Int,
@@ -64,73 +50,6 @@ internal fun offlineImageUris(post: Post, targetWidthPx: Int): List<String> = bu
     post.feedImageUri(targetWidthPx)?.takeIf(String::isNotBlank)?.let(::add)
     post.gallery.forEach { item -> item.feedImageUri(targetWidthPx)?.takeIf(String::isNotBlank)?.let(::add) }
 }.distinct()
-
-/**
- * ISSUE265_SAVE_FOR_OFFLINE_V1: reads the feed until [OFFLINE_SAVE_POST_COUNT]
- * posts are stored (the feed store keeps them, as a pull to refresh does), then
- * each post's Best comment thread (stored as when the post is opened) and its
- * images (saved through [saveImage]). NSFW media is saved only while NSFW posts
- * are shown. A failed thread or image is skipped; the rest goes on.
- */
-internal suspend fun runOfflineSave(
-    accountStableId: String,
-    target: AuthenticatedRedditFeedTarget,
-    includeNsfw: Boolean,
-    feedUpdater: AuthenticatedRedditFeedUpdater,
-    storedPosts: (RepositoryQueryKey) -> List<Post>,
-    commentLoader: AuthenticatedRedditCommentLoader?,
-    saveImage: suspend (String) -> Boolean,
-    progress: (done: Int, total: Int) -> Unit,
-    // ISSUE312_FEED_IMAGES_USE_REDDITS_SCALED_COPIES_V1: 0 saves the originals.
-    imageTargetWidthPx: Int = 0,
-): OfflineSaveRun {
-    var queryKey: RepositoryQueryKey? = null
-    var pages = 0
-    while (pages < OFFLINE_SAVE_MAX_FEED_PAGES) {
-        val operation = if (pages == 0) RepositoryLoadOperation.REFRESH else RepositoryLoadOperation.APPEND
-        val result = feedUpdater.synchronize(accountStableId, operation, target)
-        pages += 1
-        when (result) {
-            is AuthenticatedRedditFeedUpdateResult.Applied -> {
-                queryKey = result.queryKey
-                if (result.endReached || storedPosts(result.queryKey).size >= OFFLINE_SAVE_POST_COUNT) break
-            }
-            // A failed later page keeps what the earlier pages stored.
-            is AuthenticatedRedditFeedUpdateResult.Failed -> break
-        }
-    }
-    val key = queryKey ?: return OfflineSaveRun(posts = 0, threads = 0, images = 0, feedFailed = true)
-    val posts = storedPosts(key).take(OFFLINE_SAVE_POST_COUNT)
-    var threads = 0
-    var images = 0
-    posts.forEachIndexed { index, post ->
-        progress(index, posts.size)
-        if (commentLoader != null && post.comments > 0) {
-            val thread = try {
-                commentLoader.synchronize(accountStableId, post.id, RedditCommentSort.BEST)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                null
-            }
-            if (thread is AuthenticatedRedditCommentResult.Loaded) threads += 1
-        }
-        if (includeNsfw || !post.nsfw) {
-            offlineImageUris(post, imageTargetWidthPx).forEach { uri ->
-                val saved = try {
-                    saveImage(uri)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    false
-                }
-                if (saved) images += 1
-            }
-        }
-    }
-    progress(posts.size, posts.size)
-    return OfflineSaveRun(posts = posts.size, threads = threads, images = images, feedFailed = false)
-}
 
 internal object OfflineSaveScheduler {
     fun enqueue(
@@ -160,6 +79,12 @@ internal object OfflineSaveScheduler {
     }
 }
 
+/**
+ * ISSUE265_SAVE_FOR_OFFLINE_V1: the feed shown, saved by hand now, with a notification.
+ * OFFLINENIGHT05_ONE_STORAGE_FOR_BOTH_SAVES_V1: into the same copy the nightly save uses (it wrote
+ * the reader's own stored feed, whose comments the next 200 opened threads pushed out). A feed
+ * saved only by hand is listed as that and runs out by the same "Keep for".
+ */
 internal class OfflineSaveWorker(
     appContext: Context,
     workerParameters: WorkerParameters,
@@ -167,51 +92,79 @@ internal class OfflineSaveWorker(
     override suspend fun doWork(): Result {
         val account = inputData.getString(INPUT_ACCOUNT)?.trim()?.takeIf(String::isNotEmpty)
             ?: return Result.success()
-        val target = AuthenticatedRedditFeedTarget(
+        val target = OfflineReadTarget(
             mainFeed = enumOrNull<RedditMainFeed>(inputData.getString(INPUT_FEED)) ?: return Result.success(),
             sort = enumOrNull<RedditFeedSort>(inputData.getString(INPUT_SORT)) ?: RedditFeedSort.BEST,
             timePeriod = enumOrNull<RedditListingTimePeriod>(inputData.getString(INPUT_TIME_PERIOD))
                 ?: RedditListingTimePeriod.ALL,
         )
+        val source = OfflineSource(
+            kind = OfflineSourceKind.MAIN_FEED,
+            id = requireNotNull(target.mainFeed).name,
+            postCount = OFFLINE_SAVE_POST_COUNT,
+            everyNight = false,
+        )
         val notifications = OfflineSaveNotifications(applicationContext)
         val runtime = runCatching { AuthApplicationRuntimeFactory.create(applicationContext) }.getOrNull()
-        val updater = runtime?.redditFeedUpdater
+        val reader = runtime?.offlineSourceReader
         if (
-            runtime == null || updater == null ||
+            runtime == null || reader == null ||
             inboxWorkerAccountSignedIn(runtime.accountSessionDirectory, account) != true
         ) {
             notifications.finished(null)
             return Result.success()
         }
-        val repository = createPersistentSubshellRepository(applicationContext)
-        val store = OfflineImageStore.forContext(applicationContext)
-        RemoteImageLoader.offlineImageStore = store
+        val copies = OfflineCopies.of(applicationContext)
+        RemoteImageLoader.offlineImageStore = copies.images
+        val store = OfflineChoicesStore(applicationContext)
+        val keep = store.readOrNull(account)?.keep ?: OfflineKeep.WEEK
+        var listed = false
         val run = notifications.clearedIfStopped {
-            runOfflineSave(
-            accountStableId = account,
-            target = target,
-            includeNsfw = inputData.getBoolean(INPUT_INCLUDE_NSFW, false),
-            feedUpdater = updater,
-            storedPosts = { key ->
-                when (
-                    val result = repository.posts(
-                        RepositoryPageRequest(limit = OFFLINE_SAVE_POST_COUNT, queryKey = key),
-                    )
-                ) {
-                    is RepositoryResult.Content -> result.value
-                    else -> emptyList()
-                }
-            },
-            commentLoader = runtime.redditCommentLoader,
-            saveImage = { uri -> RemoteImageLoader.saveForOffline(uri, store) },
-            progress = notifications::progress,
-            imageTargetWidthPx = feedImageTargetWidthPx(applicationContext.resources.displayMetrics),
+            saveOfflineSource(
+                accountStableId = account,
+                sourceKey = source.key,
+                target = target,
+                postCount = OFFLINE_SAVE_POST_COUNT,
+                keep = keep,
+                resume = null,
+                reader = reader,
+                copies = copies,
+                commentLoader = runtime.redditCommentLoader,
+                includeNsfw = inputData.getBoolean(INPUT_INCLUDE_NSFW, false),
+                saveImage = { uri -> RemoteImageLoader.saveForOffline(uri, copies.images) },
+                // Taken off the list while it runs: not put back by the next post.
+                wanted = {
+                    offlineAccountSignedIn(runtime.accountSessionDirectory, account) &&
+                        (!listed || store.readOrNull(account)?.source(source.key) != null)
+                },
+                checkpoint = { pending ->
+                    val _ = store.update(account) { choices ->
+                        (if (listed) choices else choices.withSource(source)).changing(source.key) { it.saved(pending, finished = false) }
+                    }
+                    listed = true
+                },
+                active = { offlineAccountActive(runtime.accountSessionDirectory, account) },
+                progress = notifications::progress,
             )
         }
-        notifications.finished(run)
+        if (run.posts > 0) {
+            val _ = store.update(account) { choices -> choices.changing(source.key) { it.saved(run) } }
+            OfflineNight.sync(applicationContext, account)
+        }
+        notifications.finished(
+            if (run.problem == OfflineProblem.SIGN_IN && run.posts == 0) {
+                null
+            } else {
+                OfflineSaveRun(run.posts, run.threads, run.images, feedFailed = run.posts == 0)
+            },
+        )
         return Result.success()
     }
 }
+
+/** [source] added when the list does not have it. */
+internal fun OfflineChoices.withSource(source: OfflineSource): OfflineChoices =
+    if (source(source.key) == null) copy(sources = sources + source) else this
 
 /** A progress notification while saving and one line when done; silent without permission. */
 internal class OfflineSaveNotifications(context: Context) {

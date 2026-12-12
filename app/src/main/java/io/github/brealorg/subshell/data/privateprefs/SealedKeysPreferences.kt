@@ -385,6 +385,9 @@ internal class SealedKeysPreferences(
         const val COMMUNITY_POST_SEEN_PREFERENCES_NAME = "subshell_community_posts"
         const val COMMUNITY_TOPICS_PREFERENCES_NAME = "subshell_community_topics"
 
+        /** OFFLINENIGHT02: the sources and choices of the offline copies, one sealed value per account. */
+        const val OFFLINE_CHOICES_PREFERENCES_NAME = "subshell_offline_choices"
+
         /**
          * Which keys of each file are about the reader, as key prefixes; a file not listed here has
          * none. SECHARDEN06: the prefixes are also the rules a file's sweep marker records.
@@ -403,6 +406,8 @@ internal class SealedKeysPreferences(
             // ISSUE318_A_COMMUNITY_IS_HIDDEN_BY_WHAT_IT_SAYS_IT_IS_V1: what the communities
             // in the reader's feeds say about themselves (which ones the reader saw).
             COMMUNITY_TOPICS_PREFERENCES_NAME to listOf("texts."),
+            // OFFLINENIGHT02_WHAT_IS_SAVED_IS_PRIVATE_V1: the communities and feeds an account saves.
+            OFFLINE_CHOICES_PREFERENCES_NAME to listOf("choices."),
         )
 
         private val SEALED_KEYS_BY_FILE: Map<String, (String) -> Boolean> =

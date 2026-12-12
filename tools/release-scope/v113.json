@@ -1,0 +1,106 @@
+{
+  "id": "v113",
+  "release": {
+    "versionCode": 272,
+    "versionName": "1.0.13",
+    "date": "2026-12-12",
+    "headline": "Subshell 1.0.13: a searchable saved library, follow a post, and feeds saved for offline reading",
+    "highlights": [
+      "Saved library: search everything you saved, sort it into folders, and filter by posts, comments or community. You › Library › Saved.",
+      "Saved items and folders can go into a backup (off by default, in Backup & restore). A restore never removes anything you saved.",
+      "Follow a post from its menu: a notification and an Activity row when new comments come in. Your list is under You › Library › Following.",
+      "Live, last in a thread's sort menu: new comments come in by themselves while you read.",
+      "Offline reading: pick up to 10 feeds and communities to save every night on Wi-Fi while charging, or save them now. Settings › Media & links.",
+      "Without a connection, Home, a community or a custom feed shows what was saved, with its comments and pictures.",
+      "Smaller fixes: a pinned text post in Grid no longer has its label over the text, and the Settings list is centred.",
+      "If something does not work for you, tell us on r/subshell or GitHub."
+    ],
+    "notes": [],
+    "releaseUrl": "https://github.com/brealorg/subshell/releases/tag/v1.0.13"
+  },
+  "media": [
+    {
+      "path": "site/assets/tour/saved-library.webp",
+      "alt": "The saved library searched for space, with folder, post and comment chips."
+    },
+    {
+      "path": "site/assets/tour/follow-post.webp",
+      "alt": "Following a post: new comments show in Inbox › Activity and as a notification."
+    },
+    {
+      "path": "site/assets/tour/live-comments.webp",
+      "alt": "A thread in Live, with the newest comment at the top."
+    },
+    {
+      "path": "site/assets/tour/offline-home.webp",
+      "alt": "Home without a connection, showing what was saved today."
+    }
+  ],
+  "below": [
+    {
+      "versionCode": 271,
+      "versionName": "1.0.12",
+      "date": "2026-12-07"
+    },
+    {
+      "versionCode": 270,
+      "versionName": "1.0.11",
+      "date": "2026-12-02"
+    },
+    {
+      "versionCode": 269,
+      "versionName": "1.0.10",
+      "date": "2026-11-30"
+    },
+    {
+      "versionCode": 268,
+      "versionName": "1.0.9",
+      "date": "2026-11-28"
+    },
+    {
+      "versionCode": 267,
+      "versionName": "1.0.8",
+      "date": "2026-11-28"
+    },
+    {
+      "versionCode": 266,
+      "versionName": "1.0.7",
+      "date": "2026-11-27"
+    },
+    {
+      "versionCode": 265,
+      "versionName": "1.0.6",
+      "date": "2026-11-21"
+    },
+    {
+      "versionCode": 264,
+      "versionName": "1.0.5",
+      "date": "2026-11-20"
+    },
+    {
+      "versionCode": 263,
+      "versionName": "1.0.4",
+      "date": "2026-11-17"
+    },
+    {
+      "versionCode": 262,
+      "versionName": "1.0.3",
+      "date": "2026-11-15"
+    },
+    {
+      "versionCode": 261,
+      "versionName": "1.0.2",
+      "date": "2026-11-12"
+    },
+    {
+      "versionCode": 260,
+      "versionName": "1.0.1",
+      "date": "2026-11-11"
+    },
+    {
+      "versionCode": 259,
+      "versionName": "1.0.0",
+      "date": "2026-11-10"
+    }
+  ]
+}

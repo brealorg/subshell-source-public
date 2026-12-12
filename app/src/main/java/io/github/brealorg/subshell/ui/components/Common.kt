@@ -1214,6 +1214,21 @@ fun PostCard(
                     )
                 }
 
+                // SAVEDLIBRARY01: only a saved post has folders.
+                if (state.activeAccountIsAuthenticated && state.effectivePostSaved(post)) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.saved_add_to_folder)) },
+                        onClick = {
+                            overflowExpanded = false
+                            state.savedFolderChoice =
+                                io.github.brealorg.subshell.data.account.RedditSavedHistoryUiItem.PostItem(
+                                    fullname = "t3_" + post.id.removePrefix("t3_"),
+                                    post = post,
+                                )
+                        },
+                    )
+                }
+
                 // ISSUE295_YOUR_POST_ACTIONS_IN_ONE_SHEET_V1 (owner: the ⋮ menu was
                 // too long): Edit, Manage and Delete are one entry opening a sheet.
                 if (
@@ -1513,7 +1528,8 @@ fun PostCard(
                                     )
                                 }
                                 Spacer(Modifier.width(5.dp))
-                                Text(
+                                // SAVEDLIBRARY02: an item from a backup has no age until Reddit is read.
+                                if (post.age.isNotBlank()) Text(
                                     text = "· ${shortAge(post.age)}",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,

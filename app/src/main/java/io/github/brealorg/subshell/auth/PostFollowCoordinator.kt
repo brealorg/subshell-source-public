@@ -27,6 +27,8 @@ internal class PostFollowCoordinator(
     private val writer: AuthenticatedPostFollowWriter?,
     private val clientMode: OAuthClientMode?,
     private val activeAccountStableId: () -> String?,
+    /** FOLLOWTHREAD01: Reddit took it; the list of followed posts on the phone follows. */
+    private val onSettled: suspend (PostFollowRequest) -> Unit = {},
 ) {
     private val mutationMutex = Mutex()
     private val mutableUiState = MutableStateFlow(PostFollowUiState())
@@ -90,6 +92,7 @@ internal class PostFollowCoordinator(
             when (result) {
                 is AuthenticatedPostFollowResult.Updated -> {
                     pendingRequest = null
+                    onSettled(result.request)
                     val nextRevision = mutableUiState.value.completionRevision + 1L
                     mutableUiState.value = PostFollowUiState(
                         phase = PostFollowPhase.SUCCEEDED,

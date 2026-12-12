@@ -279,6 +279,8 @@ class AuthApplicationRuntimeFactoryTest {
         "moderatorUserManagementClientMode=REDREADER_COMPATIBILITY",
         "modmailReadCapability=OwnerBoundAuthCommentWriteCapability",
         "modmailReadClientMode=REDREADER_COMPATIBILITY",
+        // OFFLINENIGHT02: reads a source for an offline copy and stores nothing.
+        "offlineSourceReader=RedditOfflineSourceReader",
         "onlineVisibilityService=ConfiguredRedditOnlineVisibilityService",
         "postDeleteAuthorizationCapability=OwnerBoundAuthCommentWriteCapability",
         "postDeleter=ConfiguredRedditPostDeleter",
@@ -339,6 +341,8 @@ class AuthApplicationRuntimeFactoryTest {
         "removalReasonCapability=OwnerBoundAuthCommentWriteCapability",
         "removalReasonClientMode=REDREADER_COMPATIBILITY",
         "removalReasonLoader=ConfiguredRedditRemovalReasonLoader",
+        // SAVEDLIBRARY01: the saved items and their folders, one store per process.
+        "savedLibrary=SavedLibraryStore",
         "textPostSubmitter=ConfiguredRedditTextPostSubmitter",
         "textPostWriteAuthorizationCapability=OwnerBoundAuthCommentWriteCapability",
         "textPostWriteClientMode=REDREADER_COMPATIBILITY",

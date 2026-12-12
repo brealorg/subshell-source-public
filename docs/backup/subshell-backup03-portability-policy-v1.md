@@ -422,6 +422,36 @@ Boundary and semantics:
 - the names are staged into the same `SharedPreferences.Editor.commit()` restore
   transaction as the other modules, and the live list changes only after that commit.
 
+## Schema-v12 saved library
+
+`SAVEDLIBRARY02_SAVED_LIBRARY_SCHEMA_V12_OPT_IN_V1`
+
+`SCHEMA_V12_STATUS=RESOLVED_SAVEDLIBRARY02`
+
+Schema v12 adds exactly one additional optional module:
+
+- `savedLibrary`, serialized as `{stableAccountId: {folders: [{id, name}], items: [{id, title,
+  community, author, link, folders?, nsfw?, deleted?}]}}`, newest save first.
+
+Boundary and semantics:
+
+- owner decision (2026-12-10): OPT_IN behind its own device-local switch, off by default. The text,
+  pictures and videos of what is saved are never in a backup;
+- capture covers the signed-in accounts whose library has been read. A library that is not read yet
+  is never written as an empty one: the automatic history keeps what its last backup held;
+- saves alone make at most one automatic backup a day, so that they do not push older states of the
+  settings out of the history; a manual or safety backup always holds the current library;
+- an absent module (a backup from schema v11 or older, or the switch off) leaves the library
+  unchanged; a present empty module removes every folder; a module that is not readable is corrupt
+  and leaves it unchanged;
+- a restore replaces the folders, and what is in them, of the listed accounts. It never removes a
+  saved item: what is saved is Reddit's to say. An item only the backup knows comes back with its
+  title and link, and Reddit's whole list is read again;
+- the library is its own sealed database, not `subshell_preferences`. It is written before the
+  settings commit and put back when that commit fails;
+- links are kept only when they are Reddit thread paths; folder names and IDs are bounded;
+- device sync does not cover the module.
+
 ## Non-goals
 
 BACKUP03A1 changes no payload schema, codec, restore transaction, SharedPreferences

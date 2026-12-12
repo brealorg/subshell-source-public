@@ -1,5 +1,12 @@
 package io.github.brealorg.subshell.ui.screens
 
+import io.github.brealorg.subshell.offline.withOfflineCopy
+import io.github.brealorg.subshell.ui.components.OfflineCopyRow
+import io.github.brealorg.subshell.ui.components.StartOfflineCopyAtTheTop
+import io.github.brealorg.subshell.ui.components.OfflineSavedCustomFeed
+import io.github.brealorg.subshell.ui.components.offlineCopyShownFor
+import io.github.brealorg.subshell.ui.components.offlineTimeLabel
+import io.github.brealorg.subshell.ui.components.rememberOfflineSavedCustomFeeds
 import io.github.brealorg.subshell.data.account.membershipFlowBusyFor
 import androidx.compose.ui.res.pluralStringResource
 import io.github.brealorg.subshell.R
@@ -2134,7 +2141,11 @@ internal fun CustomFeedsContent(
     // path being edited, not whether the list still has it; a feed gone from
     // a loaded list is reported and cannot be saved (it never becomes Create).
     val editingExistingFeed = editingFeedPath != null
+    val offlineSavedFeeds = if (authenticated) rememberOfflineSavedCustomFeeds(accountStableId) else emptyList()
+    // OFFLINENIGHT06_A_SAVED_CUSTOM_FEED_OPENS_WITHOUT_ITS_LIST_V1: with no list, a saved feed still opens.
     val selectedFeed = liveState.feeds.firstOrNull { feed -> feed.path == selectedFeedPath }
+        ?: offlineSavedFeeds.takeIf { liveState.feeds.isEmpty() }
+            ?.firstOrNull { saved -> saved.feed.path == selectedFeedPath }?.feed
     val deleteFeed = liveState.feeds.firstOrNull { feed -> feed.path == deleteFeedPath }
     val createBusy = liveState.createInProgress
     val manageBusy = liveState.manageInProgress
@@ -2450,19 +2461,32 @@ internal fun CustomFeedsContent(
                     contentAlignment = Alignment.Center,
                 ) { CircularProgressIndicator() }
             }
-            liveState.failureKind != null && liveState.feeds.isEmpty() -> item("custom-feeds-failed") {
-                EmptyCommunitySurface(
-                    title = stringResource(R.string.scr_couldn_t_load_custom_feeds),
-                    description = when {
-                        liveState.failureStatusCode != null ->
-                            stringResource(R.string.scr_custom_feeds_http, liveState.failureStatusCode)
-                        liveState.failureKind == CustomFeedFailureKind.PROTOCOL ->
-                            stringResource(R.string.all_reddit_returned_an_unexpected_response_pull_to)
-                        liveState.failureKind == CustomFeedFailureKind.SESSION ->
-                            stringResource(R.string.all_the_reddit_session_needs_attention_pull_to)
-                        else -> stringResource(R.string.all_pull_to_refresh_or_try_again)
-                    },
-                )
+            liveState.failureKind != null && liveState.feeds.isEmpty() -> {
+                item("custom-feeds-failed") {
+                    EmptyCommunitySurface(
+                        title = stringResource(R.string.scr_couldn_t_load_custom_feeds),
+                        description = when {
+                            liveState.failureStatusCode != null ->
+                                stringResource(R.string.scr_custom_feeds_http, liveState.failureStatusCode)
+                            liveState.failureKind == CustomFeedFailureKind.PROTOCOL ->
+                                stringResource(R.string.all_reddit_returned_an_unexpected_response_pull_to)
+                            liveState.failureKind == CustomFeedFailureKind.SESSION ->
+                                stringResource(R.string.all_the_reddit_session_needs_attention_pull_to)
+                            else -> stringResource(R.string.all_pull_to_refresh_or_try_again)
+                        },
+                    )
+                }
+                if (offlineSavedFeeds.isNotEmpty()) {
+                    item("custom-feeds-offline-title") {
+                        SectionTitle(
+                            title = stringResource(R.string.offline_saved_title),
+                            meta = pluralStringResource(R.plurals.custom_feeds_count, offlineSavedFeeds.size, offlineSavedFeeds.size),
+                        )
+                    }
+                    items(items = offlineSavedFeeds, key = { saved -> "offline:" + saved.feed.path }) { saved ->
+                        OfflineSavedCustomFeedRow(saved, onOpen = { selectedFeedPath = saved.feed.path })
+                    }
+                }
             }
             liveState.feeds.isEmpty() -> item("custom-feeds-empty") {
                 CustomFeedsEmptyState(title = stringResource(R.string.scr_no_custom_feeds_yet))
@@ -2781,8 +2805,14 @@ internal fun CustomFeedBrowser(
     // another feed, this one is loading: it showed "No posts in this feed" for a frame and laid out
     // a one-item list that put the saved scroll position back to the top.
     val ownPostsShown = postsState.matches(accountStableId, feed.path)
+    // OFFLINENIGHT04_A_FEED_WITHOUT_A_NETWORK_SHOWS_ITS_COPY_V1
+    val offlineCopy = offlineCopyShownFor(
+        remember(accountStableId, feed.path) {
+            io.github.brealorg.subshell.data.customFeedPostsQueryKey(accountStableId, feed.path)
+        },
+    )
     val activeState = if (ownPostsShown) {
-        postsState
+        remember(postsState, offlineCopy) { postsState.copy(posts = postsState.posts.withOfflineCopy(offlineCopy)) }
     } else {
         CustomFeedPostsUiState(accountStableId = accountStableId, feedPath = feed.path, loading = true)
     }
@@ -2836,8 +2866,10 @@ internal fun CustomFeedBrowser(
 
     // FEEDS01_CUSTOM_FEED_APPEND_FAILURE_V1: a failure while posts are shown
     // was invisible, and the scroll gate never re-requested the same cursor.
+    // OFFLINENIGHT07_THE_COPY_ROW_IS_THE_ONLY_WORD_ON_A_FAILED_REFRESH_V1: the row over the copy already
+    // says there is no connection; a refresh tray beside it said the same twice. Load-more failures still show.
     val degradedPostsPresentation = activeState.failureKind
-        ?.takeIf { activeState.posts.isNotEmpty() }
+        ?.takeIf { activeState.posts.isNotEmpty() && (offlineCopy == null || activeState.failedAppend) }
         ?.let { failureKind ->
             customFeedPostsErrorPresentation(
                 failureKind = failureKind,
@@ -2864,6 +2896,13 @@ internal fun CustomFeedBrowser(
     // FEEDS01_SEAMLESS_VIEWPORT_FILL_V1: filtered or short pages fill the
     // viewport by themselves, as on every other feed.
     var refreshGeneration by remember(accountStableId, feed.path) { mutableStateOf(0) }
+    StartOfflineCopyAtTheTop(
+        remember(accountStableId, feed.path) {
+            io.github.brealorg.subshell.data.customFeedPostsQueryKey(accountStableId, feed.path)
+        },
+        offlineCopy,
+        listState,
+    )
     ObserveLiveFeedAutoAppend(
         listState = listState,
         sessionKey = "custom-feed|$accountStableId|${feed.path}|generation=$refreshGeneration",
@@ -2945,17 +2984,20 @@ internal fun CustomFeedBrowser(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(
-                        text = buildString {
-                            append(pluralStringResource(R.plurals.communities_count, feed.subredditNames.size, feed.subredditNames.size))
-                            if (feed.visibility.isNotBlank()) {
-                                append(" · ")
-                                append(customFeedVisibilityText(feed.visibility))
-                            }
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    // OFFLINENIGHT06: a feed known only from its copy has no members or visibility to count.
+                    if (feed.visibility.isNotBlank() || feed.subredditNames.isNotEmpty()) {
+                        Text(
+                            text = buildString {
+                                append(pluralStringResource(R.plurals.communities_count, feed.subredditNames.size, feed.subredditNames.size))
+                                if (feed.visibility.isNotBlank()) {
+                                    append(" · ")
+                                    append(customFeedVisibilityText(feed.visibility))
+                                }
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
             HorizontalDivider()
@@ -2993,6 +3035,9 @@ internal fun CustomFeedBrowser(
                 loadNextToken = activeState.nextCursor,
                 onLoadNext = onAppend,
             ) {
+                if (offlineCopy != null) {
+                    item("custom-feed-offline-copy") { OfflineCopyRow(offlineCopy) }
+                }
                 if (filteredSummaryVisible) {
                     item("custom-feed-filtered-summary") {
                         FilteredPostsSummaryRow(
@@ -3048,6 +3093,35 @@ internal fun CustomFeedBrowser(
                     }
                 }
             }
+        }
+    }
+}
+
+/** OFFLINENIGHT06: a custom feed known only from its offline copy: its name and when it was saved. */
+@Composable
+private fun OfflineSavedCustomFeedRow(saved: OfflineSavedCustomFeed, onOpen: () -> Unit) {
+    val savedAt = offlineTimeLabel(LocalContext.current, saved.savedAtEpochMillis)
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onOpen,
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                saved.feed.displayName,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                stringResource(R.string.offline_copy_saved, savedAt),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

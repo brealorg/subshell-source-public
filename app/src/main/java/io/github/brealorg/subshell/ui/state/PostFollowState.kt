@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.brealorg.subshell.communityposts.FollowedPost
 import io.github.brealorg.subshell.data.account.PostFollowPhase
 import io.github.brealorg.subshell.data.account.PostFollowRequest
 import io.github.brealorg.subshell.data.account.PostFollowUiState
@@ -42,13 +43,20 @@ internal class PostFollowState(
         mutableStateMapOf<String, Boolean>()
     private var authenticatedPostFollowInFlight by
         mutableStateOf<String?>(null)
+    private var followedPostsAccount: String? = null
+
+    /** FOLLOWTHREAD01_A_FOLLOWED_POST_IS_KEPT_ON_THE_PHONE_V1: what FollowedPostStore holds. */
+    var followedPosts by mutableStateOf<List<FollowedPost>>(emptyList())
+        private set
     private var requestAuthenticatedPostFollow:
         (PostFollowRequest) -> Unit = {}
 
-    fun postFollowControlEnabled(post: Post): Boolean {
+    fun postFollowControlEnabled(post: Post): Boolean = postFollowControlEnabled(post.id)
+
+    fun postFollowControlEnabled(postId: String): Boolean {
         if (!activeAccountIsAuthenticated) return false
         val postFullname = runCatching {
-            normalizePostFollowFullname(post.id)
+            normalizePostFollowFullname(postId)
         }.getOrNull() ?: return false
         return postFollowTargetControlEnabled(
             activeAccountIsAuthenticated = activeAccountIsAuthenticated,
@@ -68,15 +76,41 @@ internal class PostFollowState(
         val postFullname = runCatching {
             normalizePostFollowFullname(post.id)
         }.getOrNull() ?: return null
-        return authenticatedPostFollowOverrides[postFullname]
+        return knownFollowed(postFullname)
+    }
+
+    private fun knownFollowed(postFullname: String): Boolean? =
+        authenticatedPostFollowOverrides[postFullname]
+            ?: true.takeIf {
+                followedPostsAccount == activeAccountId && followedPosts.any { "t3_" + it.postId == postFullname }
+            }
+
+    /**
+     * The stored list, read again after every change. A post that left it ("Stop following" in its
+     * notification) is no longer shown as followed, unless a write of the reader's is on its way.
+     */
+    fun noteFollowedPosts(accountStableId: String, posts: List<FollowedPost>) {
+        if (accountStableId != activeAccountId) return
+        if (followedPostsAccount == accountStableId) {
+            (followedPosts.map { "t3_" + it.postId } - posts.map { "t3_" + it.postId }.toSet())
+                .filter { it != authenticatedPostFollowInFlight && authenticatedPostFollowOverrides[it] == true }
+                .forEach { authenticatedPostFollowOverrides[it] = false }
+        }
+        followedPostsAccount = accountStableId
+        followedPosts = posts
+    }
+
+    fun unfollowPost(postId: String) {
+        val postFullname = runCatching { normalizePostFollowFullname(postId) }.getOrNull() ?: return
+        if (knownFollowed(postFullname) == true) toggle(postFullname)
     }
 
     fun togglePostFollow(post: Post) {
-        if (!activeAccountIsAuthenticated) return
+        toggle(runCatching { normalizePostFollowFullname(post.id) }.getOrNull() ?: return)
+    }
 
-        val postFullname = runCatching {
-            normalizePostFollowFullname(post.id)
-        }.getOrNull() ?: return
+    private fun toggle(postFullname: String) {
+        if (!activeAccountIsAuthenticated) return
 
         val currentInFlight = authenticatedPostFollowInFlight
         if (
@@ -87,7 +121,7 @@ internal class PostFollowState(
         }
 
         val targetFollowed =
-            postFollowDesiredState(effectivePostFollowed(post))
+            postFollowDesiredState(knownFollowed(postFullname))
 
         if (currentInFlight == postFullname) {
             authenticatedPostFollowOverrides[postFullname] =
@@ -251,5 +285,7 @@ internal class PostFollowState(
         authenticatedPostFollowRollback.clear()
         authenticatedPostFollowQueuedDesired.clear()
         authenticatedPostFollowInFlight = null
+        followedPostsAccount = null
+        followedPosts = emptyList()
     }
 }

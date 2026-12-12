@@ -52,7 +52,7 @@ class SubshellCacheMigrationInstrumentedTest {
     }
 
     @Test
-    fun migrationsOneToSixCreateMetadataSubscriptionDiscoveryAndInboxTables() {
+    fun migrationsOneToSevenCreateEveryTableUpToTheOfflineKeptPosts() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.deleteDatabase(DATABASE_NAME)
 
@@ -107,7 +107,10 @@ class SubshellCacheMigrationInstrumentedTest {
         assertTrue("cached_live_inbox_seen" in tables)
         assertTrue("cached_comments" in tables)
         assertTrue("cached_profile_comments" in tables)
-        assertEquals(6, sqlite.version)
+        // INSTRUMENTED03_THE_MIGRATION_TEST_FOLLOWS_THE_SCHEMA_V1: OFFLINENIGHT01's
+        // Migration6To7 added the kept posts; this test asserted 6 until 1.0.13's smoke.
+        assertTrue("offline_kept_posts" in tables)
+        assertEquals(7, sqlite.version)
 
         database.close()
         context.deleteDatabase(DATABASE_NAME)

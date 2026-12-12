@@ -9,6 +9,8 @@ import androidx.work.BackoffPolicy
 import androidx.work.CoroutineWorker
 import androidx.work.Data
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequest
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -71,6 +73,24 @@ internal object CommunityPostCheckScheduler {
         val scheduled = scheduledAccountPreferences(context).getString(SCHEDULED_ACCOUNT_KEY, null)
         if (scheduled != null && scheduled != communityAccountKey(accountStableId.trim())) return
         cancel(context)
+    }
+
+    /**
+     * FOLLOWTHREAD01_A_FOLLOW_IS_CHECKED_AT_ONCE_V1: the silent first read of a post just followed
+     * (what comes after it is new), and the one write a "Stop following" in a notification waits for.
+     */
+    fun runFollowedPostsNow(context: Context, accountStableId: String) {
+        val request = OneTimeWorkRequestBuilder<CommunityPostCheckWorker>()
+            .setConstraints(inboxBackgroundSyncConstraints())
+            .setInputData(
+                Data.Builder()
+                    .putString(COMMUNITY_POST_CHECK_ACCOUNT_INPUT, accountStableId.trim())
+                    .putBoolean(FOLLOWED_POSTS_ONLY_INPUT, true)
+                    .build(),
+            )
+            .build()
+        WorkManager.getInstance(context.applicationContext)
+            .enqueueUniqueWork(FOLLOWED_POSTS_NOW_UNIQUE_WORK, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }
 
     private fun scheduledAccountPreferences(context: Context) =
@@ -158,8 +178,11 @@ internal class CommunityPostCheckWorker(
         val activityGeneration = CommunityActivityStore.accountGeneration(account)
         // NOTIFAUDIT01_AN_UNREADABLE_WATCH_LIST_IS_NOT_AN_EMPTY_ONE_V1: an unreadable list keeps
         // the schedule; the next run reads it again.
+        // FOLLOWTHREAD01: the same for the posts the account follows.
         val watched = readWatchedCommunityNames(applicationContext, account) ?: return Result.success()
-        if (watched.isEmpty()) {
+        val followedStore = FollowedPostStore(applicationContext)
+        val followed = followedStore.readOrNull(account) ?: return Result.success()
+        if (watched.isEmpty() && followed.none { it.checked || it.unfollowPending }) {
             CommunityPostCheckScheduler.cancelIfStillFor(applicationContext, account)
             return Result.success()
         }
@@ -194,6 +217,10 @@ internal class CommunityPostCheckWorker(
             }
         }
         val activity = CommunityActivityStore(applicationContext)
+        sendPendingUnfollows(runtime.postFollowWriter, followedStore, account) { diagnostics.recordSafely(it) }
+        val followedRun = checkFollowedPosts(runtime, account, ownUsername, watched, activityGeneration, now) { diagnostics.recordSafely(it) }
+        Log.d(COMMUNITY_POST_CHECK_LOG_TAG, "checked followed=${followed.size} found=${followedRun.found} posted=${followedRun.posted}")
+        if (inputData.getBoolean(FOLLOWED_POSTS_ONLY_INPUT, false)) return Result.success()
         val mentionCheckNotifies = inboxNotificationsEnabled(applicationContext) && postMentionsEnabled(applicationContext)
         val run = runCommunityPostCheck(
             accountStableId = account,
@@ -218,7 +245,7 @@ internal class CommunityPostCheckWorker(
             },
         )
         Log.d(COMMUNITY_POST_CHECK_LOG_TAG, "checked communities=${watched.size} posted=${run.posted}")
-        return if (backgroundSyncRetries(run.transientNetworkFailure, runAttemptCount)) Result.retry() else Result.success()
+        return if (backgroundSyncRetries(run.transientNetworkFailure || followedRun.transientNetworkFailure, runAttemptCount)) Result.retry() else Result.success()
     }
 
     private fun DiagnosticEventStore.recordSafely(details: FailureDetails) {
@@ -310,9 +337,18 @@ internal fun newCommentNotificationsEnabled(context: Context): Boolean =
             .getBoolean(SubshellSettings.NOTIFY_NEW_COMMENTS, false)
     }.getOrDefault(false)
 
+/** FOLLOWTHREAD01_POSTS_YOU_FOLLOW_NOTIFY_V1: the type's switch; on by default (owner). */
+internal fun followedPostNotificationsEnabled(context: Context): Boolean =
+    runCatching {
+        context.getSharedPreferences(COMMUNITY_POST_WATCH_PREFERENCES, Context.MODE_PRIVATE)
+            .getBoolean(SubshellSettings.NOTIFY_FOLLOWED_POSTS, true)
+    }.getOrDefault(false)
+
 // The scope names the community subsystem, never a community (DIAG04 action token).
 internal const val COMMUNITY_POST_CHECK_SCOPE = "community_posts_background_check"
 private const val COMMUNITY_POST_CHECK_ACCOUNT_INPUT = "account_stable_id"
+private const val FOLLOWED_POSTS_ONLY_INPUT = "followed_posts_only"
+private const val FOLLOWED_POSTS_NOW_UNIQUE_WORK = "subshell-followed-posts-now"
 private const val COMMUNITY_POST_CHECK_TAG = "subshell-community-post-check"
 internal const val COMMUNITY_POST_CHECK_UNIQUE_WORK = "subshell-community-post-check-active-account"
 private const val COMMUNITY_POST_CHECK_LOG_TAG = "SubshellCommunityPosts"

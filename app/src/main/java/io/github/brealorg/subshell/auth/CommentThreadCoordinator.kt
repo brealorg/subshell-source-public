@@ -119,6 +119,47 @@ internal class CommentThreadCoordinator(
         }
     }
 
+    /**
+     * OFFLINENIGHT04_THE_SAVED_COMMENTS_OPEN_IN_ANY_SORT_V1: an offline copy keeps the thread sorted
+     * by Best. When Reddit cannot be reached and nothing is stored for the sort the reader uses, the
+     * saved thread is shown in its place; the failure is still said.
+     */
+    private suspend fun showSavedThreadWhenUnreachable(
+        loader: AuthenticatedRedditCommentLoader,
+        accountStableId: String,
+        postId: String,
+        sort: RedditCommentSort,
+        refreshed: AuthenticatedRedditCommentResult,
+    ) {
+        if (sort == RedditCommentSort.BEST || !refreshed.isUnreachable()) return
+        val shown = _redditCommentsUiState.value
+        if (!shown.matches(accountStableId, postId, sort) || shown.comments.isNotEmpty()) return
+        val saved = try {
+            loader.cached(accountStableId, postId, RedditCommentSort.BEST)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return
+        }
+        val comments = (saved as? AuthenticatedRedditCommentResult.Loaded)?.comments.orEmpty()
+        val current = _redditCommentsUiState.value
+        if (comments.isEmpty() || !current.matches(accountStableId, postId, sort) || current.comments.isNotEmpty()) return
+        _redditCommentsUiState.value = current.copy(
+            comments = comments,
+            fromCache = true,
+            fullDiscussionLoaded = true,
+            contentRevision = current.contentRevision + 1L,
+        )
+    }
+
+    private fun AuthenticatedRedditCommentResult.isUnreachable(): Boolean =
+        this is AuthenticatedRedditCommentResult.Failed &&
+            (
+                kind == AuthenticatedRedditCommentFailureKind.TRANSPORT ||
+                    // An expired token is refreshed first; without a network that is what fails.
+                    (kind == AuthenticatedRedditCommentFailureKind.SESSION && retryable)
+            )
+
     /** ViewModel.onCleared: stop in-flight thread loads. */
     fun cancelPending() {
         redditCommentJob?.cancel()
@@ -204,6 +245,7 @@ internal class CommentThreadCoordinator(
                     details = storageFailureDetails(),
                 )
             }
+            showSavedThreadWhenUnreachable(loader, accountStableId, postId, sort, refreshed)
             if (!_redditCommentsUiState.value.matches(accountStableId, postId, sort)) {
                 return@launch
             }

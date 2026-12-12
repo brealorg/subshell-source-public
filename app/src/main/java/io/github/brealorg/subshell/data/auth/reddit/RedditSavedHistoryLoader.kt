@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.data.auth.reddit
 
+import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.RepositoryLoadOperation
 import io.github.brealorg.subshell.data.RepositoryPageRequest
 import io.github.brealorg.subshell.data.auth.AuthProfileHistoryCapability
@@ -20,8 +21,18 @@ import io.github.brealorg.subshell.data.network.NetworkResult
 import io.github.brealorg.subshell.data.network.SubshellHttpClient
 import io.github.brealorg.subshell.data.network.SubshellNetworkJson
 import io.github.brealorg.subshell.data.network.reddit.RedditAccountHistoryNetworkDataSource
+import io.github.brealorg.subshell.data.network.reddit.RedditListingNetworkDataSource
+import io.github.brealorg.subshell.data.network.reddit.RedditSavedHistoryItem
+import io.github.brealorg.subshell.data.network.reddit.readSavedItemAnswer
 import io.github.brealorg.subshell.data.normalizeRedditUsername
 import io.github.brealorg.subshell.data.redditMixedSavedHistoryQueryKey
+import io.github.brealorg.subshell.data.savedlibrary.SavedItemAnswer
+import io.github.brealorg.subshell.data.savedlibrary.SavedLibraryEntry
+import io.github.brealorg.subshell.data.savedlibrary.SavedLibraryStore
+import io.github.brealorg.subshell.data.savedlibrary.toAskAbout
+import io.github.brealorg.subshell.data.savedlibrary.withPage
+import io.github.brealorg.subshell.data.savedlibrary.withWholeList
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -35,8 +46,11 @@ internal class RedditSavedHistoryLoader(
     private val cacheStore: RedditSavedHistoryCacheStore,
     private val capability: AuthProfileHistoryCapability,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val library: SavedLibraryStore? = null,
+    private val nowEpochMillis: () -> Long = System::currentTimeMillis,
 ) : AuthenticatedRedditSavedHistoryLoader {
     private val loadMutex = Mutex()
+    private val wholeListMutex = Mutex()
 
     override suspend fun cached(
         accountStableId: String,
@@ -138,6 +152,81 @@ internal class RedditSavedHistoryLoader(
         }
     }
 
+    override suspend fun readWholeListIfDue(
+        accountStableId: String,
+        username: String,
+    ): Boolean = withContext(ioDispatcher) {
+        val store = library ?: return@withContext false
+        val (account, name) = normalizedIdentity(accountStableId, username) ?: return@withContext false
+        if (!wholeListMutex.tryLock()) return@withContext false
+        try {
+            val startedAt = store.generation(account)
+            // SAVEDLIBRARYREVIEW01_AN_ITEM_UNSAVED_DURING_A_READ_STAYS_OUT_V1
+            val mark = store.readMark()
+            val last = store.load(account).lastWalkEpochMillis
+            val now = nowEpochMillis()
+            if (last != null && now - last in 0 until SAVED_WHOLE_LIST_INTERVAL_MILLIS) return@withContext false
+            val queryKey = redditMixedSavedHistoryQueryKey(accountStableId = account, username = name)
+            val listed = mutableListOf<RedditSavedHistoryItem>()
+            val asked = hashSetOf<String>()
+            var after: String? = null
+            do {
+                // Asked again for each page: a long list can outlive the token it started with.
+                val session = (capability.ensureAuthorized(account) as? AuthSessionResult.Authenticated)?.session
+                    ?: return@withContext false
+                val page = (
+                    source(session.tokens.accessToken).saved(
+                        username = name,
+                        request = RepositoryPageRequest(
+                            cursor = after,
+                            limit = RedditListingNetworkDataSource.REDDIT_MAX_LISTING_LIMIT,
+                            queryKey = queryKey,
+                            operation = if (after == null) RepositoryLoadOperation.REFRESH else RepositoryLoadOperation.APPEND,
+                        ),
+                    ) as? NetworkResult.Success
+                    )?.value ?: return@withContext false
+                // SAVEDAUDIT01: the item a page was asked for after was unsaved meanwhile, and Reddit
+                // answers with an empty last page. That is not the list's end.
+                if (after != null && page.items.isEmpty()) return@withContext false
+                // Searchable as it arrives; only the whole list may take anything away.
+                val cameAfter = after
+                store.change(account, startedAt) { library ->
+                    val unsaved = store.unsavedSince(account, mark)
+                    library.withPage(page.items.filterNot { it.fullname in unsaved }, cameAfter)
+                } ?: return@withContext false
+                listed += page.items
+                after = page.nextCursor
+                // A cursor given twice would never end; what was read is then not the whole list.
+                if (after != null && !asked.add(after)) return@withContext false
+            } while (after != null)
+            val answers = askAbout(account, store.load(account).toAskAbout(listed).take(SAVED_MISSING_ITEMS_ASKED))
+            store.change(account, startedAt) { library ->
+                val unsaved = store.unsavedSince(account, mark)
+                library.withWholeList(listed.filterNot { it.fullname in unsaved }, now, answers)
+            } != null
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        } finally {
+            wholeListMutex.unlock()
+        }
+    }
+
+    /** One small thread read each, in turn; the first that gets no answer ends it until the next whole read. */
+    private suspend fun askAbout(account: String, entries: List<SavedLibraryEntry>): Map<String, SavedItemAnswer> {
+        val answers = HashMap<String, SavedItemAnswer>()
+        entries.forEach { entry ->
+            val session = (capability.ensureAuthorized(account) as? AuthSessionResult.Authenticated)?.session ?: return answers
+            val (postId, comment) = when (val item = entry.item) {
+                is RedditSavedHistoryItem.PostItem -> item.post.id to null
+                is RedditSavedHistoryItem.CommentItem -> item.comment.postId to entry.fullname
+            }
+            answers[entry.fullname] = httpClient(session.tokens.accessToken).readSavedItemAnswer(postId, comment) ?: return answers
+        }
+        return answers
+    }
+
     private suspend fun load(
         accountStableId: String,
         username: String,
@@ -177,6 +266,8 @@ internal class RedditSavedHistoryLoader(
             )
         }
 
+        val libraryGeneration = library?.generation(account)
+        val libraryMark = library?.readMark()
         val operation = if (after == null) {
             RepositoryLoadOperation.REFRESH
         } else {
@@ -194,6 +285,7 @@ internal class RedditSavedHistoryLoader(
 
         return when (result) {
             is NetworkResult.Success -> {
+                var pageItems = result.value.items
                 val stored = try {
                     if (after == null) {
                         cacheStore.refresh(
@@ -208,6 +300,7 @@ internal class RedditSavedHistoryLoader(
                         } else {
                             result.value
                         }
+                        pageItems = page.items
                         cacheStore.append(
                             queryKey = queryKey,
                             expectedCursor = after,
@@ -231,6 +324,13 @@ internal class RedditSavedHistoryLoader(
                         kind = AuthenticatedRedditSavedHistoryFailureKind.STORAGE,
                         retryable = true,
                     )
+                }
+                // The list is shown whether or not the library could take the page.
+                bestEffort {
+                    library?.change(account, libraryGeneration) { known ->
+                        val unsaved = libraryMark?.let { library.unsavedSince(account, it) }.orEmpty()
+                        known.withPage(pageItems.filterNot { it.fullname in unsaved }, after)
+                    }
                 }
                 AuthenticatedRedditSavedHistoryResult.Loaded(
                     snapshot = AuthenticatedRedditSavedHistorySnapshot(
@@ -263,14 +363,15 @@ internal class RedditSavedHistoryLoader(
     private fun source(
         accessToken: String,
     ): RedditAccountHistoryNetworkDataSource =
-        RedditAccountHistoryNetworkDataSource(
-            SubshellHttpClient(
-                callFactory = callFactory,
-                endpoint = endpoint,
-                json = SubshellNetworkJson.providerJson,
-                userAgent = userAgent,
-                bearerTokenProvider = capability.bearerTokenProvider(accessToken),
-            ),
+        RedditAccountHistoryNetworkDataSource(httpClient(accessToken))
+
+    private fun httpClient(accessToken: String): SubshellHttpClient =
+        SubshellHttpClient(
+            callFactory = callFactory,
+            endpoint = endpoint,
+            json = SubshellNetworkJson.providerJson,
+            userAgent = userAgent,
+            bearerTokenProvider = capability.bearerTokenProvider(accessToken),
         )
 
     private fun normalizedIdentity(
@@ -314,5 +415,10 @@ private fun OAuthEndpointResult<*>.savedHistoryRetryable(): Boolean = when (this
 }
 
 internal const val SAVED_HISTORY_PAGE_SIZE = 25
+
+internal const val SAVED_WHOLE_LIST_INTERVAL_MILLIS = 24L * 60 * 60 * 1_000
+
+/** Requests one whole read may spend on items Reddit's list left out; the rest wait for the next. */
+internal const val SAVED_MISSING_ITEMS_ASKED = 50
 
 private const val SAVED_HISTORY_GONE_CURSOR_TRIES = 3

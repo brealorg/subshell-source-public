@@ -2,6 +2,9 @@ package io.github.brealorg.subshell.data.network.reddit
 
 import io.github.brealorg.subshell.data.auth.normalizeRedditPostFullname
 import io.github.brealorg.subshell.data.network.JsonGetRequest
+import io.github.brealorg.subshell.data.network.NetworkResult
+import io.github.brealorg.subshell.data.network.SubshellHttpClient
+import io.github.brealorg.subshell.data.savedlibrary.SavedItemAnswer
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.descriptors.SerialDescriptor
@@ -9,6 +12,9 @@ import kotlinx.serialization.descriptors.buildClassSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 // ISSUE281_READS_AVOID_API_INFO_V1 (#281, 2026-10-30): Reddit answers
 // /api/info (and /by_id) with a 403 "blocked by network security" page for
@@ -109,4 +115,44 @@ internal suspend fun io.github.brealorg.subshell.data.network.SubshellHttpClient
         flairText = text("link_flair_text"),
         linkUrl = if (flag("is_self") == false) text("url") else null,
     )
+}
+
+/**
+ * SAVEDLIBRARY01_A_MISSING_ITEM_IS_NOT_PROOF_V1: whether one post, or the comment [commentFullname]
+ * in it, is still saved, read from its thread. Null: no answer now.
+ */
+internal suspend fun SubshellHttpClient.readSavedItemAnswer(
+    postId: String,
+    commentFullname: String?,
+): SavedItemAnswer? {
+    val request = try {
+        if (commentFullname == null) redditPostReadRequest(postId) else redditCommentReadRequest(postId, commentFullname)
+    } catch (_: IllegalArgumentException) {
+        return null
+    }
+    val listing = if (commentFullname == null) REDDIT_THREAD_POST_LISTING else REDDIT_THREAD_COMMENT_LISTING
+    val data = when (
+        val result = getJson(request, redditThreadListing(JsonElement.serializer(), listing))
+    ) {
+        is NetworkResult.Success -> result.value
+        is NetworkResult.HttpFailure ->
+            return SavedItemAnswer.NOT_SHOWN
+                .takeIf { result.statusCode == 403 || result.statusCode == 404 }
+        else -> return null
+    }
+    val target = (commentFullname ?: normalizeRedditPostFullname(postId)).trim().lowercase()
+    val children = ((data as? JsonObject)?.get("data") as? JsonObject)
+        ?.get("children") as? JsonArray ?: return null
+    val thing = children
+        .mapNotNull { child -> (child as? JsonObject)?.get("data") as? JsonObject }
+        .singleOrNull { (it["name"] as? JsonPrimitive)?.content?.trim()?.lowercase() == target }
+        ?: return null
+    fun text(key: String) = (thing[key] as? JsonPrimitive)?.content?.trim()
+    return when {
+        text("saved") == "false" -> SavedItemAnswer.UNSAVED
+        text("saved") != "true" -> null
+        text("author") == "[deleted]" && text(if (commentFullname == null) "selftext" else "body") == "[deleted]" ->
+            SavedItemAnswer.DELETED
+        else -> SavedItemAnswer.SAVED
+    }
 }
