@@ -39,6 +39,11 @@ class SubshellApplication : Application(), Configuration.Provider {
             isDaemon = true
             start()
         }
+        // INBOXCHANNELS01_AN_UPDATE_MOVES_THE_CHANNELS_AT_THE_FIRST_START_V1
+        Thread({ bestEffort { io.github.brealorg.subshell.inbox.InboxNotificationChannels.moveFromTheSharedChannel(application) } }, "inbox-channels").apply {
+            isDaemon = true
+            start()
+        }
     }
 
     // ISSUE314_IMAGE_MEMORY_IS_RELEASED_ON_TRIM_V1

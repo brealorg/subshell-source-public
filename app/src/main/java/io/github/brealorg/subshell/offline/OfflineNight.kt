@@ -12,6 +12,7 @@ import androidx.work.Data
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.BackoffPolicy
 import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
@@ -74,6 +75,9 @@ internal object OfflineNight {
         val requests: List<OneTimeWorkRequest> = sources.map { source ->
             OneTimeWorkRequestBuilder<OfflineSourceWorker>()
                 .setConstraints(offlineSaveConstraints(atOnce))
+                // REFINE01_A_REFUSED_SAVE_TRIES_AGAIN_AFTER_THE_RATE_WINDOW_V1: WorkManager's 30 s default
+                // retried inside Reddit's 600 s rate window three times and gave up until the next night.
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, OFFLINE_SAVE_BACKOFF_MINUTES, TimeUnit.MINUTES)
                 .setInputData(
                     Data.Builder()
                         .putString(INPUT_ACCOUNT, accountStableId)
@@ -281,6 +285,9 @@ private fun nsfwPostsShown(context: Context): Boolean =
 // The scope names the subsystem only (DIAG04 action token).
 private const val OFFLINE_SAVE_SCOPE = "offline_background_save"
 private const val OFFLINE_SAVE_RETRIES = 3
+
+/** Longer than Reddit's 600 s rate window: 10, 20 and 40 minutes. */
+internal const val OFFLINE_SAVE_BACKOFF_MINUTES = 10L
 private const val INPUT_ACCOUNT = "account"
 private const val INPUT_SOURCE = "source"
 internal const val OFFLINE_NIGHT_WORK = "subshell-offline-night"

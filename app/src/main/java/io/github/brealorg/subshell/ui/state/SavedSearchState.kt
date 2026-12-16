@@ -34,17 +34,23 @@ internal class SavedSearchState(
         return saved.any { it.identityKey() == key }
     }
 
-    /** Puts [search] first (moving it if it is already saved). */
-    fun save(search: SavedSearch) {
-        if (!available) return
-        val normalized = normalizedSavedSearchOrNull(search) ?: return
+    /**
+     * Puts [search] first (moving it if it is already saved). Returns the oldest search the
+     * limit pushed out, if any: REFINE01_A_FULL_LIST_SAYS_WHICH_SEARCH_WENT_V1 (it went silently).
+     */
+    fun save(search: SavedSearch): SavedSearch? {
+        if (!available) return null
+        val normalized = normalizedSavedSearchOrNull(search) ?: return null
+        val before = searches.toList()
         val updated = normalizeSavedSearches(
-            listOf(normalized) + searches.filterNot { it.identityKey() == normalized.identityKey() },
+            listOf(normalized) + before.filterNot { it.identityKey() == normalized.identityKey() },
         )
-        if (updated == searches.toList()) return
+        if (updated == before) return null
         searches.clear()
         searches.addAll(updated)
         persistSavedSearches(activeAccountIdProvider(), updated)
+        val kept = updated.map { it.identityKey() }.toSet()
+        return before.lastOrNull { it.identityKey() !in kept }
     }
 
     fun remove(search: SavedSearch) {

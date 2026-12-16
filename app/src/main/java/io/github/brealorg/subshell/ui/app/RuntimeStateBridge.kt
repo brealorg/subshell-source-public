@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import io.github.brealorg.subshell.BuildConfig
 import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.RedditAccountHistoryKind
+import io.github.brealorg.subshell.data.RedditProfilePostsOrder
 import io.github.brealorg.subshell.data.account.AccountSessionDirectory
 import io.github.brealorg.subshell.data.account.CommentWritePhase
 import io.github.brealorg.subshell.data.account.CommentWriteUiState
@@ -74,7 +75,7 @@ internal fun RuntimeStateBridge(
     accountConnect: AccountConnectEntryPoints,
     redditFeed: FeedEntryPoints,
     redditAccountHistoryState: RedditAccountHistoryUiState,
-    onRefreshRedditAccountHistory: (String, String, RedditAccountHistoryKind) -> Unit,
+    onRefreshRedditAccountHistory: (String, String, RedditAccountHistoryKind, RedditProfilePostsOrder) -> Unit,
     onResolveRedditProfileCommentTarget: (String, String, String, (Post?) -> Unit) -> Unit,
     redditUserFlairState: UserFlairUiState,
     onLoadRedditUserFlair: (String, String, Boolean) -> Unit,
@@ -122,6 +123,14 @@ internal fun RuntimeStateBridge(
     val onModeratorUserManagementAccountChanged = moderatorTools.onModeratorUserManagementAccountChanged
     val accountSessionDirectory = accountConnect.accountSessionDirectory
     val connectAccountState = accountConnect.connectAccountState
+    // REFINE03_A_WATCHED_COMMUNITY_IS_TURNED_OFF_FROM_ITS_NOTIFICATION_V1: a notification's
+    // "Turn off for r/x" wrote the stored list; the list in memory follows it, so the next change
+    // made in the app does not write the community back.
+    LaunchedEffect(state) {
+        io.github.brealorg.subshell.communityposts.WatchedCommunityChanges.revision.collect { revision ->
+            if (revision > 0L) state.reloadWatchedCommunities()
+        }
+    }
     // USERFLAIR01A1_SHARED_SUBSHELLSTATE_RUNTIME_BRIDGE_V1
     LaunchedEffect(
         onLoadRedditUserFlair,
@@ -257,6 +266,7 @@ internal fun RuntimeStateBridge(
             state.activeAccountId,
             target.username,
             RedditAccountHistoryKind.COMMENTS,
+            RedditProfilePostsOrder.DEFAULT,
         )
         val resolvedPost = CompletableDeferred<Post?>()
         onResolveRedditProfileCommentTarget(

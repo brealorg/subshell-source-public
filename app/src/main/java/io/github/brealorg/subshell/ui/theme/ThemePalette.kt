@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import io.github.brealorg.subshell.R
+import io.github.brealorg.subshell.colorutil.dynamiccolor.ColorSpec.SpecVersion
 import io.github.brealorg.subshell.colorutil.dynamiccolor.DynamicColor
 import io.github.brealorg.subshell.colorutil.dynamiccolor.DynamicScheme
 import io.github.brealorg.subshell.colorutil.dynamiccolor.MaterialDynamicColors
@@ -43,13 +44,18 @@ enum class ThemeColour(val seed: Long, @StringRes val labelRes: Int) {
     YELLOW(0xFFFDD835, R.string.theme_colour_yellow),
 }
 
-/** ISSUE317_A_BASIC_COLOUR_COMES_IN_FIVE_STYLES_V1: the Pixel's styles, Tonal Spot first. */
-enum class ThemeStyle(@StringRes val labelRes: Int) {
-    TONAL_SPOT(R.string.theme_style_tonal_spot),
-    NEUTRAL(R.string.theme_style_neutral),
-    VIBRANT(R.string.theme_style_vibrant),
-    EXPRESSIVE(R.string.theme_style_expressive),
-    MONOCHROME(R.string.theme_style_monochrome),
+/**
+ * ISSUE317_A_BASIC_COLOUR_COMES_IN_FIVE_STYLES_V1: the Pixel's styles, Tonal Spot first.
+ * THEMECOLOUR02_A_STYLE_SAYS_WHAT_IT_DOES_TO_THE_COLOUR_V1 (#325): each style says in one
+ * line what it does with the chosen colour (Expressive adds a contrasting second colour by
+ * Google's design; Monochrome uses none).
+ */
+enum class ThemeStyle(@StringRes val labelRes: Int, @StringRes val descriptionRes: Int) {
+    TONAL_SPOT(R.string.theme_style_tonal_spot, R.string.theme_style_tonal_spot_description),
+    NEUTRAL(R.string.theme_style_neutral, R.string.theme_style_neutral_description),
+    VIBRANT(R.string.theme_style_vibrant, R.string.theme_style_vibrant_description),
+    EXPRESSIVE(R.string.theme_style_expressive, R.string.theme_style_expressive_description),
+    MONOCHROME(R.string.theme_style_monochrome, R.string.theme_style_monochrome_description),
 }
 
 /**
@@ -86,14 +92,25 @@ internal fun basicColourScheme(
     return generatedColorScheme(palette.colour.seed.toInt(), palette.style, dark, contrastLevel)
 }
 
+/**
+ * THEMECOLOUR01_A_STYLE_KEEPS_THE_CHOSEN_HUE_V1 (#325): the 2025 spec. In the 2021 spec
+ * Expressive turned the chosen hue 120° round the wheel (red came out blue, blue green);
+ * in 2025 every style but Monochrome keeps the hue the reader picked. Measured over every
+ * colour x style x light/dark x contrast: no text pair or vote tint got less readable
+ * (`Issue317ThemePaletteTest.everyChoiceKeepsTextAndVotesReadable`); SPEC_2026 gives the
+ * same colours for every role used here.
+ */
+internal val THEME_SPEC_VERSION: SpecVersion = SpecVersion.SPEC_2025
+
 internal fun generatedColorScheme(seedArgb: Int, style: ThemeStyle, dark: Boolean, contrastLevel: Double): ColorScheme {
     val source = listOf(Hct.fromInt(seedArgb))
+    val spec = THEME_SPEC_VERSION
     val scheme: DynamicScheme = when (style) {
-        ThemeStyle.TONAL_SPOT -> SchemeTonalSpot(source, dark, contrastLevel)
-        ThemeStyle.NEUTRAL -> SchemeNeutral(source, dark, contrastLevel)
-        ThemeStyle.VIBRANT -> SchemeVibrant(source, dark, contrastLevel)
-        ThemeStyle.EXPRESSIVE -> SchemeExpressive(source, dark, contrastLevel)
-        ThemeStyle.MONOCHROME -> SchemeMonochrome(source, dark, contrastLevel)
+        ThemeStyle.TONAL_SPOT -> SchemeTonalSpot(source, dark, contrastLevel, spec)
+        ThemeStyle.NEUTRAL -> SchemeNeutral(source, dark, contrastLevel, spec)
+        ThemeStyle.VIBRANT -> SchemeVibrant(source, dark, contrastLevel, spec)
+        ThemeStyle.EXPRESSIVE -> SchemeExpressive(source, dark, contrastLevel, spec)
+        ThemeStyle.MONOCHROME -> SchemeMonochrome(source, dark, contrastLevel, spec)
     }
     val roles = MaterialDynamicColors()
     fun c(role: DynamicColor): Color = Color(scheme.getArgb(role))
@@ -148,6 +165,20 @@ internal fun generatedColorScheme(seedArgb: Int, style: ThemeStyle, dark: Boolea
         onTertiaryFixedVariant = c(roles.onTertiaryFixedVariant),
     )
 }
+
+/**
+ * THEMECOLOUR01_A_SWATCH_SHOWS_THE_COLOUR_YOU_GET_V1 (#325): a colour's swatch is the
+ * accent that colour gives with the style, light/dark and contrast in use, not its bright
+ * seed (Tonal spot and Neutral tone a seed down a lot, so a bright red swatch gave brick
+ * red). Monochrome uses no colour at all, so there the swatch keeps the seed: nine
+ * identical greys would hide what the choice means for the other styles.
+ */
+internal fun swatchColour(palette: ThemePalette, colour: ThemeColour, dark: Boolean, contrastLevel: Double): Color =
+    if (palette.style == ThemeStyle.MONOCHROME) {
+        Color(colour.seed)
+    } else {
+        basicColourScheme(palette.copy(colour = colour), dark, contrastLevel).primary
+    }
 
 /** Whether Android has a contrast setting of its own (Android 14). */
 @androidx.annotation.ChecksSdkIntAtLeast(api = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)

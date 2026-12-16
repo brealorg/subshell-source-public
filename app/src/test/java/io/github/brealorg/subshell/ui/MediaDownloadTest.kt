@@ -25,7 +25,7 @@ class MediaDownloadTest {
             items = listOf(item("a"), item("b"), item("c")),
             download = { item ->
                 tried += item.id
-                if (item.id == "b") null else "Downloads/subshell/subshell-${item.id}.jpg"
+                if (item.id == "b") MediaActionResult.Failed(MediaActionFailure.OTHER) else MediaActionResult.Done("Downloads/subshell/subshell-${item.id}.jpg")
             },
             onProgress = { done, total -> progress += done to total },
         )

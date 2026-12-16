@@ -146,7 +146,7 @@ class Step3ProfileLibraryComposeTest {
                         UserProfileScreen(
                             username = username,
                             state = state,
-                            onRefreshRedditAccountHistory = { _, _, kind -> historyRefreshes += kind },
+                            onRefreshRedditAccountHistory = { _, _, kind, _ -> historyRefreshes += kind },
                             redditSavedHistoryState = saved,
                             onRefreshRedditSavedHistory = { accountId, name -> savedRefreshes += accountId to name },
                             onResolveRedditSavedCommentTarget = { accountId, name, postId, onResolved ->

@@ -2,6 +2,7 @@ package io.github.brealorg.subshell.auth
 
 import io.github.brealorg.subshell.data.error.FailureDetails
 import io.github.brealorg.subshell.data.RedditAccountHistoryKind
+import io.github.brealorg.subshell.data.RedditProfilePostsOrder
 import io.github.brealorg.subshell.data.RepositoryLoadOperation
 import io.github.brealorg.subshell.data.RepositoryQueryKey
 import io.github.brealorg.subshell.data.account.RedditAccountHistoryUiFailureKind
@@ -49,7 +50,7 @@ internal class RedditAccountHistoryRequestCoordinator(
     // INBOXSSOT01/COMMENTSSOT01); the Comments tab follows the history of the
     // account, user and kind last loaded, so an edit or delete written to the
     // store is what the tab shows.
-    private var followedHistory: Triple<String, String, RedditAccountHistoryKind>? = null
+    private var followedHistory: Pair<Triple<String, String, RedditAccountHistoryKind>, RedditProfilePostsOrder>? = null
     private var followStoredHistoryJob: Job? = null
 
     private fun followStoredHistory(
@@ -57,18 +58,23 @@ internal class RedditAccountHistoryRequestCoordinator(
         accountStableId: String,
         username: String,
         kind: RedditAccountHistoryKind,
+        order: RedditProfilePostsOrder,
     ) {
-        val history = Triple(accountStableId, username, kind)
+        val history = Triple(accountStableId, username, kind) to order
         if (followedHistory == history && followStoredHistoryJob?.isActive == true) return
         followStoredHistoryJob?.cancel()
         followedHistory = history
         followStoredHistoryJob = scope.launch {
             try {
-                loader.observeStoredHistory(accountStableId, username, kind).collect { stored ->
+                loader.observeStoredHistory(accountStableId, username, kind, order).collect { stored ->
                     val current = mutableUiState.value
                     // Empty is a history not stored (or evicted), never a
                     // reason to blank the tab.
-                    if (stored.isEmpty() || !current.matches(accountStableId, username, kind)) return@collect
+                    if (
+                        stored.isEmpty() ||
+                        !current.matches(accountStableId, username, kind) ||
+                        current.order != order
+                    ) return@collect
                     if (current.comments == stored) return@collect
                     mutableUiState.value = current.copy(
                         comments = stored,
@@ -121,7 +127,10 @@ internal class RedditAccountHistoryRequestCoordinator(
         username: String,
         kind: RedditAccountHistoryKind,
         operation: RepositoryLoadOperation,
+        order: RedditProfilePostsOrder = RedditProfilePostsOrder.DEFAULT,
     ) {
+        // Only a comment history is read in another order (the Comments tab).
+        val order = if (kind.isPostHistory) RedditProfilePostsOrder.DEFAULT else order
         val account = accountStableId.trim()
         val normalizedUsername = runCatching { normalizeRedditUsername(username) }.getOrNull()
         if (
@@ -144,6 +153,7 @@ internal class RedditAccountHistoryRequestCoordinator(
                 accountStableId = account,
                 username = normalizedUsername,
                 kind = kind,
+                order = order,
             )
         }.getOrNull()
 
@@ -156,8 +166,9 @@ internal class RedditAccountHistoryRequestCoordinator(
         }
 
         val current = mutableUiState.value
+        val sameList = current.matches(account, normalizedUsername, kind) && current.order == order
         if (
-            current.matches(account, normalizedUsername, kind) &&
+            sameList &&
             current.inProgress &&
             !refreshReplacesAppend(operation, current.inProgressOperation)
         ) {
@@ -168,16 +179,14 @@ internal class RedditAccountHistoryRequestCoordinator(
             !kind.isPostHistory &&
             operation == RepositoryLoadOperation.APPEND &&
             (
-                !current.matches(account, normalizedUsername, kind) ||
+                !sameList ||
                     current.nextCursor.isNullOrBlank()
             )
         ) {
             return
         }
 
-        val retained = current.takeIf {
-            it.matches(account, normalizedUsername, kind)
-        }
+        val retained = current.takeIf { sameList }
         val requestId = nextRequestId()
         releaseOrCancelActiveJob(account, normalizedUsername, kind)
         mutableUiState.value = RedditAccountHistoryUiState(
@@ -185,6 +194,7 @@ internal class RedditAccountHistoryRequestCoordinator(
             username = normalizedUsername,
             kind = kind,
             queryKey = queryKey,
+            order = order,
             comments = retained?.comments.orEmpty(),
             nextCursor = retained?.nextCursor,
             fromCache = retained?.fromCache == true,
@@ -212,6 +222,7 @@ internal class RedditAccountHistoryRequestCoordinator(
                 queryKey = queryKey,
                 operation = operation,
                 appendCursor = retained?.nextCursor,
+                order = order,
             )
         }
     }
@@ -248,6 +259,7 @@ internal class RedditAccountHistoryRequestCoordinator(
             username = username,
             kind = kind,
             operation = RepositoryLoadOperation.REFRESH,
+            order = current.order,
         )
     }
 
@@ -355,6 +367,7 @@ internal class RedditAccountHistoryRequestCoordinator(
         queryKey: RepositoryQueryKey,
         operation: RepositoryLoadOperation,
         appendCursor: String?,
+        order: RedditProfilePostsOrder,
     ) {
         val resolvedLoader = commentLoader
         if (resolvedLoader == null) {
@@ -366,7 +379,7 @@ internal class RedditAccountHistoryRequestCoordinator(
             return
         }
 
-        followStoredHistory(resolvedLoader, accountStableId, username, kind)
+        followStoredHistory(resolvedLoader, accountStableId, username, kind, order)
         activeJobKind = kind
         activeJobUser = accountStableId to username
         activeJob = scope.launch {
@@ -379,6 +392,7 @@ internal class RedditAccountHistoryRequestCoordinator(
                         accountStableId = accountStableId,
                         username = username,
                         kind = kind,
+                        order = order,
                     )
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -413,12 +427,14 @@ internal class RedditAccountHistoryRequestCoordinator(
                         username = username,
                         kind = kind,
                         after = requireNotNull(appendCursor),
+                        order = order,
                     )
                 } else {
                     resolvedLoader.synchronize(
                         accountStableId = accountStableId,
                         username = username,
                         kind = kind,
+                        order = order,
                     )
                 }
             } catch (cancelled: CancellationException) {

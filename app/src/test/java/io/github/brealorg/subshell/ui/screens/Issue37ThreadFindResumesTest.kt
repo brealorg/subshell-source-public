@@ -126,7 +126,8 @@ class Issue37ThreadFindResumesTest {
         composeRule.mainClock.advanceTimeBy(3_000)
         composeRule.waitForIdle()
         assertTrue("loaded while the limit was low: $loads", loads.isEmpty())
-        assertTrue(composeRule.onAllNodesWithText("Searched 40 of 43 comments").fetchSemanticsNodes().isNotEmpty())
+        // REFINE02_FIND_SAYS_WHY_IT_STOPPED_V1: a find paused by the rate limit says it waits for Reddit.
+        assertTrue(composeRule.onAllNodesWithText("Waiting for Reddit, then searching on · searched 40 of 43").fetchSemanticsNodes().isNotEmpty())
 
         // Reddit's window resets.
         RedditReadDiagnostics.observeRateLimit(remaining = 600.0, used = 0.0, resetAfterMs = 600_000L, atEpochMs = System.currentTimeMillis())

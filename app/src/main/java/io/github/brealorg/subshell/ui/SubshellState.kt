@@ -1051,6 +1051,8 @@ class SubshellState(
     var focusedCommentId by mutableStateOf(initialFocusedCommentId)
     var postVisitId by mutableIntStateOf(initialPostVisitId.coerceAtLeast(0))
         private set
+    /** REFINE02_EACH_MAIN_FEED_KEEPS_ITS_SORT_V1: what each main feed was last sorted by, while the app runs. */
+    private val sortByMainFeed = mutableMapOf<FeedSource, FeedSort>()
     // ISSUE302_START_FEED_V1: a start without a restored route opens the chosen feed and sort.
     var feedSort by mutableStateOf(startFeedSort(initialStartFeed.source, initialDefaultFeedSort))
     var feedSource by mutableStateOf(initialStartFeed.source)
@@ -1073,6 +1075,13 @@ class SubshellState(
         private set
     fun updateProfilePostsOrder(order: RedditProfilePostsOrder) {
         profilePostsOrder = order.copy(timePeriod = order.effectiveTimePeriod)
+    }
+    // REFINE03_A_PROFILES_COMMENTS_ARE_SORTED_AS_ITS_POSTS_V1: the Comments tab's own order,
+    // kept apart from the Posts tab's (in memory, as profilePostsOrder).
+    var profileCommentsOrder by mutableStateOf(RedditProfilePostsOrder.DEFAULT)
+        private set
+    fun updateProfileCommentsOrder(order: RedditProfilePostsOrder) {
+        profileCommentsOrder = order.copy(timePeriod = order.effectiveTimePeriod)
     }
     var searchArea by mutableStateOf(SearchArea.ALL_SUBSHELL)
         private set
@@ -1426,6 +1435,9 @@ class SubshellState(
     var topBarBehavior by settings::topBarBehavior
     var bottomBarBehavior by settings::bottomBarBehavior
     var chromeVisible by mutableStateOf(true)
+    // SAVEDSELECTION01_THE_TOP_BAR_STAYS_WHILE_ITEMS_ARE_SELECTED_V1: Saved has items selected, so
+    // the top bar stays shown (as for Inbox's selection) and the selection bar sits under it.
+    var savedSelectionActive by mutableStateOf(false)
     var drawerOpenRequest by uiRequests::drawerOpenRequest
     var accountSwitcherOpenRequest by uiRequests::accountSwitcherOpenRequest
     var homeScrollToTopRequest by uiRequests::homeScrollToTopRequest
@@ -2004,6 +2016,11 @@ class SubshellState(
     internal fun setWatchingCommunityPosts(communityName: String, watch: Boolean): CommunityPostWatchChange =
         communityPostWatchState.setWatched(communityName, watch)
 
+    /** REFINE03: a notification's "Turn off for r/x" changed the stored list; follow it. */
+    fun reloadWatchedCommunities() {
+        if (activeAccountIsAuthenticated) communityPostWatchState.reloadForAccount(activeAccountId)
+    }
+
     fun captureWatchedCommunityNamesByAccount(): Map<String, Set<String>> =
         normalizeWatchedCommunityNamesByAccount(communityPostWatchState.captureByAccount())
 
@@ -2034,9 +2051,9 @@ class SubshellState(
     fun isSearchSaved(search: SavedSearch): Boolean =
         savedSearchesAvailable && savedSearchState.isSaved(search)
 
-    fun saveSearch(search: SavedSearch) {
-        if (savedSearchesAvailable) savedSearchState.save(search)
-    }
+    /** The oldest saved search the limit pushed out, if any. */
+    fun saveSearch(search: SavedSearch): SavedSearch? =
+        if (savedSearchesAvailable) savedSearchState.save(search) else null
 
     fun removeSavedSearch(search: SavedSearch) {
         if (savedSearchesAvailable) savedSearchState.remove(search)
@@ -2712,6 +2729,10 @@ class SubshellState(
         communityPreferences.clearRecentCommunities()
     }
 
+    fun removeRecentCommunity(name: String) = communityPreferences.removeRecentCommunity(name)
+
+    fun restoreRecentCommunities(visits: List<RecentCommunityVisit>) = communityPreferences.restoreRecentCommunities(visits)
+
     private fun recordRecentCommunityVisit(name: String) {
         communityPreferences.recordRecentCommunityVisit(name)
     }
@@ -2871,13 +2892,17 @@ class SubshellState(
         // after Back took the reader to Home): changing feeds counted as a second tap on Home
         // and scrolled the feed shown to the top. Only picking the feed already shown does.
         val sameFeed = mainFeedShown && feedSource == source
+        sortByMainFeed[feedSource] = feedSort
         feedSource = source
-        feedSort = normalizedFeedSort(source, feedSort)
+        // REFINE02_EACH_MAIN_FEED_KEEPS_ITS_SORT_V1: one sort was shared, so Home came back from a
+        // visit to Popular on Hot, and Top · week on All carried over to Home.
+        feedSort = sortByMainFeed[source] ?: startFeedSort(source, defaultFeedSort)
         navigate(MainDestination.HOME, reselectScrollsToTop = sameFeed)
     }
 
     fun updateFeedSort(sort: FeedSort) {
         feedSort = normalizedFeedSort(feedSource, sort)
+        sortByMainFeed[feedSource] = feedSort
     }
 
     fun navigateBack(): Boolean = if (routeStack.current is SubshellRoute.Search) {
@@ -3620,6 +3645,7 @@ class SubshellState(
             ?.let { main ->
                 feedSource = main.source
                 feedSort = normalizedFeedSort(main.source, main.sort)
+                sortByMainFeed[main.source] = feedSort
             }
         routeStack.entries
             .filterIsInstance<SubshellRoute.Community>()
@@ -4519,6 +4545,14 @@ class SubshellState(
         searchHistory.clearRecentSearches()
     }
 
+    fun removeRecentSearch(query: String) = searchHistory.removeRecentSearch(query)
+
+    fun restoreRecentSearches(searches: List<String>) = searchHistory.restoreRecentSearches(searches)
+
+    internal fun removeSearchIndexEntry(kind: SearchIndexKind, key: String) = searchHistory.removeSearchIndexEntry(kind, key)
+
+    internal fun restoreSearchIndex(entries: List<SearchIndexEntry>) = searchHistory.restoreSearchIndex(entries)
+
     internal fun searchIndexBoostFor(
         kind: SearchIndexKind,
         key: String,
@@ -4856,32 +4890,14 @@ class SubshellState(
         }
     }
 
-    fun subredditLabel(name: String): String {
-        val normalizedName = runCatching {
-            normalizeRedditCommunityName(name)
-        }.getOrDefault(name.trim())
-        // ISSUE262_PROFILE_POSTS_ARE_LABELLED_U_V1: a post to a profile lives in the
-        // profile's community u_<name>; Reddit shows it as u/<name>.
-        if (normalizedName.startsWith("u_", ignoreCase = true) && normalizedName.length > 2) {
-            val username = normalizedName.drop(2)
-            return when (subredditLabelStyle) {
-                SubredditLabelStyle.MODERN -> "u/$username"
-                SubredditLabelStyle.CLASSIC -> "/u/$username"
-                SubredditLabelStyle.PLAIN -> username
-            }
-        }
-        return when (subredditLabelStyle) {
-            SubredditLabelStyle.MODERN -> "r/$normalizedName"
-            SubredditLabelStyle.CLASSIC -> "/r/$normalizedName"
-            SubredditLabelStyle.PLAIN -> normalizedName
-        }
-    }
+    fun subredditLabel(name: String): String = communityLabelIn(subredditLabelStyle, name)
 
     fun toggleSaved(postId: String) {
         postSaves.toggleSaved(postId)
     }
 
     fun toggleSaved(post: Post) {
+        runCatching { io.github.brealorg.subshell.data.account.normalizePostSaveFullname(post.id) }.getOrNull()?.let(::notSavedTogether)
         postSaves.toggleSaved(post)
     }
     fun togglePostFollow(post: Post) {
@@ -4903,6 +4919,7 @@ class SubshellState(
 
 
     fun toggleSaved(comment: Comment) {
+        runCatching { io.github.brealorg.subshell.data.account.normalizeCommentSaveFullname(comment.id) }.getOrNull()?.let(::notSavedTogether)
         val thread = selectedPost
         postSaves.toggleSaved(
             comment,
@@ -4913,11 +4930,16 @@ class SubshellState(
 
     /** Saves or unsaves a row of the saved library, wherever it is shown. */
     internal fun setSaved(item: RedditSavedHistoryUiItem, saved: Boolean) {
+        notSavedTogether(item.fullname)
+        setSavedNow(item, saved)
+    }
+
+    private fun setSavedNow(item: RedditSavedHistoryUiItem, saved: Boolean) {
         when (item) {
             is RedditSavedHistoryUiItem.PostItem -> {
                 // The row may come from before the last save or unsave.
                 val post = if (effectivePostSaved(item.post) == saved) item.post.copy(saved = !saved) else item.post
-                if (effectivePostSaved(post) != saved) toggleSaved(post)
+                if (effectivePostSaved(post) != saved) postSaves.toggleSaved(post)
             }
             is RedditSavedHistoryUiItem.CommentItem -> {
                 val comment = item.comment.asUnthreadedComment(saved = !saved)
@@ -4941,6 +4963,50 @@ class SubshellState(
 
     /** The item whose folders are being chosen; the sheet is one for the whole app. */
     internal var savedFolderChoice by mutableStateOf<RedditSavedHistoryUiItem?>(null)
+
+    /** REFINE03_SAVED_ITEMS_ARE_SELECTED_TOGETHER_V1: several items whose folders are chosen at once. */
+    internal var savedFolderChoiceMany by mutableStateOf<List<RedditSavedHistoryUiItem>?>(null)
+
+    /**
+     * Items unsaved together: one notice with one Undo says so, not a notice for each.
+     * SAVEDREVIEW01_A_SINGLE_SAVE_IS_NEVER_TAKEN_FOR_A_BULK_ONE_V1: an item saved or unsaved on its
+     * own leaves the set first, so a mark the library's change never cleared cannot swallow its notice.
+     */
+    internal var savedBulkChange: Set<String> = emptySet()
+
+    private fun notSavedTogether(fullname: String) {
+        if (fullname in savedBulkChange) savedBulkChange = savedBulkChange - fullname
+        savedTogether.removeAll { (item, _) -> item.fullname == fullname }
+    }
+
+    // SAVEDREVIEW01_EVERY_ITEM_OF_A_BULK_UNSAVE_IS_SENT_V1: Reddit takes one save at a time, so the
+    // items wait here and go one after another as each write settles; another account drops them.
+    private val savedTogether = ArrayDeque<Pair<RedditSavedHistoryUiItem, Boolean>>()
+    private var savedTogetherAccount: String? = null
+
+    /** Saves or unsaves [items] together: every one is sent, one after another. */
+    internal fun setSavedTogether(items: List<RedditSavedHistoryUiItem>, saved: Boolean) {
+        if (savedTogetherAccount != activeAccountId) {
+            savedTogether.clear()
+            savedTogetherAccount = activeAccountId
+        }
+        val names = items.mapTo(HashSet()) { it.fullname }
+        savedTogether.removeAll { (item, _) -> item.fullname in names }
+        savedBulkChange = savedBulkChange + names
+        items.forEach { savedTogether.addLast(it to saved) }
+        sendNextSavedTogether()
+    }
+
+    private fun sendNextSavedTogether() {
+        if (savedTogetherAccount != activeAccountId) {
+            savedTogether.clear()
+            return
+        }
+        while (savedTogether.isNotEmpty() && !postSaves.saveInFlight) {
+            val (item, saved) = savedTogether.removeFirst()
+            setSavedNow(item, saved)
+        }
+    }
 
     fun hidePost(postId: String) {
         contentSafety.hidePost(postId)
@@ -5016,6 +5082,7 @@ class SubshellState(
 
     fun synchronizePostSaveState(postSaveState: PostSaveUiState) {
         postSaves.synchronizePostSaveState(postSaveState)
+        sendNextSavedTogether()
     }
 
     private fun clearAuthenticatedPostSaveState() {
@@ -6474,6 +6541,14 @@ class SubshellState(
         persistPreference(CONTENT_FILTER_AUTHORS_KEY, filter.encode())
     }
 
+    // REFINE04_A_FILTERED_USER_IS_FOLDED_IN_COMMENTS_V1
+    fun updateUsersInComments(on: Boolean) {
+        val updated = contentFilters.copy(usersInComments = on)
+        if (updated == contentFilters) return
+        contentFilters = updated
+        persistPreference(CONTENT_FILTER_USERS_IN_COMMENTS_KEY, if (on) "1" else "")
+    }
+
     private fun updateTopicFilters(updated: ContentFilters) {
         if (updated == contentFilters) return
         contentFilters = updated
@@ -7157,3 +7232,31 @@ internal class PreparedBackupRestore(
     val savedSearches: Map<String, List<SavedSearch>>?,
     val watchedCommunities: Map<String, Set<String>>?,
 )
+
+/**
+ * How the reader writes a community (r/name, /r/name or name). REFINE01_THE_LABEL_STYLE_IS_FOLLOWED_OUTSIDE_THE_SCREENS_V1:
+ * also for the Posts widget, the Following list and followed-post Activity rows, which wrote r/ always.
+ */
+internal fun communityLabelIn(style: SubredditLabelStyle, name: String, keepCase: Boolean = false): String {
+    val normalizedName = runCatching {
+        normalizeRedditCommunityName(name).let { lower ->
+            // The Posts widget writes a community as it was picked (ISSUE267: r/BoostForReddit).
+            if (keepCase) name.trim().takeLast(lower.length) else lower
+        }
+    }.getOrDefault(name.trim())
+    // ISSUE262_PROFILE_POSTS_ARE_LABELLED_U_V1: a post to a profile lives in the
+    // profile's community u_<name>; Reddit shows it as u/<name>.
+    if (normalizedName.startsWith("u_", ignoreCase = true) && normalizedName.length > 2) {
+        val username = normalizedName.drop(2)
+        return when (style) {
+            SubredditLabelStyle.MODERN -> "u/$username"
+            SubredditLabelStyle.CLASSIC -> "/u/$username"
+            SubredditLabelStyle.PLAIN -> username
+        }
+    }
+    return when (style) {
+        SubredditLabelStyle.MODERN -> "r/$normalizedName"
+        SubredditLabelStyle.CLASSIC -> "/r/$normalizedName"
+        SubredditLabelStyle.PLAIN -> normalizedName
+    }
+}

@@ -1,5 +1,7 @@
 package io.github.brealorg.subshell.widget
 
+import androidx.compose.ui.platform.LocalContext
+import io.github.brealorg.subshell.ui.communityLabelIn
 import io.github.brealorg.subshell.R
 import androidx.compose.ui.res.stringResource
 import android.appwidget.AppWidgetManager
@@ -226,6 +228,8 @@ internal fun PostsWidgetSourcePicker(
     onPick: (PostsWidgetSource) -> Unit,
 ) {
     var filter by rememberSaveable { mutableStateOf("") }
+    val pickerContext = LocalContext.current
+    val labelStyle = remember(pickerContext) { widgetLabelStyle(pickerContext) }
     Scaffold(
         topBar = { TopAppBar(title = { Text(stringResource(R.string.sw_show_posts_from)) }) },
     ) { padding ->
@@ -270,7 +274,7 @@ internal fun PostsWidgetSourcePicker(
                     // 2026-11-26): r/home's key was the Home row's, and the picker crashed.
                     else -> items(shown, key = { name -> "r/" + name.lowercase() }) { name ->
                         SourceRow(
-                            label = "r/$name",
+                            label = communityLabelIn(labelStyle, name, keepCase = true),
                             supporting = null,
                             selected = current.community.equals(name, ignoreCase = true),
                             onClick = { onPick(PostsWidgetSource(community = name)) },

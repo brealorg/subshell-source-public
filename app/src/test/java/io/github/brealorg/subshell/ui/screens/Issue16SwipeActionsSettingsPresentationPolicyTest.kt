@@ -15,7 +15,7 @@ class Issue16SwipeActionsSettingsPresentationPolicyTest {
         val preview = source("ui/screens/Settings03NavigationPreview.kt")
         val swipeUi = source("ui/screens/Settings03SwipeActionsSheet.kt")
 
-        val livePreviewNeedle = "stickyHeader(key = \"navigation-live-preview\")"
+        val livePreviewNeedle = "key = \"navigation-live-preview\")"
         assertEquals(
             1,
             screen.windowed(livePreviewNeedle.length)

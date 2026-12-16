@@ -155,10 +155,8 @@ internal fun AppTopBar(
                             pendingAuthenticatedLandingAccountId = null
                             state.updateListingTimePeriod(timePeriod)
                         },
-                        hideReadPosts = if (
-                            state.destination == MainDestination.HOME &&
-                            activeCustomFeed == null
-                        ) {
+                        // REFINE02_HIDE_READ_POSTS_IS_ONE_RULE_V1: a custom feed too.
+                        hideReadPosts = if (state.destination == MainDestination.HOME) {
                             state.hideReadPosts
                         } else {
                             null
@@ -166,6 +164,26 @@ internal fun AppTopBar(
                         hasReadPosts = state.readPostIds.isNotEmpty(),
                         onHideReadPostsChanged = state::updateHideReadPosts,
                         onResetReadPosts = state::resetReadPostHistory,
+                        // REFINE03_A_COMMUNITY_OR_CUSTOM_FEED_IS_SAVED_FROM_ITS_MENU_V1
+                        offlineSourceMenu = when {
+                            state.destination != MainDestination.HOME || !state.activeAccountIsAuthenticated -> null
+                            activeCustomFeed != null -> io.github.brealorg.subshell.offline.OfflineSource(
+                                kind = io.github.brealorg.subshell.offline.OfflineSourceKind.CUSTOM_FEED,
+                                id = activeCustomFeed.path,
+                                label = activeCustomFeed.displayName,
+                            )
+                            else -> state.feedSource.toRedditMainFeedOrNull()
+                                ?.let { feed -> io.github.brealorg.subshell.offline.mainFeedOfflineSource(feed) }
+                        }?.let { source ->
+                            { onDone: () -> Unit, onSaveNow: (() -> Unit)? ->
+                                io.github.brealorg.subshell.ui.components.OfflineSourceMenuItems(
+                                    state = state,
+                                    source = source,
+                                    onDone = onDone,
+                                    onSaveNow = onSaveNow,
+                                )
+                            }
+                        },
                         // ISSUE265_SAVE_FOR_OFFLINE_V1
                         onSaveForOffline = state.feedSource.toRedditMainFeedOrNull()
                             ?.takeIf {

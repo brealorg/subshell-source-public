@@ -4,6 +4,7 @@ import android.app.Application
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import io.github.brealorg.subshell.data.RedditAccountHistoryKind
+import io.github.brealorg.subshell.data.RedditProfilePostsOrder
 import io.github.brealorg.subshell.data.RedditCommentSort
 import io.github.brealorg.subshell.data.account.AccountSessionDirectory
 import io.github.brealorg.subshell.data.account.AccountSessionDirectorySnapshot
@@ -67,11 +68,11 @@ class ProfileSsot01EditRoutingTest {
             )
             historyChanges += commentFullname to transform(stored)
         }
-        override suspend fun cached(accountStableId: String, username: String, kind: RedditAccountHistoryKind) =
+        override suspend fun cached(accountStableId: String, username: String, kind: RedditAccountHistoryKind, order: RedditProfilePostsOrder) =
             AuthenticatedRedditProfileCommentsResult.NotCached
-        override suspend fun synchronize(accountStableId: String, username: String, kind: RedditAccountHistoryKind) =
+        override suspend fun synchronize(accountStableId: String, username: String, kind: RedditAccountHistoryKind, order: RedditProfilePostsOrder) =
             AuthenticatedRedditProfileCommentsResult.NotCached
-        override suspend fun append(accountStableId: String, username: String, kind: RedditAccountHistoryKind, after: String) =
+        override suspend fun append(accountStableId: String, username: String, kind: RedditAccountHistoryKind, after: String, order: RedditProfilePostsOrder) =
             AuthenticatedRedditProfileCommentsResult.NotCached
         override suspend fun resolveTargetPost(accountStableId: String, postId: String) =
             AuthenticatedRedditProfileCommentTargetResult.AuthorizationRequired

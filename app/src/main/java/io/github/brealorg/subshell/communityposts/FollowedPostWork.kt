@@ -204,6 +204,13 @@ internal fun forgetFollowedPostNews(context: Context, account: String, postId: S
     )
 }
 
+/** REFINE02_A_STOPPED_POST_CAN_BE_FOLLOWED_AGAIN_V1: off the main thread; checked at once. */
+internal fun followPostAgain(context: Context, account: String, postId: String) {
+    if (FollowedPostStore(context).followAgain(account, postId, System.currentTimeMillis())) {
+        CommunityPostCheckScheduler.runFollowedPostsNow(context, account)
+    }
+}
+
 /** The reader's follow or unfollow, once Reddit has taken it (PostFollowCoordinator). */
 internal fun followSettled(context: Context, request: PostFollowRequest) {
     val account = request.accountStableId

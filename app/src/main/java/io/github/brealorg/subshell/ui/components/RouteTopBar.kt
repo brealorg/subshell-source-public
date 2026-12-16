@@ -18,6 +18,8 @@ import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -82,9 +84,15 @@ internal fun rememberRouteTopBarScrollBehavior(
     if (behavior == ChromeBehavior.ALWAYS_SHOW && topBarState.heightOffset != 0f) {
         androidx.compose.runtime.SideEffect { topBarState.heightOffset = 0f }
     }
+    // SCROLLCAPTURE01_THE_BARS_STAND_STILL_DURING_A_LONG_SCREENSHOT_V1: a long screenshot
+    // scrolls the list through nested scroll, so the bar slid in or out between its pieces,
+    // the list's place on screen moved with it, and the joined picture repeated a few lines.
+    val capturing by rememberUpdatedState(scrollCaptureInProgress)
+    val currentCanScroll by rememberUpdatedState(canScroll)
+    val barCanScroll = remember { { !capturing && currentCanScroll() } }
     val scrollBehavior = when (behavior) {
-        ChromeBehavior.ALWAYS_SHOW -> TopAppBarDefaults.pinnedScrollBehavior(topBarState, canScroll)
-        ChromeBehavior.HIDE_ON_SCROLL -> TopAppBarDefaults.enterAlwaysScrollBehavior(topBarState, canScroll)
+        ChromeBehavior.ALWAYS_SHOW -> TopAppBarDefaults.pinnedScrollBehavior(topBarState, barCanScroll)
+        ChromeBehavior.HIDE_ON_SCROLL -> TopAppBarDefaults.enterAlwaysScrollBehavior(topBarState, barCanScroll)
     }
     return remember(scrollBehavior) { RouteTopBarScroll(scrollBehavior) }
 }

@@ -171,8 +171,8 @@ class LowUi8cComposeTest {
         }
         composeRule.waitForIdle()
 
-        // Rows: profile-header, tabs, pc1, pc2, … and the status row last.
-        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(11)
+        // Rows: profile-header, tabs, the sort row (REFINE03), pc1, pc2, … and the status row last.
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(12)
         composeRule.waitForIdle()
 
         assertEquals("profile-comment-pc10", userAnchorKey(state))

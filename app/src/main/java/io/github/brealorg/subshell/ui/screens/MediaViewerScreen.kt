@@ -1,5 +1,9 @@
 package io.github.brealorg.subshell.ui.screens
 
+import io.github.brealorg.subshell.ui.components.reportMediaActionFailure
+import io.github.brealorg.subshell.ui.UiText
+import io.github.brealorg.subshell.ui.noticeInfo
+import io.github.brealorg.subshell.ui.downloadGalleryItems
 import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.model.feedImageUri
 import io.github.brealorg.subshell.ui.components.rememberFeedImageTargetWidthPx
@@ -166,8 +170,8 @@ fun MediaViewerScreen(
                 initialPlaybackPositionMs = fullscreenPlaybackPositionMs.takeIf { it > 0L },
                 onPlaybackPositionChanged = { fullscreenPlaybackPositionMs = it },
                 mediaActions = VideoMediaActions(
-                    share = { sharePostMedia(videoContext, videoTarget) },
-                    download = { downloadPostMedia(videoContext, videoTarget) },
+                    share = { onProgress -> sharePostMedia(videoContext, videoTarget, onProgress) },
+                    download = { onProgress -> downloadPostMedia(videoContext, videoTarget, onProgress) },
                 ),
                 tabletopVideoHeight = tabletopVideoHeight,
                 modifier = Modifier
@@ -217,31 +221,34 @@ fun MediaViewerScreen(
         ) {
             when (post.kind) {
                 PostKind.IMAGE -> ZoomableImage(post, onTap = toggleControls)
-                PostKind.GIF -> Box(
-                    Modifier
-                        .fillMaxSize()
-                        .pointerInput(post.id) {
-                            detectTapGestures(onTap = { toggleControls() })
-                        },
-                ) {
+                // REFINE02_A_GIF_ZOOMS_AS_A_PICTURE_DOES_V1: pinch and double tap, as for pictures.
+                PostKind.GIF -> {
                     val gifUri = post.remoteImageUri
-                    if (gifUri != null) {
-                        RemoteGifMedia(
-                            uri = gifUri,
-                            label = mediaLabelShown(post.mediaLabel),
-                            playing = true,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Fit,
-                            aspectRatio = null,
-                            containerColor = Color.Transparent,
-                        )
-                    } else {
-                        GifMedia(
-                            asset = post.mediaAsset,
-                            label = mediaLabelShown(post.mediaLabel),
-                            playing = true,
-                            modifier = Modifier.fillMaxSize(),
-                        )
+                    var gifAspectRatio by remember(post.id) { mutableStateOf<Float?>(null) }
+                    ZoomableContent(
+                        key = "gif-${post.id}",
+                        contentAspectRatio = gifAspectRatio,
+                        onTap = toggleControls,
+                    ) {
+                        if (gifUri != null) {
+                            RemoteGifMedia(
+                                uri = gifUri,
+                                label = mediaLabelShown(post.mediaLabel),
+                                playing = true,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Fit,
+                                aspectRatio = null,
+                                containerColor = Color.Transparent,
+                                onSourceAspectRatioChanged = { gifAspectRatio = it },
+                            )
+                        } else {
+                            GifMedia(
+                                asset = post.mediaAsset,
+                                label = mediaLabelShown(post.mediaLabel),
+                                playing = true,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
                     }
                 }
                 PostKind.GALLERY -> GalleryViewer(
@@ -275,6 +282,13 @@ fun MediaViewerScreen(
                         share = { sharePostMedia(mediaActionContext, viewerTarget) },
                         download = { downloadPostMedia(mediaActionContext, viewerTarget) },
                     )
+                    if (post.kind == PostKind.GALLERY && post.gallery.size > 1) {
+                        MediaViewerDownloadAllButton(
+                            state = viewerActions,
+                            items = post.gallery,
+                            download = { item -> downloadPostMedia(mediaActionContext, PostMediaActionTarget(post, item)) },
+                        )
+                    }
                 }
             },
         )
@@ -321,8 +335,8 @@ private class MediaViewerActionState {
 @Composable
 private fun MediaViewerActionButtons(
     state: MediaViewerActionState,
-    share: suspend () -> Boolean,
-    download: suspend () -> String?,
+    share: suspend () -> io.github.brealorg.subshell.ui.MediaActionResult<Unit>,
+    download: suspend () -> io.github.brealorg.subshell.ui.MediaActionResult<String>,
 ) {
     val errorHost = LocalViewportErrorHostState.current
     FullscreenChromeAction(
@@ -335,8 +349,8 @@ private fun MediaViewerActionButtons(
             mediaActionScope.launch {
                 val shared = share()
                 state.sharing = false
-                if (!shared) {
-                    errorHost?.reportMediaShareFailure()
+                (shared as? io.github.brealorg.subshell.ui.MediaActionResult.Failed)?.let { failed ->
+                    errorHost?.reportMediaShareFailure(failed.reason)
                 }
             }
         },
@@ -350,16 +364,66 @@ private fun MediaViewerActionButtons(
         onClick = {
             state.download = MediaDownloadUiState.Saving(done = 0, total = 1)
             mediaActionScope.launch {
-                val destination = download()
-                if (destination != null) {
+                when (val saved = download()) {
+                    is io.github.brealorg.subshell.ui.MediaActionResult.Done -> {
+                        state.download = MediaDownloadUiState.Saved(
+                            count = 1,
+                            total = 1,
+                            folder = mediaDownloadFolder(saved.value),
+                        )
+                        delay(MEDIA_DOWNLOAD_SAVED_VISIBLE_MS)
+                    }
+                    is io.github.brealorg.subshell.ui.MediaActionResult.Failed ->
+                        errorHost?.reportMediaDownloadFailure(saved.reason)
+                }
+                state.download = null
+            }
+        },
+    )
+}
+
+/**
+ * REFINE02_THE_GALLERY_VIEWER_DOWNLOADS_ALL_V1: the feed's media sheet had Download all, the viewer
+ * only the picture shown. Saved in the same scope as the sheet's, so leaving the viewer does not stop it.
+ */
+@Composable
+private fun MediaViewerDownloadAllButton(
+    state: MediaViewerActionState,
+    items: List<io.github.brealorg.subshell.model.GalleryItem>,
+    download: suspend (io.github.brealorg.subshell.model.GalleryItem) -> io.github.brealorg.subshell.ui.MediaActionResult<String>,
+) {
+    val errorHost = LocalViewportErrorHostState.current
+    FullscreenChromeAction(
+        icon = Symbols.PhotoLibrary,
+        contentDescription = stringResource(R.string.feed_download_all, items.size),
+        busy = false,
+        enabled = !state.busy,
+        onClick = {
+            state.download = MediaDownloadUiState.Saving(done = 0, total = items.size)
+            mediaActionScope.launch {
+                val result = downloadGalleryItems(
+                    items = items,
+                    download = download,
+                    onProgress = { done, total -> state.download = MediaDownloadUiState.Saving(done, total) },
+                )
+                val firstSaved = result.savedPaths.firstOrNull()
+                if (firstSaved != null) {
+                    errorHost.noticeInfo(
+                        UiText.Resource(R.string.all_saved),
+                        UiText.Resource(R.string.viewer_saved_of, result.savedPaths.size, items.size, mediaDownloadFolder(firstSaved)),
+                    )
                     state.download = MediaDownloadUiState.Saved(
-                        count = 1,
-                        total = 1,
-                        folder = mediaDownloadFolder(destination),
+                        count = result.savedPaths.size,
+                        total = items.size,
+                        folder = mediaDownloadFolder(firstSaved),
                     )
                     delay(MEDIA_DOWNLOAD_SAVED_VISIBLE_MS)
                 } else {
-                    errorHost?.reportMediaDownloadFailure()
+                    errorHost?.reportMediaActionFailure(
+                        title = UiText.Resource(R.string.media_could_not_download),
+                        message = io.github.brealorg.subshell.ui.components.mediaActionFailureMessage(result.failure)
+                            ?: UiText.Plural(R.plurals.gallery_none_saved, items.size, items.size),
+                    )
                 }
                 state.download = null
             }
@@ -760,7 +824,7 @@ private fun GalleryViewerMedia(
             }
         }
 
-        item.format == MediaFormat.IMAGE && imageUri != null -> {
+        (item.format == MediaFormat.IMAGE || item.format == MediaFormat.GIF) && imageUri != null -> {
             var sourceAspectRatio by remember(item.id) { mutableStateOf<Float?>(null) }
             ZoomableContent(
                 key = "gallery-remote-${item.id}",

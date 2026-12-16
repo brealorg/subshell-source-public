@@ -18,6 +18,7 @@ Article	article	mirror	-
 Backup	backup	-	-
 Block	block	-	-
 Bookmark	bookmark	-	filled
+BookmarkRemove	bookmark_remove	-	-
 Brightness6	brightness_6	-	-
 BugReport	bug_report	-	-
 ChatBubble	chat_bubble	-	-
@@ -46,6 +47,7 @@ FastForward	fast_forward	-	-
 FilterAlt	filter_alt	-	-
 Flag	flag	-	-
 Folder	folder	-	-
+FolderOff	folder_off	-	-
 FolderOpen	folder_open	-	-
 FormatBold	format_bold	-	-
 FormatItalic	format_italic	-	-

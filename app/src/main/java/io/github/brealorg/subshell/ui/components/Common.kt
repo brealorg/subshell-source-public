@@ -605,6 +605,33 @@ fun RedditDefaultProfileAvatar(
     }
 }
 
+/** One "Hide read posts" item for every feed's menu (REFINE02_HIDE_READ_POSTS_IS_ONE_RULE_V1). */
+@Composable
+internal fun HideReadPostsMenuItem(hideReadPosts: Boolean, hasReadPosts: Boolean, onChange: (Boolean) -> Unit) {
+    DropdownMenuItem(
+        text = {
+            // ISSUE283_HIDE_READ_POSTS_SAYS_WHY_IT_IS_OFF_V1 (#283): a reader
+            // saw it greyed out with nothing saying why.
+            Column {
+                Text(if (hideReadPosts) stringResource(R.string.all_show_read_posts) else stringResource(R.string.all_hide_read_posts))
+                if (!hasReadPosts) {
+                    Text(
+                        stringResource(R.string.all_posts_you_open_count_as_read),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        },
+        trailingIcon = if (hideReadPosts) {
+            { Icon(Symbols.Check, contentDescription = null) }
+        } else {
+            null
+        },
+        enabled = hasReadPosts,
+        onClick = { onChange(!hideReadPosts) },
+    )
+}
+
 @Composable
 fun MainScreenHeader(
     title: String,
@@ -621,6 +648,9 @@ fun MainScreenHeader(
     onResetReadPosts: () -> Unit = {},
     // ISSUE265_SAVE_FOR_OFFLINE_V1: signed-in Home only.
     onSaveForOffline: (() -> Unit)? = null,
+    // REFINE03_A_COMMUNITY_OR_CUSTOM_FEED_IS_SAVED_FROM_ITS_MENU_V1: the feed as an offline source.
+    // Given the menu's close and the save by hand (null: the menu's own), it draws the items.
+    offlineSourceMenu: (@Composable (onDone: () -> Unit, onSaveNow: (() -> Unit)?) -> Unit)? = null,
     onExploreClick: (() -> Unit)? = null,
     onSearchClick: (() -> Unit)? = null,
     searchContentDescription: String = stringResource(R.string.all_search),
@@ -652,7 +682,10 @@ fun MainScreenHeader(
             Spacer(Modifier.width(6.dp))
         }
 
-        if (feedSort == null) {
+        // FEEDREVIEW01_A_FEED_WITHOUT_SORTS_STILL_HAS_ITS_MENU_V1: a custom feed has no sort here,
+        // but its title still opens Hide read posts and the offline items.
+        val feedMenu = feedSort != null || hideReadPosts != null || offlineSourceMenu != null
+        if (!feedMenu) {
             Text(
                 title,
                 modifier = Modifier.weight(1f),
@@ -675,7 +708,26 @@ fun MainScreenHeader(
                         modifier = Modifier.padding(end = 8.dp),
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        Text(
+                        // FEEDREVIEW01_THE_FEED_MENU_ARROW_SITS_BESIDE_THE_TITLE_V1: without a sort
+                        // line the arrow follows the title on its own line, not alone under it.
+                        if (feedSort == null) Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                title,
+                                modifier = Modifier.weight(1f, fill = false),
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    lineHeight = CompactHomeTitleLineHeight,
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Icon(
+                                Symbols.KeyboardArrowDown,
+                                contentDescription = stringResource(R.string.feed_menu),
+                                modifier = Modifier.size(24.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        } else Text(
                             title,
                             style = MaterialTheme.typography.titleLarge.copy(
                                 lineHeight = CompactHomeTitleLineHeight,
@@ -683,7 +735,7 @@ fun MainScreenHeader(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (feedSort != null) Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 if (
                                     state.activeAccountIsAuthenticated &&
@@ -713,7 +765,7 @@ fun MainScreenHeader(
                     expanded = sortExpanded,
                     onDismissRequest = { sortExpanded = false },
                 ) {
-                    feedSortOptions.forEach { sort ->
+                    if (feedSort != null) feedSortOptions.forEach { sort ->
                         DropdownMenuItem(
                             text = { Text(stringResource(sort.labelRes)) },
                             trailingIcon = if (sort == feedSort) {
@@ -728,6 +780,7 @@ fun MainScreenHeader(
                         )
                     }
                     if (
+                        feedSort != null &&
                         state.activeAccountIsAuthenticated &&
                         feedSort.supportsTimePeriod
                     ) {
@@ -747,29 +800,12 @@ fun MainScreenHeader(
                         )
                     }
                     if (hideReadPosts != null) {
-                        HorizontalDivider()
-                        DropdownMenuItem(
-                            text = {
-                                // ISSUE283_HIDE_READ_POSTS_SAYS_WHY_IT_IS_OFF_V1 (#283): a reader
-                                // saw it greyed out with nothing saying why.
-                                Column {
-                                    Text(if (hideReadPosts) stringResource(R.string.all_show_read_posts) else stringResource(R.string.all_hide_read_posts))
-                                    if (!hasReadPosts) {
-                                        Text(
-                                            stringResource(R.string.all_posts_you_open_count_as_read),
-                                            style = MaterialTheme.typography.bodySmall,
-                                        )
-                                    }
-                                }
-                            },
-                            trailingIcon = if (hideReadPosts) {
-                                { Icon(Symbols.Check, contentDescription = null) }
-                            } else {
-                                null
-                            },
-                            enabled = hasReadPosts,
-                            onClick = {
-                                onHideReadPostsChanged(!hideReadPosts)
+                        if (feedSort != null) HorizontalDivider()
+                        HideReadPostsMenuItem(
+                            hideReadPosts = hideReadPosts,
+                            hasReadPosts = hasReadPosts,
+                            onChange = { hide ->
+                                onHideReadPostsChanged(hide)
                                 sortExpanded = false
                             },
                         )
@@ -785,7 +821,9 @@ fun MainScreenHeader(
                             },
                         )
                     }
-                    if (onSaveForOffline != null) {
+                    if (offlineSourceMenu != null) {
+                        offlineSourceMenu({ sortExpanded = false }, onSaveForOffline)
+                    } else if (onSaveForOffline != null) {
                         HorizontalDivider()
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.feed_save_for_offline)) },
@@ -1103,11 +1141,12 @@ fun PostCard(
     val postTextCollapsible = inPostDetail &&
         bodyMaxLines == Int.MAX_VALUE &&
         state.collapsiblePostText &&
-        post.body.isNotBlank()
+        post.body.hasMarkdownToShow()
     var postTextCollapsed by remember(post.id) { mutableStateOf(false) }
     var reportDialogVisible by remember(post.id) { mutableStateOf(false) }
     var muteSheetVisible by remember(post.id) { mutableStateOf(false) }
     var copySheetVisible by remember(post.id) { mutableStateOf(false) }
+    var filterSheetVisible by remember(post.id) { mutableStateOf(false) }
     // ISSUE34_USER_TAGS_V1
     val authorTag = state.userTagFor(post.author)
     var userTagEditorVisible by remember(post.id) { mutableStateOf(false) }
@@ -1294,6 +1333,7 @@ fun PostCard(
                         post.community,
                     ),
                     onDismissMenu = { overflowExpanded = false },
+                    author = post.author,
                     onChangeFlair = {
                         if (onModeratePost != null) {
                             onModeratePost()
@@ -1304,6 +1344,17 @@ fun PostCard(
                         }
                     },
                 )
+                // REFINE03_THE_POST_MENU_FILTERS_ITS_AUTHOR_DOMAIN_OR_FLAIR_V1: the author, a link's
+                // domain or the flair into the content filters, without typing them in Settings.
+                if (!inPostDetail && postFilterChoices(post).isNotEmpty()) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.filter_menu_entry)) },
+                        onClick = {
+                            overflowExpanded = false
+                            filterSheetVisible = true
+                        },
+                    )
+                }
                 // SAFETY01A3_REAL_POST_HIDE_UNHIDE_REPORT_UI_V1
                 DropdownMenuItem(
                     text = { Text(if (postHidden) stringResource(R.string.all_unhide_post) else stringResource(R.string.all_hide_post)) },
@@ -1366,9 +1417,13 @@ fun PostCard(
             }
         }
     }
+    // REFINE03_A_SHOWN_FILTERED_POST_SAYS_WHICH_FILTER_V1: only in a feed whose filtered posts
+    // were let through with Show; the line sits above the card, inside the same list item.
+    val filterReason = if (inPostDetail) null else LocalRevealedFilterReason.current?.invoke(post)
+    val postSurface: @Composable (Modifier) -> Unit = { surfaceModifier ->
     // ISSUE16_POST_SWIPE_ACTION_SURFACE_V1
     SwipeActionSurface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = surfaceModifier.fillMaxWidth(),
         // ISSUE234_FEED_POST_LAYOUTS_V1: a half-width grid tile has no room to swipe.
         enabled = state.swipeActionsEnabled && swipeActionsEnabled && layout != PostLayout.GRID,
         reduceMotion = state.motionReduced,
@@ -1595,7 +1650,7 @@ fun PostCard(
                     text = post.title,
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier
-                        .padding(top = 8.dp, bottom = if (post.body.isNotBlank()) 5.dp else 2.dp)
+                        .padding(top = 8.dp, bottom = if (post.body.hasMarkdownToShow()) 5.dp else 2.dp)
                         .then(
                             if (postTextCollapsible) {
                                 Modifier.clickable(
@@ -1619,7 +1674,7 @@ fun PostCard(
                             }
                             .padding(vertical = 4.dp),
                     )
-                } else if (post.body.isNotBlank() && bodyMaxLines == Int.MAX_VALUE) {
+                } else if (post.body.hasMarkdownToShow() && bodyMaxLines == Int.MAX_VALUE) {
                     // ISSUE8_INLINE_REDDIT_MEDIA_V1: the open post shows a self
                     // post's inline images and Giphy like a comment's.
                     // ISSUE310B_THE_SETTING_IS_FOR_COMMENTS_ONLY_V1 (review 2026-11-21): the post's
@@ -1634,7 +1689,7 @@ fun PostCard(
                             },
                         )
                     }
-                } else if (post.body.isNotBlank()) {
+                } else if (post.body.hasMarkdownToShow()) {
                     MarkdownText(
                         text = post.body,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1667,6 +1722,18 @@ fun PostCard(
             )
         }
     }
+    }
+    }
+    if (filterReason != null) {
+        androidx.compose.foundation.layout.Column(modifier.fillMaxWidth()) {
+            FilterReasonLine(filterReason)
+            postSurface(Modifier)
+        }
+    } else {
+        postSurface(modifier)
+    }
+    if (filterSheetVisible) {
+        PostFilterSheet(post = post, state = state, onDismiss = { filterSheetVisible = false })
     }
     if (reportDialogVisible) {
         RedditContentReportDialog(

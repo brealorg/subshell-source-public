@@ -16,6 +16,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- ISSUE286_UPDATE_INSTALLS_THROUGH_ANDROIDS_INSTALLER_V1: Update installs the release's own APK. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- REFINE04_AN_UPDATE_INSTALLS_WITHOUT_A_SECOND_QUESTION_V1 (owner): a normal permission; Android 12+
+         lets the installer of record update its own app without asking again. -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <!-- LOWUI_LEGACY_DOWNLOADS_ASK_FOR_STORAGE_V1 (OCB-084): public Downloads before Android 10. -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
@@ -194,10 +197,20 @@
         <receiver
             android:name=".inbox.InboxReplyReceiver"
             android:exported="false" />
+        <!-- REFINE03_A_NOTIFICATION_CAN_MARK_ITS_ITEM_READ_V1: "Mark read" on an Inbox
+             notification; it takes only a sealed, immutable intent. -->
+        <receiver
+            android:name=".inbox.InboxMarkReadReceiver"
+            android:exported="false" />
         <!-- FOLLOWTHREAD01_STOP_FOLLOWING_IS_SENT_ONCE_V1: "Stop following" in a followed post's
              notification; it takes only a sealed intent. -->
         <receiver
             android:name=".communityposts.FollowedPostStopReceiver"
+            android:exported="false" />
+        <!-- REFINE03_A_WATCHED_COMMUNITY_IS_TURNED_OFF_FROM_ITS_NOTIFICATION_V1: "Turn off for r/x"
+             in a watched community's notification; it takes only a sealed intent. -->
+        <receiver
+            android:name=".communityposts.CommunityWatchStopReceiver"
             android:exported="false" />
         <!-- SEC320_THE_WIDGET_NEVER_CARRIES_THE_LAUNCH_KEY_V1: an Inbox widget row lands here
              without the notification launch key; Glance starts it with Subshell's identity. -->

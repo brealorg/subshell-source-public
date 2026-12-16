@@ -1,9 +1,12 @@
 package io.github.brealorg.subshell.ui.screens
 
+import io.github.brealorg.subshell.ui.components.stickyHeaderOutsideCapture
+import io.github.brealorg.subshell.ui.components.scrollCaptureInProgress
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import io.github.brealorg.subshell.R
 import io.github.brealorg.subshell.ui.UiText
+import io.github.brealorg.subshell.ui.noticeInfo
 import io.github.brealorg.subshell.ui.error.ReportFailureDiagnostic
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.FlowRow
@@ -175,6 +178,10 @@ internal const val PROFILE_READING_TAB = 8
 private const val PROFILE_FOLLOWING_TAB = 9
 // The tab's key in the label lists (shown through profileTabText, not as is).
 private const val PROFILE_FOLLOWING_KEY = "Following"
+// REFINE03_PRIVATE_NOTES_ARE_LISTED_IN_THE_LIBRARY_V1: every private note and label on this phone,
+// to find, change or remove them (they were reachable only from each person's profile or post).
+private const val PROFILE_NOTES_TAB = 10
+private const val PROFILE_NOTES_KEY = "Notes"
 private const val PROFILE_HISTORY_FIRST_TAB = PROFILE_SAVED_TAB
 private const val PROFILE_HISTORY_LAST_TAB = PROFILE_HIDDEN_TAB
 
@@ -200,6 +207,7 @@ internal val PROFILE_OWN_DESTINATION_LABELS = listOf(
     "Drafts",
     "Reading",
     PROFILE_FOLLOWING_KEY,
+    PROFILE_NOTES_KEY,
 )
 
 // LIBRARY02A1_NESTED_COMPACT_YOU_LIBRARY_V1
@@ -220,6 +228,7 @@ internal val PROFILE_LIBRARY_DESTINATION_TABS = listOf(
     PROFILE_HIDDEN_TAB,
     PROFILE_BLOCKED_TAB,
     PROFILE_FOLLOWING_TAB,
+    PROFILE_NOTES_TAB,
     PROFILE_DRAFTS_TAB,
     PROFILE_READING_TAB,
 )
@@ -301,6 +310,7 @@ internal fun profileTabText(key: String): String = when (key) {
     "Drafts" -> stringResource(R.string.scr_profile_tab_drafts)
     "Reading" -> stringResource(R.string.scr_profile_tab_reading)
     PROFILE_FOLLOWING_KEY -> stringResource(R.string.scr_profile_tab_following)
+    PROFILE_NOTES_KEY -> stringResource(R.string.scr_profile_tab_notes)
     "Library" -> stringResource(R.string.scr_profile_tab_library)
     else -> key
 }
@@ -325,6 +335,7 @@ private fun profileDestinationIcon(tab: Int): ImageVector = when (tab) {
     PROFILE_DRAFTS_TAB -> Symbols.Edit
     PROFILE_READING_TAB -> Symbols.Schedule
     PROFILE_FOLLOWING_TAB -> Symbols.Group
+    PROFILE_NOTES_TAB -> Symbols.Label
     else -> Symbols.Article
 }
 
@@ -342,10 +353,10 @@ fun UserProfileScreen(
     onAppendRedditUserSubmitted: (String, String, RedditProfilePostsOrder) -> Unit = { _, _, _ -> },
     redditAccountHistoryState: RedditAccountHistoryUiState =
         RedditAccountHistoryUiState(),
-    onRefreshRedditAccountHistory: (String, String, RedditAccountHistoryKind) -> Unit =
-        { _, _, _ -> },
-    onAppendRedditAccountHistory: (String, String, RedditAccountHistoryKind) -> Unit =
-        { _, _, _ -> },
+    onRefreshRedditAccountHistory: (String, String, RedditAccountHistoryKind, RedditProfilePostsOrder) -> Unit =
+        { _, _, _, _ -> },
+    onAppendRedditAccountHistory: (String, String, RedditAccountHistoryKind, RedditProfilePostsOrder) -> Unit =
+        { _, _, _, _ -> },
     redditSavedHistoryState: RedditSavedHistoryUiState = RedditSavedHistoryUiState(),
     onRefreshRedditSavedHistory: (String, String) -> Unit = { _, _ -> },
     onAppendRedditSavedHistory: (String, String) -> Unit = { _, _ -> },
@@ -453,6 +464,11 @@ fun UserProfileScreen(
         }
     val authenticatedRedditAccountHistory =
         authenticatedRedditAccountHistoryKind != null
+    val historyOrder = if (authenticatedRedditProfileComments) {
+        state.profileCommentsOrder
+    } else {
+        RedditProfilePostsOrder.DEFAULT
+    }
     val authenticatedRedditPostHistory =
         authenticatedRedditAccountHistoryKind?.isPostHistory == true
     val pagingKey = remember(
@@ -464,6 +480,7 @@ fun UserProfileScreen(
         authenticatedRedditMixedSaved,
         authenticatedRedditAccountHistoryKind,
         state.profilePostsOrder,
+        historyOrder,
     ) {
         when {
             authenticatedRedditUserSubmitted ->
@@ -482,6 +499,7 @@ fun UserProfileScreen(
                     accountStableId = state.activeAccountId,
                     username = username,
                     kind = authenticatedRedditAccountHistoryKind,
+                    order = historyOrder,
                 )
             !authenticated && isOwnProfile && tab in PROFILE_HISTORY_FIRST_TAB..PROFILE_HISTORY_LAST_TAB ->
                 libraryPostFeedQueryKey(profileLibraryTabForDestination(tab))
@@ -500,6 +518,7 @@ fun UserProfileScreen(
             tab != PROFILE_DRAFTS_TAB &&
                 tab != PROFILE_BLOCKED_TAB &&
                 tab != PROFILE_FOLLOWING_TAB &&
+                tab != PROFILE_NOTES_TAB &&
                 tab != PROFILE_READING_TAB &&
                 (
                     !authenticated ||
@@ -542,7 +561,7 @@ fun UserProfileScreen(
                     accountStableId = state.activeAccountId,
                     username = username,
                     kind = kind,
-                ),
+                ) && redditAccountHistoryState.order == historyOrder,
             )
             uiDebugLog(
                 "SubshellProfileHistory",
@@ -554,6 +573,7 @@ fun UserProfileScreen(
                     state.activeAccountId,
                     username,
                     kind,
+                    historyOrder,
                 )
             }
         }
@@ -632,7 +652,7 @@ fun UserProfileScreen(
                 accountStableId = state.activeAccountId,
                 username = username,
                 kind = kind,
-            )
+            ) && redditAccountHistoryState.order == historyOrder
         } == true
     val activeRedditAccountHistoryState =
         if (redditAccountHistoryStateMatches) {
@@ -686,6 +706,54 @@ fun UserProfileScreen(
     }
     val savedFolderShown = savedLibraryView.library?.folder(savedLibraryView.filter.folderId)
     val savedHistoryItems = savedLibraryView.items
+    var notesQuery by rememberSaveable(state.activeAccountId) { mutableStateOf("") }
+    var notesEditing by rememberSaveable(state.activeAccountId) { mutableStateOf<String?>(null) }
+    val notesNotices = LocalViewportErrorHostState.current
+    notesEditing?.let { name ->
+        UserTagEditorDialog(
+            username = name,
+            existing = state.userTagFor(name),
+            onDismiss = { notesEditing = null },
+            onSave = { tag ->
+                notesEditing = null
+                val before = state.userTagFor(name)
+                val account = state.activeAccountId
+                state.setUserTag(name, tag)
+                if (tag == null && before != null) {
+                    notesNotices.noticeInfo(
+                        UiText.Resource(R.string.private_notes_removed),
+                        UiText.Plain("u/$name"),
+                        UiText.Resource(R.string.comp_undo),
+                    ) { if (state.activeAccountId == account) state.setUserTag(name, before) }
+                }
+            },
+        )
+    }
+    // REFINE03_SAVED_ITEMS_ARE_SELECTED_TOGETHER_V1: long press selects, as in Inbox; by fullname,
+    // for this account and this tab only.
+    var savedSelection by remember(state.activeAccountId, authenticatedRedditMixedSaved) { mutableStateOf(emptySet<String>()) }
+    val savedSelectionNotices = LocalViewportErrorHostState.current
+    val savedSelected = savedHistoryItems.filter { it.fullname in savedSelection }
+    LaunchedEffect(savedHistoryItems) {
+        val shown = savedHistoryItems.mapTo(HashSet()) { it.fullname }
+        if (!shown.containsAll(savedSelection)) savedSelection = savedSelection intersect shown
+    }
+    androidx.activity.compose.BackHandler(enabled = savedSelection.isNotEmpty()) { savedSelection = emptySet() }
+    // SAVEDSELECTION01_THE_TOP_BAR_STAYS_WHILE_ITEMS_ARE_SELECTED_V1: the top bar stays while items
+    // are selected; when the selection ends it is left shown, not slid away under the reader.
+    val savedSelectionActive = savedSelection.isNotEmpty()
+    androidx.compose.runtime.DisposableEffect(savedSelectionActive) {
+        if (savedSelectionActive) state.savedSelectionActive = true
+        onDispose {
+            if (savedSelectionActive) {
+                state.savedSelectionActive = false
+                state.showChrome()
+            }
+        }
+    }
+    val toggleSavedSelection: (RedditSavedHistoryUiItem) -> Unit = { item ->
+        savedSelection = if (item.fullname in savedSelection) savedSelection - item.fullname else savedSelection + item.fullname
+    }
     // SAVEDLIBRARY01_THE_SEARCH_FIELD_STAYS_ABOVE_THE_KEYBOARD_V1: while the reader types, the field is
     // at the top, with room under a short result so that it can stay there.
     var savedSearchFocused by remember(authenticatedRedditMixedSaved) { mutableStateOf(false) }
@@ -836,6 +904,7 @@ fun UserProfileScreen(
                     state.activeAccountId,
                     username,
                     RedditAccountHistoryKind.COMMENTS,
+                    historyOrder,
                 )
             }
         } else {
@@ -913,6 +982,7 @@ fun UserProfileScreen(
             tab == PROFILE_COMMENTS_TAB ||
             tab == PROFILE_BLOCKED_TAB ||
             tab == PROFILE_FOLLOWING_TAB ||
+            tab == PROFILE_NOTES_TAB ||
             tab == PROFILE_DRAFTS_TAB ||
             tab == PROFILE_READING_TAB
     ) {
@@ -977,9 +1047,13 @@ fun UserProfileScreen(
                     if (profilePosts.isEmpty()) add("no-posts")
                     else addAll(profilePosts.map { post -> "profile-post-${post.id}" })
                 }
-                PROFILE_COMMENTS_TAB -> if (profileComments.isEmpty()) add("no-comments")
-                else addAll(profileComments.map { comment -> "profile-comment-${comment.id}" })
+                PROFILE_COMMENTS_TAB -> {
+                    if (authenticatedRedditProfileComments) add("profile-comments-order")
+                    if (profileComments.isEmpty()) add("no-comments")
+                    else addAll(profileComments.map { comment -> "profile-comment-${comment.id}" })
+                }
                 PROFILE_SAVED_TAB -> if (authenticatedRedditMixedSaved) {
+                    if (savedSelection.isNotEmpty()) add("saved-selection")
                     if (savedLibraryView.searchShown) {
                         add("saved-library-search")
                         add("saved-library-chips")
@@ -1033,6 +1107,7 @@ fun UserProfileScreen(
                     else addAll(profileDrafts.map { draft -> "profile-draft-${draft.id}" })
                 }
             PROFILE_READING_TAB -> if (isOwnProfile) add("reading-stats")
+            PROFILE_NOTES_TAB -> if (isOwnProfile) addAll(privateNoteItemKeys(state, notesQuery))
             PROFILE_FOLLOWING_TAB -> if (isOwnProfile) {
                     val names = followedUserNames
                     if (state.followedPosts.isNotEmpty()) {
@@ -1201,6 +1276,7 @@ fun UserProfileScreen(
                         state.activeAccountId,
                         username,
                         authenticatedRedditAccountHistoryKind,
+                        historyOrder,
                     )
             }
         },
@@ -1459,6 +1535,7 @@ fun UserProfileScreen(
                 },
             )
         }
+        val capturing = scrollCaptureInProgress
         RefreshableLazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             state = listState,
@@ -1512,6 +1589,7 @@ fun UserProfileScreen(
                             state.activeAccountId,
                             username,
                             RedditAccountHistoryKind.COMMENTS,
+                            historyOrder,
                         )
                     }
                 }
@@ -1532,11 +1610,15 @@ fun UserProfileScreen(
                             state.activeAccountId,
                             username,
                             authenticatedRedditAccountHistoryKind,
+                            historyOrder,
                         )
                     }
                 }
                 authenticated -> null
-                else -> if (tab != PROFILE_DRAFTS_TAB && tab != PROFILE_BLOCKED_TAB && tab != PROFILE_FOLLOWING_TAB) {
+                else -> if (
+                    tab != PROFILE_DRAFTS_TAB && tab != PROFILE_BLOCKED_TAB &&
+                    tab != PROFILE_FOLLOWING_TAB && tab != PROFILE_NOTES_TAB
+                ) {
                     { state.refreshPostPaging(pagingKey) }
                 } else {
                     null
@@ -1584,6 +1666,7 @@ fun UserProfileScreen(
                             state.activeAccountId,
                             username,
                             RedditAccountHistoryKind.COMMENTS,
+                            historyOrder,
                         )
                     authenticatedRedditMixedSaved ->
                         onAppendRedditSavedHistory(
@@ -1597,6 +1680,7 @@ fun UserProfileScreen(
                             state.activeAccountId,
                             username,
                             authenticatedRedditAccountHistoryKind,
+                            historyOrder,
                         )
                     !authenticated ->
                         state.appendPostPaging(pagingKey)
@@ -1889,7 +1973,25 @@ fun UserProfileScreen(
                     }
                 }
                 }
-                PROFILE_COMMENTS_TAB -> if (profileComments.isEmpty()) {
+                PROFILE_COMMENTS_TAB -> {
+                // REFINE03_A_PROFILES_COMMENTS_ARE_SORTED_AS_ITS_POSTS_V1: the Comments tab is
+                // sorted as the Posts tab, with the same menu above it (also while one order has
+                // none, so the reader can go back).
+                if (authenticatedRedditProfileComments) {
+                    item("profile-comments-order") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            ProfilePostsOrderMenuButton(
+                                order = state.profileCommentsOrder,
+                                onOrderChange = state::updateProfileCommentsOrder,
+                                sortsComments = true,
+                            )
+                        }
+                    }
+                }
+                if (profileComments.isEmpty()) {
                     item("no-comments") {
                         if (authenticatedRedditProfileComments) {
                             when {
@@ -1909,6 +2011,7 @@ fun UserProfileScreen(
                                                 state.activeAccountId,
                                                 username,
                                                 RedditAccountHistoryKind.COMMENTS,
+                                                historyOrder,
                                             )
                                         },
                                     )
@@ -1928,6 +2031,7 @@ fun UserProfileScreen(
                                                 state.activeAccountId,
                                                 username,
                                                 RedditAccountHistoryKind.COMMENTS,
+                                                historyOrder,
                                             )
                                         },
                                     )
@@ -2017,7 +2121,62 @@ fun UserProfileScreen(
                         )
                     }
                 }
+                }
                 PROFILE_SAVED_TAB -> if (authenticatedRedditMixedSaved) {
+                    if (savedSelection.isNotEmpty()) {
+                        stickyHeaderOutsideCapture(capturing, "saved-selection") {
+                            val account = state.activeAccountId
+                            SavedSelectionBar(
+                                count = savedSelected.size,
+                                allSelected = savedSelected.size == savedHistoryItems.size,
+                                folderName = savedFolderShown?.name,
+                                onClose = { savedSelection = emptySet() },
+                                onSelectAll = {
+                                    savedSelection = if (savedSelected.size == savedHistoryItems.size) {
+                                        emptySet()
+                                    } else {
+                                        savedHistoryItems.mapTo(HashSet()) { it.fullname }
+                                    }
+                                },
+                                onAddToFolder = {
+                                    state.savedFolderChoiceMany = savedSelected
+                                    savedSelection = emptySet()
+                                },
+                                onRemoveFromFolder = {
+                                    val folder = savedFolderShown
+                                    if (folder != null) {
+                                        val taken = savedSelected
+                                        taken.forEach { savedLibraryPoints.onSetInFolder(account, it, folder.id, false) }
+                                        savedSelection = emptySet()
+                                        savedSelectionNotices.noticeInfo(
+                                            UiText.Resource(R.string.saved_removed_from_folder_title),
+                                            UiText.Plural(R.plurals.saved_items, taken.size, taken.size),
+                                            UiText.Resource(R.string.comp_undo),
+                                        ) {
+                                            if (state.activeAccountId == account) {
+                                                taken.forEach { savedLibraryPoints.onSetInFolder(account, it, folder.id, true) }
+                                            }
+                                        }
+                                    }
+                                },
+                                onUnsave = {
+                                    val taken = savedSelected.filter(state::savedItemIsSaved)
+                                    state.setSavedTogether(taken, saved = false)
+                                    savedSelection = emptySet()
+                                    savedSelectionNotices.noticeInfo(
+                                        UiText.Resource(R.string.saved_notice_removed),
+                                        UiText.Plural(R.plurals.saved_items, taken.size, taken.size),
+                                        UiText.Resource(R.string.comp_undo),
+                                    ) {
+                                        if (state.activeAccountId == account) {
+                                            state.setSavedTogether(taken, saved = true)
+                                        }
+                                    }
+                                },
+                                modifier = if (capturing) Modifier else Modifier.stickyBelowTopPadding(listState, "saved-selection"),
+                            )
+                        }
+                    }
                     if (savedLibraryView.searchShown) {
                         item("saved-library-search") {
                             SavedLibrarySearch(
@@ -2116,6 +2275,8 @@ fun UserProfileScreen(
                             savedHistoryItems,
                             key = { item -> savedHistoryItemKey("profile-saved", item) },
                         ) { item ->
+                            Box(Modifier.selectOnLongPress { if (savedSelection.isEmpty()) toggleSavedSelection(item) }) {
+                            LongPressSelectsOnly {
                             Column {
                             SavedEntryCaption(savedLibraryView, item)
                             when (item) {
@@ -2160,6 +2321,15 @@ fun UserProfileScreen(
                                         savedMenu = { SavedCommentMenu(item, state) },
                                     )
                                 }
+                            }
+                            }
+                            }
+                            if (savedSelection.isNotEmpty()) {
+                                SavedSelectionOverlay(
+                                    selected = item.fullname in savedSelection,
+                                    onToggle = { toggleSavedSelection(item) },
+                                    modifier = Modifier.matchParentSize(),
+                                )
                             }
                             }
                         }
@@ -2221,6 +2391,7 @@ fun UserProfileScreen(
                                                     state.activeAccountId,
                                                     username,
                                                     authenticatedRedditAccountHistoryKind,
+                                                    historyOrder,
                                                 )
                                             },
                                         )
@@ -2405,6 +2576,14 @@ fun UserProfileScreen(
                         }
                     }
                 }
+                PROFILE_NOTES_TAB -> if (isOwnProfile) {
+                    privateNoteItems(
+                        state = state,
+                        query = notesQuery,
+                        onQueryChange = { notesQuery = it },
+                        onEdit = { name -> notesEditing = name },
+                    )
+                }
                 PROFILE_FOLLOWING_TAB -> if (isOwnProfile) {
                     followedPostItems(state)
                     val names = followedUserNames
@@ -2485,6 +2664,7 @@ fun UserProfileScreen(
                                 state.activeAccountId,
                                 username,
                                 RedditAccountHistoryKind.COMMENTS,
+                                historyOrder,
                             )
                         },
                     )
@@ -2508,6 +2688,7 @@ fun UserProfileScreen(
                                     state.activeAccountId,
                                     username,
                                     accountHistoryKind,
+                                    historyOrder,
                                 )
                             },
                         )
@@ -3456,7 +3637,7 @@ private fun ProfileBannerPlaceholder(
 }
 
 @Composable
-private fun EmptyProfileTab(title: String, description: String) {
+internal fun EmptyProfileTab(title: String, description: String) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,

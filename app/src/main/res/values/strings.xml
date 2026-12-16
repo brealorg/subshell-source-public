@@ -899,6 +899,7 @@
     <string name="feed_share_comment">Share comment</string>
     <!-- Used in: Common -->
     <string name="feed_choose_feed_sorting">Choose feed sorting</string>
+    <string name="feed_menu">Feed options</string>
     <!-- Used in: Common -->
     <string name="feed_time_period">Time period · %1$s</string>
     <!-- Used in: Common -->
@@ -1365,6 +1366,8 @@
     <string name="comp_ban_user">Ban user</string>
     <!-- Used in: ModeratorUserManagement -->
     <string name="comp_mute_user">Mute user</string>
+    <string name="mod_ban_author">Ban %1$s</string>
+    <string name="mod_mute_author">Mute %1$s</string>
     <!-- Used in: ModeratorUserManagement -->
     <string name="comp_approve_user">Approve user</string>
     <!-- Used in: ModeratorUserManagement -->
@@ -2926,10 +2929,6 @@
     <string name="notice_update_you_are_on_update_in_settings">You\'re on %1$s. Update in Settings › Updates.</string>
     <!-- TRANSLATE06_NOTIFICATIONS_V1 -->
     <!-- Used in: InboxNotifications -->
-    <string name="notif_channel_inbox">Inbox</string>
-    <!-- Used in: InboxNotifications -->
-    <string name="notif_channel_inbox_description">New Reddit activity, private messages, and Modmail found by background Inbox sync</string>
-    <!-- Used in: InboxNotifications -->
     <string name="notif_new_inbox_activity">New Reddit Inbox activity</string>
     <!-- Used in: InboxNotifications -->
     <string name="notif_open_conversation">Open the conversation</string>
@@ -3401,6 +3400,19 @@
     <string name="content_filter_community_description">Matches a complete community name</string>
     <!-- Used in: ContentFilters -->
     <string name="content_filter_user_label">Users</string>
+    <string name="filter_menu_entry">Filter…</string>
+    <string name="filter_sheet_title">Filter posts</string>
+    <string name="filter_sheet_description">Added to your content filters. Change them in Settings › Feeds &amp; content › Content filters.</string>
+    <string name="filter_sheet_posts_by">Posts by %1$s</string>
+    <string name="filter_sheet_links_to">Links to %1$s</string>
+    <string name="filter_sheet_posts_with_flair">Posts with the flair “%1$s”</string>
+    <string name="filter_sheet_added">Filtered</string>
+    <string name="filter_reason_shown">Filtered by %1$s</string>
+    <string name="filter_reason_topic">Filtered by your topic filter</string>
+    <string name="filter_reason_account">Filtered by your account filter</string>
+    <string name="filter_reason_flair_value">the flair “%1$s”</string>
+    <string name="filter_reason_word_value">“%1$s”</string>
+    <string name="filter_reason_in_community">%1$s in %2$s</string>
     <!-- Used in: ContentFilters -->
     <string name="content_filter_user_singular_label">user</string>
     <!-- Used in: ContentFilters -->
@@ -3987,7 +3999,6 @@
     <!-- Used in: ModeratorUserManagement, PagingComponents -->
     <string name="all_loading">Loading…</string>
     <!-- Used in: ModeratorUserManagement -->
-    <string name="all_load_more">Load more</string>
     <!-- Used in: ModeratorUserManagement -->
     <string name="all_muted_users">Muted users</string>
     <!-- Used in: ModeratorUserManagement -->
@@ -5008,7 +5019,7 @@
     <!-- Used in: SubshellApp -->
     <string name="all2_drafts">Drafts</string>
     <!-- Used in: UpdatesScreen -->
-    <string name="all2_android_asks_once_whether_subshell_may_install">Android asks once whether subshell may install apps. subshell installs only its own update from the GitHub release, after checking it against the published SHA-256, and Android asks you before it installs.</string>
+    <string name="all2_android_asks_once_whether_subshell_may_install">Android asks once whether subshell may install apps. subshell installs only its own update from the GitHub release, after checking it against the published SHA-256. On Android 12 and later the update usually installs without another question: subshell closes, and a notification opens it again.</string>
     <!-- Used in: UpdatesScreen -->
     <string name="all2_installed">Installed</string>
     <!-- Used in: UpdatesScreen -->
@@ -5534,6 +5545,9 @@
     <string name="comment_collapsed">Comment collapsed</string>
     <!-- Used in: PostScreen -->
     <string name="comment_hidden_by_account_filter">Hidden by your account filter</string>
+    <string name="content_filter_users_in_comments">Also in comment sections</string>
+    <string name="content_filter_users_in_comments_description">Folds their comments and the replies under them in every thread. Tap to open one.</string>
+    <string name="comment_hidden_by_user_filter">Hidden by your filters</string>
     <!-- TRANSLATE15_PLURALS_2_V1 -->
     <!-- Used in: MediaComponents -->
     <plurals name="gallery_none_saved">
@@ -6104,6 +6118,14 @@
     <string name="media_share_failed_detail">This media could not be prepared for sharing</string>
     <!-- Used in: MediaDownloadPanel -->
     <string name="media_download_failed_detail">This media could not be saved</string>
+    <string name="media_failed_too_large">It is larger than 200 MB, the most Subshell saves or shares</string>
+    <string name="media_failed_no_connection">No connection. Try again when you are online</string>
+    <string name="media_failed_gone">It is no longer where it was hosted</string>
+    <string name="media_failed_storage_full">The phone\'s storage is full. Free some space and try again</string>
+    <string name="media_progress_percent">%1$d%%</string>
+    <string name="media_saving_percent">Saving %1$d%%</string>
+    <string name="media_saving_percent_tap_to_cancel">Saving %1$d%% · tap to cancel</string>
+    <string name="media_preparing_percent_tap_to_cancel">Preparing %1$d%% · tap to cancel</string>
     <!-- Used in: VideoPlayer -->
     <string name="comp_hide_video_controls">Hide video controls</string>
     <!-- Used in: VideoPlayer -->
@@ -7737,6 +7759,8 @@
     <string name="upd_the_update_information_couldn_t_be_read">The update information couldn\'t be read. Try again later.</string>
     <!-- Used in: UpdateNotifications -->
     <string name="update_notification_confirm">Finish the subshell update</string>
+    <string name="update_notification_installed">subshell %1$s is installed</string>
+    <string name="update_notification_installed_text">Tap to open subshell again.</string>
     <!-- Used in: UpdatesScreen -->
     <string name="upd_you_have_the_latest_version">You have the latest version.</string>
     <!-- Used in: UpdateNotifications, UpdatesScreen -->
@@ -8037,6 +8061,14 @@
     <!-- ISSUE321 profile actions and Following -->
     <!-- Used in: UserProfileScreen -->
     <string name="scr_profile_tab_following">Following</string>
+    <string name="scr_profile_tab_notes">Notes</string>
+    <string name="private_notes_empty_title">No private notes</string>
+    <string name="private_notes_empty_text">A label or note you add to someone shows here. Only you see them.</string>
+    <string name="private_notes_search">Search notes</string>
+    <string name="private_notes_none_found_text">No name, label or note matches.</string>
+    <string name="private_notes_edit">Edit note</string>
+    <string name="private_notes_open_profile">Open u/%1$s</string>
+    <string name="private_notes_removed">Note removed</string>
     <!-- Used in: ProfileActions -->
     <string name="profile_actions_for">Actions for u/%1$s</string>
     <!-- Used in: FollowedPostRows, ProfileActions, UserProfileScreen -->
@@ -8126,7 +8158,7 @@
     <!-- Used in: SettingsScreen -->
     <string name="theme_style">Style</string>
     <!-- Used in: SettingsScreen -->
-    <string name="theme_style_description">How strongly the colour is used</string>
+    <string name="theme_style_description">How your colour is used</string>
     <!-- Used in: ThemePalette -->
     <string name="theme_style_tonal_spot">Tonal spot</string>
     <!-- Used in: ThemePalette -->
@@ -8137,6 +8169,16 @@
     <string name="theme_style_expressive">Expressive</string>
     <!-- Used in: ThemePalette -->
     <string name="theme_style_monochrome">Monochrome</string>
+    <!-- Used in: ThemePalette -->
+    <string name="theme_style_tonal_spot_description">A soft, calm version of your colour</string>
+    <!-- Used in: ThemePalette -->
+    <string name="theme_style_neutral_description">Almost grey, with a hint of your colour</string>
+    <!-- Used in: ThemePalette -->
+    <string name="theme_style_vibrant_description">Strong, close to the colour you pick</string>
+    <!-- Used in: ThemePalette -->
+    <string name="theme_style_expressive_description">Your colour with a contrasting second colour</string>
+    <!-- Used in: ThemePalette -->
+    <string name="theme_style_monochrome_description">Black, white and greys, no colour</string>
     <!-- Used in: SettingsScreen -->
     <string name="theme_contrast">Contrast</string>
     <!-- Used in: ThemePalette -->
@@ -8297,6 +8339,8 @@
     <string name="notif_followed_posts_new_comments">New comments in posts you follow</string>
     <!-- Used in: CommunityPostNotifications -->
     <string name="notif_stop_following">Stop following</string>
+    <string name="notif_turn_off_for_community">Turn off for %1$s</string>
+    <string name="notif_turn_off_this_community">Turn off for this community</string>
     <!-- Used in: FollowedPostRows -->
     <string name="followed_posts">Posts</string>
     <!-- Used in: FollowedPostRows -->
@@ -8385,6 +8429,19 @@
     <string name="saved_delete_folder_text">Only the folder goes. Everything in it stays saved.</string>
     <!-- Used in: Common, PostScreen, SavedFolders +1 -->
     <string name="saved_add_to_folder">Add to folder</string>
+    <string name="saved_select_item">Select</string>
+    <string name="saved_select_all">Select all</string>
+    <string name="saved_select_none">Select none</string>
+    <string name="saved_remove_from_folder">Remove from %1$s</string>
+    <string name="saved_removed_from_folder_title">Removed from the folder</string>
+    <plurals name="saved_selected_count">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <plurals name="saved_add_many_to_folder">
+        <item quantity="one">Add %1$d item to folder</item>
+        <item quantity="other">Add %1$d items to folder</item>
+    </plurals>
     <!-- Used in: SavedFolders -->
     <string name="saved_folders_are_local">Reddit doesn\'t see your folders. They stay on this phone, and in your backups if you turn that on.</string>
     <!-- Used in: BackupRestoreScreen, FirstRunSetup -->
@@ -8428,7 +8485,6 @@
     <!-- Used in: PostScreen -->
     <string name="thread_live_stopped">Live is off</string>
     <!-- Used in: PostScreen -->
-    <string name="thread_live_stopped_rate_limit">Reddit asked Subshell to wait, so new comments are no longer read by themselves.</string>
     <!-- Used in: PostScreen -->
     <string name="thread_live_stopped_no_answer">Reddit has not answered for a while, so new comments are no longer read by themselves.</string>
     <!-- Used in: LiveThread -->
@@ -8513,6 +8569,13 @@
     <string name="offline_copy_saved">Saved %1$s</string>
     <!-- Used in: OfflineCopyRow -->
     <string name="offline_copy_follows">The posts you had loaded first, then those saved %1$s</string>
+    <string name="offline_open_saved_copy">Open saved copy</string>
+    <string name="offline_save_every_night">Save every night</string>
+    <string name="offline_every_night_full">%1$d are saved every night already</string>
+    <string name="offline_every_night_added">Saved every night</string>
+    <string name="offline_copy_chosen_title">Showing what is saved</string>
+    <string name="offline_copy_show_latest">Show latest</string>
+    <string name="offline_copy_gone">Nothing saved yet</string>
     <!-- Used in: OfflineCopyRow -->
     <string name="offline_time_today">today %1$s</string>
     <!-- Used in: OfflineCopyRow -->
@@ -8534,4 +8597,36 @@
         <item quantity="one">%d post, not saved yet</item>
         <item quantity="other">%d posts, not saved yet</item>
     </plurals>
+    <string name="modmail_label_internal">Internal</string>
+    <string name="modmail_label_highlighted">Highlighted</string>
+    <string name="modmail_label_archived">Archived</string>
+    <string name="modmail_label_muted">Muted</string>
+    <string name="logout_removes_what_is_kept_here">Its saved folders, posts saved for offline, followed posts and drafts are removed from this phone. Nothing changes on Reddit. To keep the folders, back them up first (Backup &amp; restore › Saved items and folders).</string>
+    <string name="offline_source_removed_title">Removed from offline reading</string>
+    <string name="saved_search_oldest_removed_title">Saved. %1$d is the most, so the oldest went:</string>
+    <string name="notifications_android_off_title">Android has turned off notifications for Subshell</string>
+    <string name="notifications_android_off_text">None of the notifications below are shown until they are allowed in Android\'s settings.</string>
+    <string name="notifications_android_off_open">Open settings</string>
+    <!-- INBOXCHANNELS01 (#327): Notification types -->
+    <string name="notification_types_sound_in_android">Sound, vibration and pop-ups for each type are set in Android\'s settings.</string>
+    <string name="notification_type_off_in_android">Off in Android\'s settings</string>
+    <string name="notification_types_open_android_settings">Open Android\'s settings</string>
+    <string name="followed_post_follow_again">Follow again</string>
+    <string name="followed_post_options">Options for %1$s</string>
+    <plurals name="thread_live_stopped_rate_limit_minutes">
+        <item quantity="one">Reddit asked Subshell to wait, so new comments are no longer read by themselves. Reddit allows more in about %d minute.</item>
+        <item quantity="other">Reddit asked Subshell to wait, so new comments are no longer read by themselves. Reddit allows more in about %d minutes.</item>
+    </plurals>
+    <string name="thread_live_turn_on_again">Turn on again</string>
+    <string name="thread_find_waiting_for_reddit">Waiting for Reddit, then searching on · searched %1$d of %2$d</string>
+    <string name="thread_find_paused_at_limit">Searched %1$d of %2$d · Next after the last match searches further</string>
+    <string name="thread_find_part_failed">Searched %1$d of %2$d · part of the thread did not load</string>
+    <string name="post_new_comments_next">Go to the next new comment</string>
+    <string name="recent_remove">Remove %1$s from recents</string>
+    <string name="recent_removed">Removed from recents</string>
+    <string name="recent_cleared">Cleared</string>
+    <string name="all_show_read_posts_from_the_sort_menu">Show read posts from the sort menu.</string>
+    <string name="viewer_saved_of">%1$d of %2$d saved in %3$s</string>
+    <string name="widget_posts_updated">Updated %1$s</string>
+    <string name="widget_posts_all_left_out">Every post here is hidden or filtered.</string>
 </resources>

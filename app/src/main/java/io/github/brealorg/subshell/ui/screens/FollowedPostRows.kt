@@ -1,5 +1,21 @@
 package io.github.brealorg.subshell.ui.screens
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import io.github.brealorg.subshell.ui.symbols.Symbols
+import io.github.brealorg.subshell.communityposts.followPostAgain
+import io.github.brealorg.subshell.communityposts.canFollowAgain
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
@@ -46,7 +62,7 @@ private fun FollowingHeading(text: String) {
 @Composable
 private fun FollowedPostRow(state: SubshellState, post: FollowedPost) {
     val uriHandler = LocalUriHandler.current
-    val place = post.community.takeIf(String::isNotBlank)?.let(::postPlaceLabel)
+    val place = post.community.takeIf(String::isNotBlank)?.let(state::subredditLabel)
     val reason = post.stopped?.let { followedPostStopLabel(it) }
     ListCard(
         headline = when {
@@ -63,11 +79,41 @@ private fun FollowedPostRow(state: SubshellState, post: FollowedPost) {
         headlineMaxLines = 2,
         supportingMaxLines = 2,
         trailing = {
-            OutlinedButton(
-                onClick = { state.unfollowPost(post.postId) },
-                enabled = state.postFollowControlEnabled(post.postId),
-                contentPadding = PaddingValues(horizontal = 14.dp),
-            ) { Text(stringResource(R.string.profile_unfollow)) }
+            if (post.stopped.canFollowAgain()) {
+                // REFINE02_A_STOPPED_POST_CAN_BE_FOLLOWED_AGAIN_V1: it still said only Unfollow.
+                val context = LocalContext.current
+                val scope = rememberCoroutineScope()
+                var menu by remember(post.postId) { mutableStateOf(false) }
+                Box {
+                    IconButton(onClick = { menu = true }) {
+                        Icon(Symbols.MoreVert, contentDescription = stringResource(R.string.followed_post_options, place ?: post.title))
+                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.followed_post_follow_again)) },
+                            onClick = {
+                                menu = false
+                                val account = state.activeAccountId
+                                scope.launch(Dispatchers.IO) { followPostAgain(context.applicationContext, account, post.postId) }
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.profile_unfollow)) },
+                            enabled = state.postFollowControlEnabled(post.postId),
+                            onClick = {
+                                menu = false
+                                state.unfollowPost(post.postId)
+                            },
+                        )
+                    }
+                }
+            } else {
+                OutlinedButton(
+                    onClick = { state.unfollowPost(post.postId) },
+                    enabled = state.postFollowControlEnabled(post.postId),
+                    contentPadding = PaddingValues(horizontal = 14.dp),
+                ) { Text(stringResource(R.string.profile_unfollow)) }
+            }
         },
     )
 }

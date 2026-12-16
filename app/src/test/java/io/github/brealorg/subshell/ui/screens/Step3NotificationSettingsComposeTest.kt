@@ -35,7 +35,7 @@ import io.github.brealorg.subshell.data.account.AccountSessionSummary
 import io.github.brealorg.subshell.harness.RetryOnRobolectricRendererFlake
 import io.github.brealorg.subshell.harness.ensureWorkManagerInitialized
 import io.github.brealorg.subshell.inbox.INBOX_BACKGROUND_SYNC_UNIQUE_WORK
-import io.github.brealorg.subshell.inbox.INBOX_NOTIFICATION_CHANNEL_ID
+import io.github.brealorg.subshell.inbox.InboxNotificationChannel
 import io.github.brealorg.subshell.inbox.InboxBackgroundEventStore
 import io.github.brealorg.subshell.inbox.InboxNotificationCenter
 import io.github.brealorg.subshell.inbox.inboxBackgroundEventKey
@@ -257,7 +257,7 @@ class Step3NotificationSettingsComposeTest {
         assertFalse(store.reconcile("reddit:me", listOf("a", "b")).initializedBefore)
         assertNotNull(
             context.getSystemService(NotificationManager::class.java)
-                .getNotificationChannel(INBOX_NOTIFICATION_CHANNEL_ID),
+                .getNotificationChannel(InboxNotificationChannel.REPLIES.id),
         )
         val work = WorkManager.getInstance(context).getWorkInfosForUniqueWork(INBOX_BACKGROUND_SYNC_UNIQUE_WORK).get()
         assertEquals(1, work.count { !it.state.isFinished })

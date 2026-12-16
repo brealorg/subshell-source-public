@@ -22,6 +22,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.brealorg.subshell.R
 import io.github.brealorg.subshell.data.account.LiveCommentsRead
+import io.github.brealorg.subshell.data.diagnostics.RedditRateLimitSnapshot
+import io.github.brealorg.subshell.data.diagnostics.RedditReadDiagnostics
 import io.github.brealorg.subshell.model.Comment
 import io.github.brealorg.subshell.model.isMoreRepliesNode
 import io.github.brealorg.subshell.ui.LocalLiveThread
@@ -35,9 +37,39 @@ private const val LIVE_THREAD_FAILURES = 4
 
 internal enum class LiveThreadStop { RATE_LIMITED, NO_ANSWER }
 
+/** Reads left in Reddit's window under which Live slows down, and under which it waits for the window. */
+internal const val LIVE_THREAD_SLOW_BELOW = 500
+internal const val LIVE_THREAD_WAIT_BELOW = 100
+internal const val LIVE_THREAD_SLOW_INTERVAL_MS = 60_000L
+private const val LIVE_THREAD_LONGEST_WAIT_MS = 600_000L
+
+/**
+ * REFINE02_LIVE_SLOWS_DOWN_BEFORE_REDDIT_SAYS_STOP_V1: Live read every 15 s whatever budget was
+ * left, and a rate limit then stopped it for good. With little left it reads once a minute, and
+ * with almost nothing it waits for Reddit's window to start again.
+ */
+internal fun liveThreadDelayMs(budget: RedditRateLimitSnapshot?, nowEpochMs: Long): Long {
+    val resetAt = budget?.let { it.atEpochMs + (it.resetSeconds ?: 0) * 1_000L } ?: return LIVE_THREAD_INTERVAL_MS
+    if (nowEpochMs >= resetAt) return LIVE_THREAD_INTERVAL_MS
+    return when {
+        budget.remaining < LIVE_THREAD_WAIT_BELOW ->
+            (resetAt - nowEpochMs + 1_000L).coerceIn(LIVE_THREAD_INTERVAL_MS, LIVE_THREAD_LONGEST_WAIT_MS)
+        budget.remaining < LIVE_THREAD_SLOW_BELOW -> LIVE_THREAD_SLOW_INTERVAL_MS
+        else -> LIVE_THREAD_INTERVAL_MS
+    }
+}
+
+/** Whole minutes until Reddit's window starts again; ten (its length) when Reddit did not say. */
+internal fun liveThreadWaitMinutes(budget: RedditRateLimitSnapshot?, nowEpochMs: Long): Int {
+    val resetAt = budget?.resetSeconds?.let { budget.atEpochMs + it * 1_000L } ?: return 10
+    val left = (resetAt - nowEpochMs).coerceAtLeast(60_000L)
+    return ((left + 59_999L) / 60_000L).toInt()
+}
+
 /**
  * FOLLOWTHREAD02_LIVE_READS_WHILE_THE_THREAD_IS_ON_SCREEN_V1: every 15 seconds while [live] and the
- * screen is shown; leaving the thread or the app stops it. A rate limit stops Live for good.
+ * screen is shown; leaving the thread or the app stops it. A rate limit stops it, and the notice
+ * says how long Reddit wants and offers to turn it on again.
  */
 @Composable
 internal fun LiveThreadEffect(
@@ -46,7 +78,9 @@ internal fun LiveThreadEffect(
     postId: String,
     communityName: String,
     onRead: suspend (LiveCommentsRead.Loaded) -> Unit,
-    onStopped: (LiveThreadStop) -> Unit,
+    onStopped: (LiveThreadStop, waitMinutes: Int) -> Unit,
+    budget: () -> RedditRateLimitSnapshot? = RedditReadDiagnostics::rateLimitSnapshot,
+    nowEpochMs: () -> Long = System::currentTimeMillis,
 ) {
     val entryPoints = LocalLiveThread.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -57,7 +91,7 @@ internal fun LiveThreadEffect(
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             var failures = 0
             while (true) {
-                delay(LIVE_THREAD_INTERVAL_MS)
+                delay(liveThreadDelayMs(budget(), nowEpochMs()))
                 when (val read = entryPoints.read(accountStableId, postId, communityName)) {
                     is LiveCommentsRead.Loaded -> {
                         failures = 0
@@ -66,11 +100,11 @@ internal fun LiveThreadEffect(
                     is LiveCommentsRead.Failed -> {
                         failures += 1
                         if (read.rateLimited) {
-                            latestOnStopped(LiveThreadStop.RATE_LIMITED)
+                            latestOnStopped(LiveThreadStop.RATE_LIMITED, liveThreadWaitMinutes(budget(), nowEpochMs()))
                             return@repeatOnLifecycle
                         }
                         if (failures >= LIVE_THREAD_FAILURES) {
-                            latestOnStopped(LiveThreadStop.NO_ANSWER)
+                            latestOnStopped(LiveThreadStop.NO_ANSWER, 0)
                             return@repeatOnLifecycle
                         }
                     }

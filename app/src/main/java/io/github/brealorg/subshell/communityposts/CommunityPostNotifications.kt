@@ -224,6 +224,16 @@ internal object CommunityPostNotificationCenter {
         }
     }
 
+    /** REFINE03: every new-post and new-comment notification of [communityName], with their summaries. */
+    fun cancelCommunity(context: Context, accountStableId: String, communityName: String) {
+        val manager = context.applicationContext.getSystemService(NotificationManager::class.java) ?: return
+        val tags = listOf(COMMUNITY_POSTS_NOTIFICATION_CHANNEL_ID, COMMUNITY_COMMENTS_NOTIFICATION_CHANNEL_ID)
+            .map { channel -> groupKey(channel, accountStableId, communityName) }
+        manager.activeNotifications
+            .filter { shown -> shown.tag in tags }
+            .forEach { shown -> manager.cancel(shown.tag, shown.id) }
+    }
+
     fun cancelForAccount(context: Context, accountStableId: String) {
         val manager = context.applicationContext.getSystemService(NotificationManager::class.java) ?: return
         val prefixes = ALL_CHANNELS
@@ -332,6 +342,7 @@ internal object CommunityPostNotificationCenter {
                     text = { hide -> communityPostNotificationText(resources, communityName, post, hide) },
                     link = communityPostLink(communityName, post),
                     nsfw = post.nsfw,
+                    turnOff = CommunityWatchStopReceiver.pendingIntent(context, accountStableId, communityName),
                 )
             },
         )
@@ -361,6 +372,7 @@ internal object CommunityPostNotificationCenter {
                     text = { hide -> communityCommentNotificationText(resources, communityName, comment, hide) },
                     link = communityCommentLink(communityName, comment),
                     nsfw = comment.nsfw,
+                    turnOff = CommunityWatchStopReceiver.pendingIntent(context, accountStableId, communityName),
                 )
             },
         )
@@ -437,6 +449,8 @@ internal object CommunityPostNotificationCenter {
         val nsfw: Boolean,
         /** FOLLOWTHREAD01: a followed post's "Stop following"; such a notification alerts once. */
         val stopFollowing: PendingIntent? = null,
+        /** REFINE03: a watched community's "Turn off for r/x". */
+        val turnOff: PendingIntent? = null,
     )
 
     @SuppressLint("MissingPermission") // canPost checked the permission first.
@@ -493,6 +507,15 @@ internal object CommunityPostNotificationCenter {
                     item.stopFollowing?.let { stop ->
                         setOnlyAlertOnce(true)
                         addAction(0, appContext.getString(R.string.notif_stop_following), stop)
+                    }
+                    item.turnOff?.let { turnOff ->
+                        // A hidden community's name stays out of the shade, in the action too.
+                        val label = if (hideContent) {
+                            appContext.getString(R.string.notif_turn_off_this_community)
+                        } else {
+                            appContext.getString(R.string.notif_turn_off_for_community, postPlaceLabel(communityName))
+                        }
+                        addAction(0, label, turnOff)
                     }
                 }
                 .build()

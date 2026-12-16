@@ -1,8 +1,6 @@
 package io.github.brealorg.subshell.inbox
 
 import android.Manifest
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -224,20 +222,8 @@ internal fun modmailNotificationEvents(
 
 
 internal object InboxNotificationCenter {
-    fun ensureChannel(context: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val manager = context.applicationContext.getSystemService(NotificationManager::class.java)
-            ?: return
-        manager.createNotificationChannel(
-            NotificationChannel(
-                INBOX_NOTIFICATION_CHANNEL_ID,
-                context.getString(R.string.notif_channel_inbox),
-                NotificationManager.IMPORTANCE_DEFAULT,
-            ).apply {
-                description = context.getString(R.string.notif_channel_inbox_description)
-            },
-        )
-    }
+    // INBOXCHANNELS01_EACH_INBOX_TYPE_HAS_ITS_OWN_CHANNEL_V1 (#327): one channel per type.
+    fun ensureChannel(context: Context) = InboxNotificationChannels.ensure(context)
 
     fun canPost(context: Context): Boolean {
         val appContext = context.applicationContext
@@ -305,9 +291,10 @@ internal object InboxNotificationCenter {
                     .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
+            val channelId = inboxNotificationChannelFor(event.kind).id
             val publicVersion = NotificationCompat.Builder(
                 appContext,
-                INBOX_NOTIFICATION_CHANNEL_ID,
+                channelId,
             )
                 .setSmallIcon(R.drawable.ic_notification_subshell)
                 .setContentTitle(appContext.getString(R.string.app_name))
@@ -316,7 +303,7 @@ internal object InboxNotificationCenter {
 
             val builder = NotificationCompat.Builder(
                 appContext,
-                INBOX_NOTIFICATION_CHANNEL_ID,
+                channelId,
             )
                 .setSmallIcon(R.drawable.ic_notification_subshell)
                 .setContentTitle(event.notificationTitle(appContext))
@@ -385,6 +372,10 @@ internal object InboxNotificationCenter {
                     }
                 }
             }
+
+            // REFINE03_A_NOTIFICATION_CAN_MARK_ITS_ITEM_READ_V1: replies, mentions and messages.
+            inboxMarkReadActionOrNull(appContext, account, event.inboxItemId, notificationId, appLockEnabled)
+                ?.let(builder::addAction)
 
             if (
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -463,7 +454,7 @@ internal object InboxNotificationCenter {
             )
             val publicVersion = NotificationCompat.Builder(
                 appContext,
-                INBOX_NOTIFICATION_CHANNEL_ID,
+                InboxNotificationChannel.MODMAIL.id,
             )
                 .setSmallIcon(R.drawable.ic_notification_subshell)
                 .setContentTitle("subshell")
@@ -475,7 +466,7 @@ internal object InboxNotificationCenter {
             }
             val builder = NotificationCompat.Builder(
                 appContext,
-                INBOX_NOTIFICATION_CHANNEL_ID,
+                InboxNotificationChannel.MODMAIL.id,
             )
                 .setSmallIcon(R.drawable.ic_notification_subshell)
                 .setContentTitle(title)
@@ -674,7 +665,7 @@ internal object InboxNotificationCenter {
      */
     fun redactShownNotifications(context: Context): Int {
         val appContext = context.applicationContext
-        val shown = activeNotificationKeys(appContext) ?: return 0
+        val shown = activeNotificationChannels(appContext) ?: return 0
         val preferences = appContext.getSharedPreferences(
             INBOX_NOTIFICATION_STATE_PREFERENCES,
             Context.MODE_PRIVATE,
@@ -684,7 +675,8 @@ internal object InboxNotificationCenter {
             var redacted = 0
             loadPostedRecords(preferences).forEach { record ->
                 val tag = notificationAccountTag(record.accountStableId)
-                if ((tag to record.notificationId) !in shown) return@forEach
+                // INBOXCHANNELS01: the quiet copy stays on the channel the notification is on.
+                val channelId = shown[tag to record.notificationId] ?: return@forEach
                 val modmail = record.kind == PostedNotificationKind.MODMAIL
                 val intent = Intent(appContext, MainActivity::class.java)
                     .putExtra(NOTIFICATION_LAUNCH_KEY_EXTRA, NotificationLaunchKey.value(appContext))
@@ -710,12 +702,12 @@ internal object InboxNotificationCenter {
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 )
                 val text = appContext.getString(if (modmail) R.string.notif_new_modmail else R.string.notif_new_inbox_activity)
-                val publicVersion = NotificationCompat.Builder(appContext, INBOX_NOTIFICATION_CHANNEL_ID)
+                val publicVersion = NotificationCompat.Builder(appContext, channelId)
                     .setSmallIcon(R.drawable.ic_notification_subshell)
                     .setContentTitle("subshell")
                     .setContentText(text)
                     .build()
-                val notification = NotificationCompat.Builder(appContext, INBOX_NOTIFICATION_CHANNEL_ID)
+                val notification = NotificationCompat.Builder(appContext, channelId)
                     .setSmallIcon(R.drawable.ic_notification_subshell)
                     .setContentTitle("subshell")
                     .setContentText(text)
@@ -900,6 +892,17 @@ internal object InboxNotificationCenter {
                 ?.mapTo(hashSetOf()) { shown -> shown.tag to shown.id }
         }.getOrNull()
 
+    private fun activeNotificationChannels(context: Context): Map<Pair<String?, Int>, String>? =
+        runCatching {
+            context.getSystemService(android.app.NotificationManager::class.java)
+                ?.activeNotifications
+                ?.mapNotNull { shown ->
+                    val channel = shown.notification.channelId ?: return@mapNotNull null
+                    (shown.tag to shown.id) to channel
+                }
+                ?.toMap()
+        }.getOrNull()
+
     private fun loadPostedRecords(
         preferences: android.content.SharedPreferences,
     ): List<PostedNotificationRecord> =
@@ -1064,7 +1067,6 @@ internal const val INBOX_NOTIFICATION_ACTION_OPEN =
 internal const val INBOX_NOTIFICATION_ACCOUNT_EXTRA = "inbox_notification_account"
 internal const val INBOX_NOTIFICATION_ITEM_EXTRA = "inbox_notification_item"
 internal const val INBOX_NOTIFICATION_EVENT_EXTRA = "inbox_notification_event"
-internal const val INBOX_NOTIFICATION_CHANNEL_ID = "subshell_inbox"
 internal const val MODMAIL_NOTIFICATION_ACTION_OPEN =
     "io.github.brealorg.subshell.action.OPEN_MODMAIL_NOTIFICATION"
 internal const val MODMAIL_NOTIFICATION_ACCOUNT_EXTRA = "modmail_notification_account"

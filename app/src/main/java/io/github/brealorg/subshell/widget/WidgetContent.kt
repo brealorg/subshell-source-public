@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.widget
 
+import io.github.brealorg.subshell.ui.communityLabelIn
 import io.github.brealorg.subshell.communityposts.communityPostLink
 import io.github.brealorg.subshell.model.ActivityKind
 import io.github.brealorg.subshell.model.InboxItem
@@ -44,7 +45,8 @@ internal sealed interface InboxWidgetContent {
 /** Where a Posts widget takes its posts from: Home, or one community. */
 internal data class PostsWidgetSource(val community: String?) {
     fun label(context: android.content.Context): String =
-        community?.let { name -> "r/$name" } ?: context.getString(io.github.brealorg.subshell.R.string.nav_home)
+        community?.let { name -> communityLabelIn(widgetLabelStyle(context), name, keepCase = true) }
+            ?: context.getString(io.github.brealorg.subshell.R.string.nav_home)
 
     companion object {
         val Home = PostsWidgetSource(community = null)
@@ -71,6 +73,10 @@ internal sealed interface PostsWidgetContent {
     data class Shown(
         val source: PostsWidgetSource,
         val rows: List<PostsWidgetRow>,
+        // REFINE02_THE_POSTS_WIDGET_SAYS_HOW_OLD_AND_WHY_EMPTY_V1: when the copy was read from Reddit,
+        // and why nothing shows (one "No posts to show" covered both).
+        val updatedEpochMs: Long? = null,
+        val allLeftOut: Boolean = false,
     ) : PostsWidgetContent
 }
 
@@ -111,6 +117,7 @@ internal fun postsWidgetContent(
     hiddenCommunities: Set<String>,
     limit: Int = POSTS_WIDGET_ROWS,
     readerHides: (Post) -> Boolean = { false },
+    updatedEpochMs: Long? = null,
 ): PostsWidgetContent {
     if (hidesContent) return PostsWidgetContent.Locked
     if (accountStableId == null) return PostsWidgetContent.SignedOut
@@ -136,7 +143,12 @@ internal fun postsWidgetContent(
             )
         }
         .toList()
-    return PostsWidgetContent.Shown(source = source, rows = rows)
+    return PostsWidgetContent.Shown(
+        source = source,
+        rows = rows,
+        updatedEpochMs = updatedEpochMs?.takeIf { it > 0L },
+        allLeftOut = rows.isEmpty() && stored.any { post -> !post.pinned },
+    )
 }
 
 /** Shown through the widget's own `widget_message` (Glance reads it with the context). */

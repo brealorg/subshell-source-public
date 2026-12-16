@@ -1,5 +1,12 @@
 package io.github.brealorg.subshell.ui.screens
 
+import io.github.brealorg.subshell.ui.components.stickyHeaderOutsideCapture
+import io.github.brealorg.subshell.ui.components.scrollCaptureInProgress
+import io.github.brealorg.subshell.update.appNotificationSettingsIntent
+import io.github.brealorg.subshell.update.androidAllowsNotifications
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
+import android.content.Intent
 import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.offline.IMAGE_DISK_CACHE_MAX_BYTES
 import io.github.brealorg.subshell.offline.OfflineImageStore
@@ -372,12 +379,35 @@ internal fun SettingsScreen(
     // given after a dark-mode switch to the rebuilt screen; the account it was
     // asked for is saved state. The activity's own callback died with it.
     var inboxNotificationPermissionAccount by rememberSaveable { mutableStateOf<String?>(null) }
+    // REFINE02_A_REFUSED_PERMISSION_OPENS_ANDROIDS_SETTINGS_V1 (as a community's Notify,
+    // ISSUE239): after an earlier refusal Android answers without asking, and the switch stayed
+    // off without a word. Android's notification settings open, and the switch finishes on return.
+    var inboxPermissionQuestionShown by remember { mutableStateOf(false) }
+    var inboxAccountAfterAndroidSettings by rememberSaveable { mutableStateOf<String?>(null) }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { inboxPermissionQuestionShown = true }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        val account = inboxAccountAfterAndroidSettings ?: return@LifecycleEventEffect
+        inboxAccountAfterAndroidSettings = null
+        answerInboxNotificationPermission(account, androidAllowsNotifications(appContext))
+    }
+    fun openAndroidNotificationSettingsFor(account: String) {
+        inboxAccountAfterAndroidSettings = account
+        runCatching { appContext.startActivity(appNotificationSettingsIntent(appContext).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure {
+                inboxAccountAfterAndroidSettings = null
+                answerInboxNotificationPermission(account, false)
+            }
+    }
     val inboxNotificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         val account = inboxNotificationPermissionAccount ?: return@rememberLauncherForActivityResult
         inboxNotificationPermissionAccount = null
-        answerInboxNotificationPermission(account, granted)
+        if (!granted && !inboxPermissionQuestionShown) {
+            openAndroidNotificationSettingsFor(account)
+        } else {
+            answerInboxNotificationPermission(account, granted)
+        }
     }
 
     fun setInboxNotificationsEnabled(enabled: Boolean) {
@@ -407,8 +437,12 @@ internal fun SettingsScreen(
                 testAnswer { granted -> answerInboxNotificationPermission(account, granted) }
             } else {
                 inboxNotificationPermissionAccount = account
+                inboxPermissionQuestionShown = false
                 inboxNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
+        } else if (!androidAllowsNotifications(appContext)) {
+            // Allowed, but notifications are off for Subshell in Android's settings.
+            openAndroidNotificationSettingsFor(account)
         } else {
             enableInboxNotifications(account)
         }
@@ -533,6 +567,7 @@ internal fun SettingsScreen(
             filters = state.contentFilters,
             onAdd = state::addContentFilter,
             onRemove = state::removeContentFilter,
+            onUsersInCommentsChange = state::updateUsersInComments,
             onBack = returnToSettings,
             modifier = pageModifier,
             // CONTENTFILTERAUDIT01_THE_TOPIC_PREVIEW_RESPECTS_THE_NSFW_SETTING_V1
@@ -701,6 +736,7 @@ internal fun SettingsScreen(
             options = io.github.brealorg.subshell.ui.theme.ThemeStyle.entries,
             selected = state.themePalette.style,
             label = { stringResource(it.labelRes) },
+            description = { stringResource(it.descriptionRes) },
             onSelect = { style ->
                 state.updateThemePalette(state.themePalette.copy(style = style))
                 choiceDialogKey = null
@@ -1110,6 +1146,13 @@ internal fun SettingsScreen(
                     Text(
                         stringResource(R.string.all2_this_removes_this_reddit_account_from_subshell),
                     )
+                    // REFINE01_LOGOUT_SAYS_WHAT_GOES_V1: "You can connect it again later" read as if
+                    // nothing was lost; the folders, offline copies, follows and drafts are not.
+                    Text(
+                        stringResource(R.string.logout_removes_what_is_kept_here),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     // LOWUX1_FAILED_LOGOUT_IS_SAID_V1 (OCB-268): the dialog only
                     // re-enabled after a failed logout.
                     if (accountLogoutFailed) {
@@ -1495,6 +1538,7 @@ internal fun SettingsScreen(
             },
             scrollBehavior = routeTopBarScroll,
         )
+        val capturing = scrollCaptureInProgress
         LazyColumn(
             state = settingsListState,
             contentPadding = PaddingValues(start = ScreenMargin, top = 8.dp, end = ScreenMargin, bottom = 32.dp),
@@ -1732,7 +1776,7 @@ internal fun SettingsScreen(
             }
 
             if (destination == SettingsDestination.FEEDS && query.isBlank()) {
-                stickyHeader(key = "feeds-live-preview") {
+                stickyHeaderOutsideCapture(capturing, key = "feeds-live-preview") {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         color = MaterialTheme.colorScheme.background,
@@ -2030,7 +2074,7 @@ internal fun SettingsScreen(
                 if (state.appTextScale.factor > 1f) {
                     item(key = "media-live-preview") { mediaPreview() }
                 } else {
-                    stickyHeader(key = "media-live-preview") { mediaPreview() }
+                    stickyHeaderOutsideCapture(capturing, key = "media-live-preview") { mediaPreview() }
                 }
             }
 
@@ -2080,7 +2124,7 @@ internal fun SettingsScreen(
                         ThemeColourSwatches(
                             wallpaperSupported = wallpaperSupported,
                             wallpaperSelected = state.dynamicColor && wallpaperSupported,
-                            selected = state.themePalette.colour,
+                            palette = state.themePalette,
                             onWallpaper = { state.updateDynamicColor(true) },
                             onColour = { colour ->
                                 state.updateThemePalette(state.themePalette.copy(colour = colour))
@@ -2211,7 +2255,7 @@ internal fun SettingsScreen(
             }
 
             if (destination == SettingsDestination.NAVIGATION && query.isBlank()) {
-                stickyHeader(key = "navigation-live-preview") {
+                stickyHeaderOutsideCapture(capturing, key = "navigation-live-preview") {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         color = MaterialTheme.colorScheme.background,
@@ -3113,7 +3157,7 @@ internal fun SettingsScreen(
             }
 
             if (destination == SettingsDestination.COMMENTS && query.isBlank()) {
-                stickyHeader(key = "comments-live-preview") {
+                stickyHeaderOutsideCapture(capturing, key = "comments-live-preview") {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         color = MaterialTheme.colorScheme.background,
@@ -3812,6 +3856,8 @@ internal fun <T> SettingsSingleChoiceDialog(
     label: @Composable (T) -> String,
     onSelect: (T) -> Unit,
     onDismiss: () -> Unit,
+    // THEMECOLOUR02_A_STYLE_SAYS_WHAT_IT_DOES_TO_THE_COLOUR_V1: an optional line under a choice.
+    description: (@Composable (T) -> String)? = null,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -3848,7 +3894,18 @@ internal fun <T> SettingsSingleChoiceDialog(
                                 onClick = null,
                             )
                             Spacer(Modifier.width(8.dp))
-                            Text(label(option), style = MaterialTheme.typography.bodyLarge)
+                            if (description == null) {
+                                Text(label(option), style = MaterialTheme.typography.bodyLarge)
+                            } else {
+                                Column {
+                                    Text(label(option), style = MaterialTheme.typography.bodyLarge)
+                                    Text(
+                                        description(option),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
                         }
                     }
                 }

@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,8 +56,12 @@ import io.github.brealorg.subshell.ui.symbols.Symbols
 import io.github.brealorg.subshell.ui.theme.ThemeMode
 import io.github.brealorg.subshell.ui.theme.ThemeColour
 import io.github.brealorg.subshell.ui.theme.ThemeContrast
+import io.github.brealorg.subshell.ui.theme.ThemePalette
 import io.github.brealorg.subshell.ui.theme.ThemeStyle
 import io.github.brealorg.subshell.ui.theme.isDarkScheme
+import io.github.brealorg.subshell.ui.theme.levelWith
+import io.github.brealorg.subshell.ui.theme.rememberSystemContrastLevel
+import io.github.brealorg.subshell.ui.theme.swatchColour
 import io.github.brealorg.subshell.ui.theme.systemContrastSupported
 
 /*
@@ -70,12 +75,18 @@ import io.github.brealorg.subshell.ui.theme.systemContrastSupported
 internal fun ThemeColourSwatches(
     wallpaperSupported: Boolean,
     wallpaperSelected: Boolean,
-    selected: ThemeColour,
+    palette: ThemePalette,
     onWallpaper: () -> Unit,
     onColour: (ThemeColour) -> Unit,
 ) {
     val context = LocalContext.current
     val dark = isDarkScheme()
+    val selected = palette.colour
+    // THEMECOLOUR01_A_SWATCH_SHOWS_THE_COLOUR_YOU_GET_V1: each swatch is the accent it gives.
+    val contrastLevel = palette.contrast.levelWith(rememberSystemContrastLevel())
+    val swatches = remember(palette.style, palette.contrast, dark, contrastLevel) {
+        ThemeColour.entries.associateWith { swatchColour(palette, it, dark, contrastLevel) }
+    }
     FlowRow(
         modifier = Modifier.fillMaxWidth().selectableGroup().padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -93,7 +104,7 @@ internal fun ThemeColourSwatches(
         }
         ThemeColour.entries.forEach { colour ->
             ColourSwatch(
-                colour = Color(colour.seed),
+                colour = swatches.getValue(colour),
                 label = stringResource(colour.labelRes),
                 selected = !wallpaperSelected && selected == colour,
                 wallpaper = false,

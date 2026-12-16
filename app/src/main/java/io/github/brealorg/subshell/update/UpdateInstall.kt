@@ -372,6 +372,13 @@ internal fun commitUpdateInstall(context: Context, apk: File): Int {
     val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
         setAppPackageName(context.packageName)
         setSize(apk.length())
+        // REFINE04_AN_UPDATE_INSTALLS_WITHOUT_A_SECOND_QUESTION_V1 (owner, 2026-12-13): Subshell is the
+        // installer of record since 1.0.11 and holds UPDATE_PACKAGES_WITHOUT_USER_ACTION, so Android 12+
+        // may install its own update without asking again. Android still asks when it decides to
+        // (STATUS_PENDING_USER_ACTION, handled as before).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+        }
     }
     val sessionId = installer.createSession(params)
     try {
@@ -387,10 +394,12 @@ internal fun commitUpdateInstall(context: Context, apk: File): Int {
                 .putExtra(UPDATE_INSTALL_SEAL_EXTRA, updateInstallSeal(context, sessionId))
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+            UpdateStateStore(context).recordSelfInstallCommitted(System.currentTimeMillis())
             session.commit(PendingIntent.getBroadcast(context, sessionId, callback, flags).intentSender)
         }
         return sessionId
     } catch (failure: Exception) {
+        bestEffort { UpdateStateStore(context).forgetSelfInstallCommitted() }
         bestEffort { installer.abandonSession(sessionId) }
         throw failure
     }
@@ -444,6 +453,9 @@ internal class UpdateInstallResultReceiver : BroadcastReceiver() {
             val opened = UpdateInstallCoordinator.showConfirmation(context)
             UpdateInstallCoordinator.confirmationOpenedFromBackground(opened && appIsInFront())
             return
+        }
+        if (status != PackageInstaller.STATUS_SUCCESS) {
+            bestEffort { UpdateStateStore(context).forgetSelfInstallCommitted() }
         }
         UpdateInstallCoordinator.installerAnswered(status, answeredSession = answered)
     }

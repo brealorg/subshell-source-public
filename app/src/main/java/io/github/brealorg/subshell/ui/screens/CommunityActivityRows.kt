@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.ui.screens
 
+import io.github.brealorg.subshell.communityposts.postPlaceLabel
 import android.content.Context
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -170,7 +171,11 @@ internal fun communityActivityTitle(group: CommunityActivityGroup, communityLabe
 
 /** What a row or a sheet line says about one entry: the notification's rules (no NSFW title). */
 @Composable
-internal fun communityActivityEntryText(entry: CommunityActivityEntry, withAuthor: Boolean = true): String = when (entry.stream) {
+internal fun communityActivityEntryText(
+    entry: CommunityActivityEntry,
+    withAuthor: Boolean = true,
+    communityLabel: (String) -> String = ::postPlaceLabel,
+): String = when (entry.stream) {
     CommunityStream.POSTS -> when {
         entry.nsfw -> stringResource(R.string.notif_community_nsfw_post_title_hidden)
         entry.title.isBlank() -> stringResource(R.string.notif_community_post_without_title)
@@ -190,7 +195,7 @@ internal fun communityActivityEntryText(entry: CommunityActivityEntry, withAutho
     }
     // The title names the post; here its community and the newest comment, when one is known.
     CommunityStream.FOLLOWED -> {
-        val place = io.github.brealorg.subshell.communityposts.postPlaceLabel(entry.community)
+        val place = communityLabel(entry.community)
         if (entry.nsfw || entry.excerpt.isNullOrBlank()) place else "$place · u/${entry.author}: ${entry.excerpt}"
     }
 }
@@ -272,7 +277,7 @@ internal fun CommunityActivityRow(
                 Text(
                     // POSTMENTION02_A_MENTION_SAYS_WHO_V1: one mention names its author in the title.
                     group.entries.take(3)
-                        .map { communityActivityEntryText(it, withAuthor = group.entries.size > 1) }
+                        .map { communityActivityEntryText(it, withAuthor = group.entries.size > 1, communityLabel = state::subredditLabel) }
                         .joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -319,7 +324,7 @@ internal fun CommunityActivityGroupSheet(
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         content = {
                             Text(
-                                communityActivityEntryText(entry),
+                                communityActivityEntryText(entry, communityLabel = state::subredditLabel),
                                 fontWeight = if (read) FontWeight.Normal else FontWeight.SemiBold,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,

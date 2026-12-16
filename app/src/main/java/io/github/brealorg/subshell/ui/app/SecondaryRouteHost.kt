@@ -17,6 +17,7 @@ import io.github.brealorg.subshell.ui.useExpandedSettingsListDetail
 import androidx.compose.ui.Modifier
 import io.github.brealorg.subshell.backup.SettingsBackupRepository
 import io.github.brealorg.subshell.data.RedditAccountHistoryKind
+import io.github.brealorg.subshell.data.RedditProfilePostsOrder
 import io.github.brealorg.subshell.data.account.AccountSessionDirectory
 import io.github.brealorg.subshell.data.account.CommunityMembershipAction
 import io.github.brealorg.subshell.data.account.CommunityMembershipUiState
@@ -56,8 +57,8 @@ internal fun SecondaryRouteHost(
     accountConnect: AccountConnectEntryPoints,
     customFeeds: CustomFeedsEntryPoints,
     redditAccountHistoryState: RedditAccountHistoryUiState,
-    onRefreshRedditAccountHistory: (String, String, RedditAccountHistoryKind) -> Unit,
-    onAppendRedditAccountHistory: (String, String, RedditAccountHistoryKind) -> Unit,
+    onRefreshRedditAccountHistory: (String, String, RedditAccountHistoryKind, RedditProfilePostsOrder) -> Unit,
+    onAppendRedditAccountHistory: (String, String, RedditAccountHistoryKind, RedditProfilePostsOrder) -> Unit,
     redditSavedHistoryState: RedditSavedHistoryUiState,
     onRefreshRedditSavedHistory: (String, String) -> Unit,
     onAppendRedditSavedHistory: (String, String) -> Unit,

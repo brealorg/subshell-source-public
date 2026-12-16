@@ -94,6 +94,12 @@ internal fun imageSampleSize(width: Int, height: Int, cover: RemoteImageCover?, 
     return sampleSize
 }
 
+/** REFINE03_A_FAILED_SAVE_OR_SHARE_SAYS_WHY_V1: ENOSPC anywhere in the chain: the phone's storage is full. */
+/** A write that failed because the storage is full: Android's IOException carries the errno as its cause. */
+internal fun Throwable.isNoSpaceLeft(): Boolean = generateSequence(this) { it.cause }.take(8).any { cause ->
+    cause is android.system.ErrnoException && cause.errno == android.system.OsConstants.ENOSPC
+}
+
 internal sealed interface RemoteMediaLoadResult<out T> {
     data class Ready<T>(val value: T) : RemoteMediaLoadResult<T>
     data class Failed(val details: FailureDetails) : RemoteMediaLoadResult<Nothing>
@@ -407,7 +413,12 @@ internal object RemoteImageLoader {
             file.delete()
             throw cancelled
         } catch (error: IOException) {
-            RemoteMediaLoadResult.Failed(error.toFailureDetails())
+            // REFINE03_A_FAILED_SAVE_OR_SHARE_SAYS_WHY_V1: a full disk is not a network failure.
+            if (error.isNoSpaceLeft()) {
+                RemoteMediaLoadResult.Failed(FailureDetails(retryable = false, localKind = LocalFailureKind.STORAGE))
+            } else {
+                RemoteMediaLoadResult.Failed(error.toFailureDetails())
+            }
         }
         if (result is RemoteMediaLoadResult.Failed) file.delete()
         // MEDIAPREVIEWHOST01: saving and sharing read the same copies as display.

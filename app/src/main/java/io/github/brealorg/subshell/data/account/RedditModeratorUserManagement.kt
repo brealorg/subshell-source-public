@@ -181,6 +181,9 @@ data class ModeratorUserManagementUiState(
     // ISSUE87_FAILURE_KEPT_PER_LIST_V1: the list the failure belongs to, or
     // null for a failure of no list (session, configuration).
     val failureSection: ModeratorUserManagementFailureSection? = null,
+    // MODLISTREVIEW01_ONLY_A_FAILED_PAGE_STOPS_THE_PAGING_V1: the list whose page read failed; a
+    // failed ban, mute or approval of the same list is not a failed page.
+    val failedPageSection: ModeratorUserManagementFailureSection? = null,
     // LOW_NET_USER_MUTATION_KEEPS_REDDITS_ERROR_V1 (OCB-552): Reddit's code and
     // message for a refused write; set only from a write result.
     val failureDetails: FailureDetails? = null,

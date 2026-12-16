@@ -381,6 +381,9 @@ internal class InboxBackgroundSyncWorker(
             return Result.success()
         }
         Log.d(INBOX_BACKGROUND_LOG_TAG, "start account=$account")
+        // INBOXCHANNELS01_THE_OLD_CHANNEL_GOES_WHEN_NOTHING_IS_SHOWN_ON_IT_V1: each check gives the
+        // shared pre-#327 channel another chance to go, even when nothing new is found.
+        InboxNotificationCenter.ensureChannel(applicationContext)
         val diagnosticStore = DiagnosticEventStore(applicationContext)
         // INBOX07_PRUNE_RECORDS_ONCE_PER_RUN_V1: before this run posts anything.
         bestEffort { InboxNotificationCenter.pruneRecordsOfNotificationsNotShown(applicationContext) }

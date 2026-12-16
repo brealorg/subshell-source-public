@@ -1,6 +1,16 @@
 package io.github.brealorg.subshell.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,7 +19,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
@@ -29,9 +41,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,11 +53,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import io.github.brealorg.subshell.R
 import io.github.brealorg.subshell.data.account.RedditSavedHistoryUiItem
 import io.github.brealorg.subshell.data.account.SavedLibraryFilter
@@ -351,6 +369,146 @@ internal fun SavedCommentMenu(item: RedditSavedHistoryUiItem.CommentItem, state:
                     state.setSaved(item, !saved)
                 },
             )
+        }
+    }
+}
+
+/**
+ * REFINE03_SAVED_ITEMS_ARE_SELECTED_TOGETHER_V1: a long press on a saved row selects it, as in
+ * Inbox. Watched in the initial pass, so the card's own tap, swipe and buttons keep working; once
+ * the press is long, the rest of it is taken so the card does not open as well.
+ */
+@Composable
+internal fun Modifier.selectOnLongPress(onLongPress: () -> Unit): Modifier {
+    // SAVEDREVIEW01_A_LONG_PRESS_SURVIVES_A_RECOMPOSITION_V1: keyed on the lambda, the detector
+    // started over whenever the row recomposed and dropped a press under way.
+    val current = rememberUpdatedState(onLongPress)
+    return pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            val ended = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                var over = false
+                while (!over) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val change = event.changes.firstOrNull { it.id == down.id }
+                    over = change == null || change.changedToUp() || change.isConsumed ||
+                        (change.position - down.position).getDistance() > viewConfiguration.touchSlop
+                }
+                true
+            }
+            if (ended == null) {
+                current.value()
+                do {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    event.changes.forEach { it.consume() }
+                } while (event.changes.any { it.pressed })
+            }
+        }
+    }
+}
+
+/**
+ * SAVEDSELECTION01_A_LONG_PRESS_ON_A_SAVED_ROW_ONLY_SELECTS_V1: a picture, video or link card in a
+ * saved row has its own long press (media or link actions). Both timers ran out together, so a
+ * long press on a picture selected the row and opened Media actions over it. Inside the row the
+ * children wait for ever before calling a press long; their taps and TalkBack's actions stay, and
+ * [selectOnLongPress] around the row, outside this, keeps Android's own timeout.
+ */
+@Composable
+internal fun LongPressSelectsOnly(content: @Composable () -> Unit) {
+    val base = LocalViewConfiguration.current
+    val rowOnly = remember(base) { NoChildLongPress(base) }
+    CompositionLocalProvider(LocalViewConfiguration provides rowOnly, content = content)
+}
+
+private class NoChildLongPress(base: ViewConfiguration) : ViewConfiguration by base {
+    override val longPressTimeoutMillis: Long get() = NEVER_LONG_MILLIS
+
+    private companion object {
+        const val NEVER_LONG_MILLIS = 24L * 60 * 60 * 1000
+    }
+}
+
+/** Over a saved row while items are selected: a tap selects or leaves it, nothing else opens. */
+@Composable
+internal fun SavedSelectionOverlay(selected: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+    val label = stringResource(R.string.saved_select_item)
+    Box(
+        modifier = modifier
+            .background(
+                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent,
+            )
+            .toggleable(value = selected, role = Role.Checkbox, onValueChange = { onToggle() })
+            .semantics { contentDescription = label },
+        // Over the avatar, as Gmail marks a selected row; at the end it covered the row's ⋮.
+        contentAlignment = Alignment.TopStart,
+    ) {
+        Checkbox(
+            checked = selected,
+            onCheckedChange = null,
+            modifier = Modifier
+                .padding(start = 18.dp, top = 24.dp)
+                .background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.small),
+        )
+    }
+}
+
+/**
+ * SAVEDSELECTION01_THE_BAR_STAYS_BELOW_THE_TOP_PADDING_V1: a sticky header pins at the
+ * list's very top, inside its top content padding. On You › Library the list runs under
+ * the top bar and status bar, so the selection bar stuck there out of sight once the list
+ * scrolled. This pushes the header down to where the content starts, and keeps it above
+ * the rows that scroll under it (the header is only placed last once fully pinned).
+ */
+internal fun Modifier.stickyBelowTopPadding(listState: LazyListState, key: Any): Modifier =
+    zIndex(1f).offset {
+        val header = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }
+        IntOffset(0, (-(header?.offset ?: 0)).coerceAtLeast(0))
+    }
+
+/** What the selected saved items can have done to them, above the list. */
+@Composable
+internal fun SavedSelectionBar(
+    count: Int,
+    allSelected: Boolean,
+    folderName: String?,
+    onClose: () -> Unit,
+    onSelectAll: () -> Unit,
+    onAddToFolder: () -> Unit,
+    onRemoveFromFolder: () -> Unit,
+    onUnsave: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    androidx.compose.material3.Surface(modifier = modifier, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onClose) {
+                Icon(Symbols.Close, contentDescription = stringResource(R.string.comp_close))
+            }
+            Text(
+                pluralStringResource(R.plurals.saved_selected_count, count, count),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = onSelectAll) {
+                Icon(
+                    Symbols.SelectAll,
+                    contentDescription = stringResource(if (allSelected) R.string.saved_select_none else R.string.saved_select_all),
+                )
+            }
+            IconButton(onClick = onAddToFolder, enabled = count > 0) {
+                Icon(Symbols.Folder, contentDescription = stringResource(R.string.saved_add_to_folder))
+            }
+            if (folderName != null) {
+                IconButton(onClick = onRemoveFromFolder, enabled = count > 0) {
+                    Icon(Symbols.FolderOff, contentDescription = stringResource(R.string.saved_remove_from_folder, folderName))
+                }
+            }
+            IconButton(onClick = onUnsave, enabled = count > 0) {
+                Icon(Symbols.BookmarkRemove, contentDescription = stringResource(R.string.all_unsave))
+            }
         }
     }
 }

@@ -74,7 +74,7 @@ class Issue295ModActionsInMenuComposeTest {
             canModerate = { community -> community == "subshell" },
             moderate = { _, _ -> },
             requestRemoval = {},
-            openSheet = { target, _ -> sheets += target },
+            openSheet = { target, _, _ -> sheets += target },
         )
         composeRule.setContent {
             SubshellTheme {

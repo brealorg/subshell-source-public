@@ -20,6 +20,8 @@ internal data class OfflineCopyShown(
     val savedAtEpochMillis: Long,
     /** The feed itself was read after the copy was saved: it stays first and the copy follows it. */
     val afterTheFeed: Boolean,
+    /** REFINE03_A_SAVED_COPY_CAN_BE_OPENED_ON_PURPOSE_V1: opened from Offline reading, not a failed read. */
+    val chosen: Boolean = false,
 )
 
 /**
@@ -40,6 +42,28 @@ internal object OfflineCopiesShown {
 
     fun hide(feed: RepositoryQueryKey) = mutableShown.update { it - feed.value }
 
+    /**
+     * REFINE03_A_SAVED_COPY_CAN_BE_OPENED_ON_PURPOSE_V1: a copy the reader opened from Offline
+     * reading, by account and source. A read reaching Reddit leaves it; only "Show latest" does.
+     */
+    private val mutableChosen = MutableStateFlow<Map<String, OfflineCopyShown>>(emptyMap())
+    val chosen: StateFlow<Map<String, OfflineCopyShown>> = mutableChosen.asStateFlow()
+
+    fun chosenKey(account: String, sourceKey: String) = "$account|$sourceKey"
+
+    fun choose(account: String, sourceKey: String, copy: OfflineCopyShown) {
+        synchronized(started) { started.keys.removeAll { it.endsWith(CHOSEN_SUFFIX) } }
+        val key = chosenKey(account, sourceKey)
+        mutableChosen.update { before ->
+            ((before - key) + (key to copy.copy(chosen = true, afterTheFeed = false)))
+                .entries.toList().takeLast(MAX_FEEDS).associate { it.toPair() }
+        }
+    }
+
+    fun leaveChosen(account: String, sourceKey: String) = mutableChosen.update { it - chosenKey(account, sourceKey) }
+
+    private const val CHOSEN_SUFFIX = "#chosen"
+
     private val started = mutableMapOf<String, Long>()
 
     /**
@@ -47,13 +71,15 @@ internal object OfflineCopiesShown {
      * posts, so the copy starts at its top. Not again on the way back from one of its posts.
      */
     fun startsAtTheTop(feed: RepositoryQueryKey, copy: OfflineCopyShown): Boolean = synchronized(started) {
-        !copy.afterTheFeed && started.put(feed.value, copy.savedAtEpochMillis) != copy.savedAtEpochMillis
+        val key = if (copy.chosen) feed.value + CHOSEN_SUFFIX else feed.value
+        !copy.afterTheFeed && started.put(key, copy.savedAtEpochMillis) != copy.savedAtEpochMillis
     }
 
     /** The copies themselves changed or went (saved again, removed, logged out). */
     fun clear() {
         synchronized(started) { started.clear() }
         mutableShown.value = emptyMap()
+        mutableChosen.value = emptyMap()
     }
 }
 
@@ -63,6 +89,13 @@ internal fun List<Post>.withOfflineCopy(copy: OfflineCopyShown?): List<Post> = w
     copy.afterTheFeed -> (this + copy.posts).distinctBy(Post::id)
     else -> copy.posts
 }
+
+/**
+ * OFFLINEREVIEW02_A_COPY_IN_THE_FEEDS_PLACE_LOADS_NO_LIVE_PAGES_V1: while the copy stands in place
+ * of the feed (opened on purpose, or newer than it), live pages behind it would load unseen.
+ */
+internal val OfflineCopyShown?.standsInTheFeedsPlace: Boolean
+    get() = this != null && !afterTheFeed
 
 /** What the feed coordinators ask when a read of a feed has ended. */
 internal interface OfflineCopyDisplay {

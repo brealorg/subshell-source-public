@@ -27,8 +27,12 @@ internal data class OfflineSourceRun(
     val images: Int = 0,
     val problem: OfflineProblem? = null,
 ) {
-    /** Worth another try in a moment, as opposed to tomorrow. */
-    val retryable: Boolean get() = problem == OfflineProblem.NO_CONNECTION || problem == OfflineProblem.RATE_LIMIT
+    /**
+     * Worth another try in a while, as opposed to tomorrow. REFINE01_A_REFUSED_SAVE_TRIES_AGAIN_AFTER_THE_RATE_WINDOW_V1:
+     * a Reddit outage (5xx) is tried again too, as a rate limit is.
+     */
+    val retryable: Boolean get() =
+        problem == OfflineProblem.NO_CONNECTION || problem == OfflineProblem.RATE_LIMIT || problem == OfflineProblem.REDDIT
 }
 
 /**

@@ -1,5 +1,9 @@
 package io.github.brealorg.subshell.ui.screens
 
+import io.github.brealorg.subshell.ui.components.stickyHeaderOutsideCapture
+import io.github.brealorg.subshell.ui.components.scrollCaptureInProgress
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.material3.minimumInteractiveComponentSize
 import io.github.brealorg.subshell.ui.LocalLiveThread
 import io.github.brealorg.subshell.accountfilter.AccountFilterFacts
 import io.github.brealorg.subshell.ui.UiText
@@ -685,7 +689,7 @@ fun PostScreen(
         AccountFilterFacts.commentDecisions("$accountStableId|${post.id}|${state.postVisitId}|${accountFilterSetting.encode()}")
     }
     var accountFilterOpenedToken by rememberSaveable(post.id, state.postVisitId) { mutableStateOf("") }
-    val accountFilterCollapsedIds = remember(viewportSortedComments, accountFilterOpenedToken, focusedCommentId, accountFilterDecisions) {
+    val accountOnlyCollapsedIds = remember(viewportSortedComments, accountFilterOpenedToken, focusedCommentId, accountFilterDecisions) {
         // FEEDFILTERREVIEW01_A_SETTING_TURNED_OFF_OPENS_THE_THREAD_V1
         if (!AccountFilterFacts.activeInComments) return@remember emptySet()
         val opened = decodeCommentIdToken(accountFilterOpenedToken)
@@ -719,15 +723,54 @@ fun PostScreen(
             visit(viewportSortedComments, post.author)
         }
     }
+    // REFINE04_A_FILTERED_USER_IS_FOLDED_IN_COMMENTS_V1 (owner): with "Also in comment sections" on,
+    // a comment by someone on the Users list is folded with its replies, like the account filter's,
+    // and opens with a tap for the visit. The focused comment's path and the reader's own branches
+    // stay open. Folded rows count with the account filter's for the reveal paths (new replies,
+    // find), but the thread's "N folded by your account filter" line counts only that filter's.
+    val contentFiltersNow = state.contentFilters
+    val userFilterCollapsedIds = remember(viewportSortedComments, accountFilterOpenedToken, focusedCommentId, contentFiltersNow) {
+        if (!contentFiltersNow.usersInComments) return@remember emptySet()
+        val opened = decodeCommentIdToken(accountFilterOpenedToken)
+        val readerIds = buildSet {
+            fun mine(comments: List<Comment>) {
+                comments.forEach { comment ->
+                    if (AccountFilterFacts.isReader(comment.author)) add(comment.id)
+                    mine(comment.children)
+                }
+            }
+            mine(viewportSortedComments)
+        }
+        val protectedIds = commentFocusedPathIds(comments = viewportSortedComments, focusedCommentId = focusedCommentId) +
+            commentAncestorIdsForTargets(viewportSortedComments, readerIds) + readerIds
+        buildSet {
+            fun visit(comments: List<Comment>) {
+                comments.forEach { comment ->
+                    if (comment.isMoreRepliesNode) return@forEach
+                    if (comment.id !in opened && comment.id !in protectedIds &&
+                        contentFiltersNow.hidesCommentAuthor(comment.author, post.community)
+                    ) {
+                        add(comment.id)
+                    }
+                    visit(comment.children)
+                }
+            }
+            visit(viewportSortedComments)
+        }
+    }
+    val accountFilterCollapsedIds = remember(accountOnlyCollapsedIds, userFilterCollapsedIds) {
+        accountOnlyCollapsedIds + userFilterCollapsedIds
+    }
     // FEEDFILTERREVIEW01_THE_COUNT_IS_WHAT_THE_READER_SEES_V1: only folded rows the reader can see,
     // not those inside a branch that is folded already.
-    val accountFilterFoldedRows = remember(viewportSortedComments, accountFilterCollapsedIds, state.collapsedCommentIds.size) {
+    val accountFilterFoldedRows = remember(viewportSortedComments, accountFilterCollapsedIds, accountOnlyCollapsedIds, state.collapsedCommentIds.size) {
         val manual = state.collapsedCommentIds.toSet()
         var rows = 0
         fun walk(comments: List<Comment>) {
             comments.forEach { comment ->
                 when {
-                    comment.id in accountFilterCollapsedIds -> rows += 1
+                    comment.id in accountOnlyCollapsedIds -> rows += 1
+                    comment.id in accountFilterCollapsedIds -> Unit
                     comment.id in manual -> Unit
                     else -> walk(comment.children)
                 }
@@ -2836,17 +2879,17 @@ fun PostScreen(
             liveRead = (liveRead + read.comments.associateBy { it.id }) - currentCommentIds
             state.ensureAuthorAvatars(read.authorFullnames)
         },
-        onStopped = { stop ->
+        onStopped = { stop, waitMinutes ->
             liveOn = false
             liveNotices.noticeInfo(
-                UiText.Resource(R.string.thread_live_stopped),
-                UiText.Resource(
-                    when (stop) {
-                        LiveThreadStop.RATE_LIMITED -> R.string.thread_live_stopped_rate_limit
-                        LiveThreadStop.NO_ANSWER -> R.string.thread_live_stopped_no_answer
-                    },
-                ),
-            )
+                title = UiText.Resource(R.string.thread_live_stopped),
+                message = when (stop) {
+                    LiveThreadStop.RATE_LIMITED ->
+                        UiText.Plural(R.plurals.thread_live_stopped_rate_limit_minutes, waitMinutes, waitMinutes)
+                    LiveThreadStop.NO_ANSWER -> UiText.Resource(R.string.thread_live_stopped_no_answer)
+                },
+                action = UiText.Resource(R.string.thread_live_turn_on_again),
+            ) { liveOn = true }
         },
     )
     // REPLYCONTEXT01_REPLY_SCROLLS_THE_TARGET_ABOVE_THE_COMPOSER_V1: where the
@@ -3011,36 +3054,64 @@ fun PostScreen(
     // keyboard's Search applies the typed query at once and steps when the
     // matches for that query are ready, not through the previous query's.
     var threadFindPendingSearch by remember(post.id) { mutableStateOf<ThreadFindRequest?>(null) }
-    val threadFindGoTo: (Boolean) -> Unit = { forward ->
+    // REFINE02_A_NEW_COMMENTS_BADGE_STEPS_TO_THEM_V1: find and the "N new" badge go to a comment the
+    // same way: collapsed ancestors open, then the row is scrolled under the header.
+    fun revealAndScrollToComment(targetId: String, reason: String) {
+        releaseFocusedAnchorForReaderNavigation(reason)
+        val collapsedAncestors = commentAncestorIdsForTargets(
+            comments = viewportSortedComments,
+            targetIds = setOf(targetId),
+        ).toSet().also { ancestors -> openAccountFilteredComments((ancestors + targetId) intersect accountFilterCollapsedIds) }
+            .filter { id -> id in state.collapsedCommentIds }.toSet()
+        if (collapsedAncestors.isNotEmpty()) {
+            manuallyCollapsedIdsToken = encodeCommentIdToken(
+                decodeCommentIdToken(manuallyCollapsedIdsToken) - collapsedAncestors,
+            )
+            state.revealNewCommentPaths(
+                ancestorIds = collapsedAncestors,
+                siblingBranchIds = emptySet(),
+                manuallyCollapsedIds = emptySet(),
+            )
+        }
+        val rowKey = "comment:$targetId"
+        postListScope.launch {
+            withTimeoutOrNull(2_000) {
+                snapshotFlow { latestCommentRows.indexOfFirst { row -> row.key == rowKey } }
+                    .first { index -> index >= 0 }
+            } ?: return@launch
+            // LOWUI1_THREAD_FIND_LOOKS_UP_BY_KEY_V1 (OCB-322): the rows may have
+            // changed since the index was found; the scroll looks the row up by key.
+            scrollCommentRowBelowHeader(rowKey)
+        }
+    }
+    // The "N new" badge said how many and did nothing; a tap goes to the next one, in thread order.
+    var newCommentStepId by remember(post.id, state.postVisitId) { mutableStateOf<String?>(null) }
+    val stepToNextNewComment: () -> Unit = {
+        val ordered = commentIdsInThreadOrder(viewportSortedComments, newIds)
+        threadFindStep(ordered.indexOf(newCommentStepId), ordered.size, forward = true)?.let { next ->
+            newCommentStepId = ordered[next]
+            revealAndScrollToComment(ordered[next], "new_comments")
+        }
+    }
+    var threadFindLoads by remember(post.id, state.postVisitId, sort.name) { mutableIntStateOf(0) }
+    // REFINE02_FIND_GOES_ON_PAST_ITS_LIMIT_V1: the 40 loads are a limit per step, not per find; Next
+    // past the last match (or with none) gives the find 40 more instead of starting over.
+    var threadFindLoadLimit by remember(post.id, state.postVisitId, sort.name) { mutableIntStateOf(THREAD_FIND_MAX_LOADS) }
+    val threadFindCoverage = remember(viewportSortedComments) { threadFindCoverage(viewportSortedComments) }
+    val threadFindGoTo: (Boolean) -> Unit = goTo@{ forward ->
+        if (
+            forward &&
+            threadFindLoads >= threadFindLoadLimit &&
+            threadFindCoverage.unloadedNodes > 0 &&
+            (threadFindMatches.isEmpty() || threadFindActiveIndex == threadFindMatches.lastIndex)
+        ) {
+            threadFindLoadLimit = threadFindLoads + THREAD_FIND_MAX_LOADS
+            return@goTo
+        }
         threadFindStep(threadFindActiveIndex, threadFindMatches.size, forward)?.let { next ->
             val targetId = threadFindMatches[next]
             threadFindActiveId = targetId
-            releaseFocusedAnchorForReaderNavigation("thread_find")
-            val collapsedAncestors = commentAncestorIdsForTargets(
-                comments = viewportSortedComments,
-                targetIds = setOf(targetId),
-            ).toSet().also { ancestors -> openAccountFilteredComments((ancestors + targetId) intersect accountFilterCollapsedIds) }
-                .filter { id -> id in state.collapsedCommentIds }.toSet()
-            if (collapsedAncestors.isNotEmpty()) {
-                manuallyCollapsedIdsToken = encodeCommentIdToken(
-                    decodeCommentIdToken(manuallyCollapsedIdsToken) - collapsedAncestors,
-                )
-                state.revealNewCommentPaths(
-                    ancestorIds = collapsedAncestors,
-                    siblingBranchIds = emptySet(),
-                    manuallyCollapsedIds = emptySet(),
-                )
-            }
-            val rowKey = "comment:$targetId"
-            postListScope.launch {
-                withTimeoutOrNull(2_000) {
-                    snapshotFlow { latestCommentRows.indexOfFirst { row -> row.key == rowKey } }
-                        .first { index -> index >= 0 }
-                } ?: return@launch
-                // LOWUI1_THREAD_FIND_LOOKS_UP_BY_KEY_V1 (OCB-322): the rows may have
-                // changed since the index was found; the scroll looks the row up by key.
-                scrollCommentRowBelowHeader(rowKey)
-            }
+            revealAndScrollToComment(targetId, "thread_find")
         }
     }
     LaunchedEffect(threadFindPendingSearch, threadFindMatchesQuery) {
@@ -3083,7 +3154,6 @@ fun PostScreen(
     // ISSUE281_FIND_LOADS_THE_REST_OF_THE_THREAD_V1: see ThreadFind.kt. The
     // loads go through the same path as automatic loading (commit fence,
     // failed nodes wait for Retry), one at a time.
-    var threadFindLoads by remember(post.id, state.postVisitId, sort.name) { mutableIntStateOf(0) }
     var threadFindReported by remember(post.id, state.postVisitId, sort.name) { mutableStateOf(false) }
     // COMMENTAUDIT01_A_REFUSED_LOAD_DOES_NOT_COUNT_AGAINST_THE_FIND_V1 (review 2026-11-23): a load
     // counts once it started (its node is loading), not when it was asked for; 40 refused
@@ -3099,16 +3169,16 @@ fun PostScreen(
     LaunchedEffect(threadFindOpen, threadFindRequest) {
         if (threadFindOpen) {
             threadFindLoads = 0
+            threadFindLoadLimit = THREAD_FIND_MAX_LOADS
             threadFindReported = false
         }
     }
-    val threadFindCoverage = remember(viewportSortedComments) { threadFindCoverage(viewportSortedComments) }
     val threadFindSearching = threadFindActive &&
         authenticated &&
         liveStateMatches &&
         redditCommentsState.fullDiscussionLoaded &&
         !focusedBootstrapGate
-    val threadFindNextNode = if (threadFindSearching && threadFindLoads < THREAD_FIND_MAX_LOADS) {
+    val threadFindNextNode = if (threadFindSearching && threadFindLoads < threadFindLoadLimit) {
         threadFindNextMoreNode(viewportSortedComments, failedMoreNodeIds)
     } else {
         null
@@ -3155,7 +3225,7 @@ fun PostScreen(
         if (threadFindLoads == 0 && threadFindCoverage.unloadedNodes == 0) return@LaunchedEffect
         val stop = when {
             threadFindCoverage.unloadedNodes == 0 -> "complete"
-            threadFindLoads >= THREAD_FIND_MAX_LOADS -> "cap"
+            threadFindLoads >= threadFindLoadLimit -> "cap"
             threadFindNextNode != null -> "rate_limit"
             else -> "failed"
         }
@@ -3174,6 +3244,12 @@ fun PostScreen(
             loadedComments = threadFindCoverage.loadedComments,
             totalComments = post.comments,
             loading = threadFindStillLoading,
+            stop = when {
+                threadFindStillLoading -> null
+                threadFindRateLimited -> ThreadFindStop.WAITING_FOR_REDDIT
+                threadFindLoads >= threadFindLoadLimit -> ThreadFindStop.AT_LIMIT
+                else -> ThreadFindStop.PART_FAILED
+            },
         ).asString()
     } else {
         null
@@ -3396,6 +3472,7 @@ fun PostScreen(
                     replyBoxTopInRootPx = coordinates.positionInRoot().y.toInt()
                 },
         ) {
+            val capturing = scrollCaptureInProgress
             RefreshableLazyColumn(
                 state = listState,
                 // ISSUE205_PASSIVE_SCROLL_POSITION_INDICATOR_V1
@@ -3507,7 +3584,7 @@ fun PostScreen(
                     }
                 }
 
-                stickyHeader("comment-controls") {
+                stickyHeaderOutsideCapture(capturing, "comment-controls") {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         color = MaterialTheme.colorScheme.background,
@@ -3566,7 +3643,10 @@ fun PostScreen(
                                             modifier = Modifier.weight(1f),
                                         )
                                         if (newIds.isNotEmpty()) {
-                                            NewCommentBadge(pluralStringResource(R.plurals.post_new_comments, newIds.size, newIds.size))
+                                            NewCommentBadge(
+                                                pluralStringResource(R.plurals.post_new_comments, newIds.size, newIds.size),
+                                                onClick = stepToNextNewComment,
+                                            )
                                             Spacer(Modifier.width(6.dp))
                                         }
                                         if (liveOn && focusedCommentId == null) {
@@ -3771,6 +3851,8 @@ fun PostScreen(
                             newCommentIds = newIds,
                             collapsed = row.comment.id in collapsedCommentIds,
                             hiddenByAccountFilter = row.comment.id in accountFilterCollapsedIds,
+                            hiddenByUserFilter = row.comment.id in userFilterCollapsedIds &&
+                                row.comment.id !in accountOnlyCollapsedIds,
                             threadVisual = branchRailVisualByCommentId[row.comment.id],
                             parentConnectorVisual =
                                 parentConnectorVisualByCommentId[row.comment.id],
@@ -4134,6 +4216,8 @@ private fun CommentRow(
     findHighlight: MarkdownHighlight? = null,
     collapsed: Boolean = comment.id in state.collapsedCommentIds,
     hiddenByAccountFilter: Boolean = false,
+    // REFINE04_A_FILTERED_USER_IS_FOLDED_IN_COMMENTS_V1: folded because the Users list names the author.
+    hiddenByUserFilter: Boolean = false,
     replyTargetCommentId: String? = null,
 ) {
     val focused = comment.id == focusedCommentId
@@ -4784,6 +4868,7 @@ private fun CommentRow(
                         post.community,
                         postHint = post.id,
                     ),
+                    moderatorTargetAuthor = comment.author,
                 )
                 if (copySheetVisible) {
                     CopySheet(
@@ -4812,14 +4897,18 @@ private fun CommentRow(
         }
         if (collapsed) {
             val hiddenReplies = comment.descendantCount()
+            val hiddenByFilter = hiddenByAccountFilter || hiddenByUserFilter
+            val filterReason = stringResource(
+                if (hiddenByUserFilter) R.string.comment_hidden_by_user_filter else R.string.comment_hidden_by_account_filter,
+            )
             Text(
                 when {
                     // COMMENTROWAUDIT01_EACH_COUNT_HAS_ITS_OWN_GRAMMAR_V1: one plural per number
                     // ("1 respuesta nueva · 2 ocultas").
                     // FEEDFILTERREVIEW01_NEW_REPLIES_UNDER_A_FILTERED_COMMENT_SAY_WHY_V1
-                    newReplies > 0 && hiddenByAccountFilter -> stringResource(
+                    newReplies > 0 && hiddenByFilter -> stringResource(
                         R.string.join_middot,
-                        stringResource(R.string.comment_hidden_by_account_filter),
+                        filterReason,
                         stringResource(
                             R.string.join_middot,
                             pluralStringResource(R.plurals.comment_new_replies, newReplies, newReplies),
@@ -4832,10 +4921,10 @@ private fun CommentRow(
                         pluralStringResource(R.plurals.comment_replies_hidden, hiddenReplies, hiddenReplies),
                     )
                     // FEEDFILTER03: says why it is folded.
-                    hiddenByAccountFilter && hiddenReplies == 0 -> stringResource(R.string.comment_hidden_by_account_filter)
-                    hiddenByAccountFilter -> stringResource(
+                    hiddenByFilter && hiddenReplies == 0 -> filterReason
+                    hiddenByFilter -> stringResource(
                         R.string.join_middot,
-                        stringResource(R.string.comment_hidden_by_account_filter),
+                        filterReason,
                         pluralStringResource(R.plurals.comment_replies_hidden, hiddenReplies, hiddenReplies),
                     )
                     hiddenReplies == 0 -> stringResource(R.string.comment_collapsed)
@@ -4947,11 +5036,8 @@ private fun MoreRepliesRow(
 }
 
 @Composable
-private fun NewCommentBadge(label: String) {
-    Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.primaryContainer,
-    ) {
+private fun NewCommentBadge(label: String, onClick: (() -> Unit)? = null) {
+    val text: @Composable () -> Unit = {
         Text(
             label,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
@@ -4961,6 +5047,20 @@ private fun NewCommentBadge(label: String) {
             fontWeight = FontWeight.Bold,
         )
     }
+    if (onClick == null) {
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, content = text)
+        return
+    }
+    val actionLabel = stringResource(R.string.post_new_comments_next)
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .semantics { onClick(label = actionLabel) { onClick(); true } },
+        content = text,
+    )
 }
 
 @Composable
@@ -5108,6 +5208,7 @@ private fun CommentActionRow(
     voteActionsEnabled: Boolean,
     replyEnabled: Boolean,
     moderatorReportTarget: ModeratorReportTarget? = null,
+    moderatorTargetAuthor: String? = null,
 ) {
     val actions: @Composable () -> Unit = {
         VoteControl(
@@ -5226,6 +5327,7 @@ private fun CommentActionRow(
                 io.github.brealorg.subshell.ui.components.ModeratorMenuItem(
                     target = moderatorReportTarget,
                     onDismissMenu = { moreMenuExpanded = false },
+                    author = moderatorTargetAuthor,
                 )
                 if (showReportAction) {
                     DropdownMenuItem(

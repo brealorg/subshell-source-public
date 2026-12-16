@@ -86,7 +86,7 @@ class Issue58ProfileHistoryReentryComposeTest {
                         username = "someone",
                         state = state,
                         redditAccountHistoryState = history.value,
-                        onRefreshRedditAccountHistory = { _, _, kind ->
+                        onRefreshRedditAccountHistory = { _, _, kind, _ ->
                             historyRefreshes += kind
                             history.value = loadedHistory(kind)
                         },

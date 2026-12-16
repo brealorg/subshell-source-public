@@ -43,6 +43,9 @@ internal fun ModeratorQueueItemSummary(
     // comment's first picture, drawn by the caller (it follows the reader's
     // sensitive-media setting and opens the media viewer, as in the feed).
     thumbnail: (@Composable (Modifier) -> Unit)? = null,
+    // REFINE02_THE_PRIVATE_NOTE_SHOWS_IN_THE_MOD_QUEUE_V1: the reader's tag on the author, as on
+    // feed cards and comments.
+    authorTag: io.github.brealorg.subshell.ui.UserTag? = null,
 ) {
     val details = item.details
     val held = showsReportCount && moderatorQueueItemIsHeldWithoutReports(item)
@@ -69,6 +72,9 @@ internal fun ModeratorQueueItemSummary(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (authorTag != null) {
+                UserTagChip(tag = authorTag)
+            }
             details.linkTitle?.let { title ->
                 Text(
                     stringResource(R.string.all_on, title),

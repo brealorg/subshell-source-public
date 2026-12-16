@@ -44,6 +44,30 @@ internal class UpdateStateStore(
         }
     }
 
+    /**
+     * REFINE04_AN_UPDATE_INSTALLS_WITHOUT_A_SECOND_QUESTION_V1: Subshell committed its own update
+     * (Android may install it without asking and close the app); the replaced package then says so.
+     */
+    fun recordSelfInstallCommitted(nowEpochMillis: Long) {
+        preferences.edit { putLong(KEY_SELF_INSTALL_COMMITTED_AT_EPOCH_MILLIS, nowEpochMillis) }
+    }
+
+    /**
+     * UPDATEREVIEW01_A_FAILED_SELF_INSTALL_LEAVES_NO_MARK_V1: the commit threw, or Android answered
+     * with a failure (a declined question too): a later install from elsewhere is not Subshell's.
+     */
+    fun forgetSelfInstallCommitted() {
+        preferences.edit { remove(KEY_SELF_INSTALL_COMMITTED_AT_EPOCH_MILLIS) }
+    }
+
+    /** True once, when the package was replaced within an hour of Subshell committing its own update. */
+    fun takeSelfInstallCommitted(nowEpochMillis: Long): Boolean {
+        val committedAt = preferences.getLong(KEY_SELF_INSTALL_COMMITTED_AT_EPOCH_MILLIS, 0L)
+        if (committedAt == 0L) return false
+        preferences.edit { remove(KEY_SELF_INSTALL_COMMITTED_AT_EPOCH_MILLIS) }
+        return nowEpochMillis - committedAt in 0..SELF_INSTALL_ANNOUNCE_WITHIN_MILLIS
+    }
+
     fun pendingWhatsNewVersionCode(): Int =
         preferences.getInt(KEY_PENDING_WHATS_NEW_VERSION_CODE, 0)
 
@@ -240,5 +264,8 @@ internal class UpdateStateStore(
             "issue286.update_notice_dismissed_version_code"
         private const val KEY_UPDATE_NOTICE_DISMISSED_AT_EPOCH_MILLIS =
             "issue286.update_notice_dismissed_at_epoch_ms"
+        private const val KEY_SELF_INSTALL_COMMITTED_AT_EPOCH_MILLIS =
+            "refine04.self_install_committed_at_epoch_ms"
+        internal const val SELF_INSTALL_ANNOUNCE_WITHIN_MILLIS = 60 * 60 * 1_000L
     }
 }

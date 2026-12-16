@@ -87,7 +87,9 @@ internal fun readNotificationDiagnostics(context: Context): NotificationDiagnost
 
 /** Only Subshell's own fixed channel IDs: a conversation channel may carry a name. */
 private val DIAGNOSED_CHANNEL_IDS = listOf(
-    INBOX_NOTIFICATION_CHANNEL_ID,
+    // INBOXCHANNELS01 (#327): the five Inbox channels and the shared one they replace.
+    *InboxNotificationChannel.entries.map { it.id }.toTypedArray(),
+    LEGACY_INBOX_NOTIFICATION_CHANNEL_ID,
     COMMUNITY_POSTS_NOTIFICATION_CHANNEL_ID,
     COMMUNITY_COMMENTS_NOTIFICATION_CHANNEL_ID,
     POST_MENTIONS_NOTIFICATION_CHANNEL_ID,

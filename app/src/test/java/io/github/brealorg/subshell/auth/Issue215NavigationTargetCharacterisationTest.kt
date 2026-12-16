@@ -4,6 +4,7 @@ import android.app.Application
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import io.github.brealorg.subshell.data.RedditAccountHistoryKind
+import io.github.brealorg.subshell.data.RedditProfilePostsOrder
 import io.github.brealorg.subshell.data.account.RedditAccountHistoryUiFailureKind
 import io.github.brealorg.subshell.data.auth.AuthenticatedRedditAccountHistoryCommentLoader
 import io.github.brealorg.subshell.data.auth.AuthenticatedRedditAccountHistoryCommentResult
@@ -334,13 +335,13 @@ class Issue215NavigationTargetCharacterisationTest {
     ) : AuthenticatedRedditAccountHistoryCommentLoader {
         val targetCalls = mutableListOf<Pair<String, String>>()
 
-        override suspend fun cached(accountStableId: String, username: String, kind: RedditAccountHistoryKind): AuthenticatedRedditAccountHistoryCommentResult =
+        override suspend fun cached(accountStableId: String, username: String, kind: RedditAccountHistoryKind, order: RedditProfilePostsOrder): AuthenticatedRedditAccountHistoryCommentResult =
             AuthenticatedRedditProfileCommentsResult.NotCached
 
-        override suspend fun synchronize(accountStableId: String, username: String, kind: RedditAccountHistoryKind): AuthenticatedRedditAccountHistoryCommentResult =
+        override suspend fun synchronize(accountStableId: String, username: String, kind: RedditAccountHistoryKind, order: RedditProfilePostsOrder): AuthenticatedRedditAccountHistoryCommentResult =
             AuthenticatedRedditProfileCommentsResult.Failed(AuthenticatedRedditProfileCommentsFailureKind.TRANSPORT)
 
-        override suspend fun append(accountStableId: String, username: String, kind: RedditAccountHistoryKind, after: String): AuthenticatedRedditAccountHistoryCommentResult =
+        override suspend fun append(accountStableId: String, username: String, kind: RedditAccountHistoryKind, after: String, order: RedditProfilePostsOrder): AuthenticatedRedditAccountHistoryCommentResult =
             error("not used")
 
         override suspend fun resolveTargetPost(accountStableId: String, postId: String): AuthenticatedRedditProfileCommentTargetResult {

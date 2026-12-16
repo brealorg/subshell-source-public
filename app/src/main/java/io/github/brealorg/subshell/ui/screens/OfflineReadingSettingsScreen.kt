@@ -1,5 +1,7 @@
 package io.github.brealorg.subshell.ui.screens
 
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +48,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.brealorg.subshell.R
+import io.github.brealorg.subshell.ui.UiText
+import io.github.brealorg.subshell.ui.error.LocalViewportErrorHostState
+import io.github.brealorg.subshell.ui.noticeInfo
 import io.github.brealorg.subshell.data.RedditMainFeed
 import io.github.brealorg.subshell.data.account.CustomFeedSummary
 import io.github.brealorg.subshell.data.account.CustomFeedsUiState
@@ -103,6 +108,63 @@ internal fun OfflineReadingSettingsScreen(
     var usedBytes by remember(account) { mutableStateOf<Long?>(null) }
     LaunchedEffect(account, revision) {
         controller.choices(account)?.let { choices = it }
+    }
+    val shownNames = choices.sources.associate { it.key to it.shownName(state) }
+    val notices = LocalViewportErrorHostState.current
+    // OFFLINEREVIEW02_UNDO_OUTLIVES_THE_PAGE_V1: the notice stays after the page is left, so its Undo
+    // runs outside the page's scope, and only for the account that removed the source.
+    val putBackLater: (String, suspend () -> Unit) -> Unit = { removedBy, putBack ->
+        if (state.activeAccountId == removedBy) {
+            val _ = io.github.brealorg.subshell.offline.removalScope.launch { putBack() }
+        }
+    }
+    // REFINE01_A_REMOVED_SOURCE_CAN_BE_PUT_BACK_V1: off the list at once, its copy only after Undo's window.
+    val removeWithUndo: (String) -> Unit = { key ->
+        scope.launch {
+            val removed = controller.remove(account, key) ?: return@launch
+            controller.forgetCopyLater(account, key)
+            notices.noticeInfo(
+                title = UiText.Resource(R.string.offline_source_removed_title),
+                message = UiText.Plain(shownNames[key] ?: removed.label.ifBlank { removed.id }),
+                action = UiText.Resource(R.string.comp_undo),
+            ) { putBackLater(account) { controller.putBack(account, removed) } }
+        }
+    }
+    // REFINE03_A_SAVED_COPY_CAN_BE_OPENED_ON_PURPOSE_V1: the copy itself, whether or not Reddit answers.
+    val openCopy: (OfflineSource) -> Unit = { source ->
+        scope.launch {
+            val copy = controller.copy(account, source.key)
+            if (copy == null || state.activeAccountId != account) {
+                notices.noticeInfo(
+                    title = UiText.Resource(R.string.offline_copy_gone),
+                    message = UiText.Plain(shownNames[source.key] ?: source.id),
+                )
+                return@launch
+            }
+            io.github.brealorg.subshell.offline.OfflineCopiesShown.choose(account, source.key, copy)
+            runtime.onOpenSource(source)
+        }
+    }
+    // In the feed sheet a tray notice would sit under the sheet, unseen: what is unticked there is
+    // only taken off the list (ticking it again brings it back as it was), and the notice with
+    // Undo comes when the sheet closes, for all of them at once.
+    val uncheckedInSheet = remember(account) { mutableStateMapOf<String, Pair<OfflineSource, String>>() }
+    val closeSheet: () -> Unit = {
+        val removed = uncheckedInSheet.values.toList()
+        uncheckedInSheet.clear()
+        if (removed.isNotEmpty()) {
+            removed.forEach { (source, _) -> controller.forgetCopyLater(account, source.key) }
+            notices.noticeInfo(
+                title = UiText.Resource(R.string.offline_source_removed_title),
+                message = UiText.Plain(removed.joinToString(", ") { it.second }),
+                action = UiText.Resource(R.string.comp_undo),
+            ) { putBackLater(account) { removed.forEach { (source, _) -> controller.putBack(account, source) } } }
+        }
+    }
+    DisposableEffect(account) {
+        onDispose {
+            uncheckedInSheet.values.forEach { (source, _) -> controller.forgetCopyLater(account, source.key) }
+        }
     }
     val savedTimes = choices.sources.map { it.key to it.savedAtEpochMillis }
     val saving by remember(controller) { controller.saving() }.collectAsStateWithLifecycle(initialValue = false)
@@ -165,8 +227,9 @@ internal fun OfflineReadingSettingsScreen(
                             name = source.shownName(state),
                             saving = saving,
                             onOpen = { runtime.onOpenSource(source) }.takeUnless { source.isHiddenBy(state) },
+                            onOpenCopy = { openCopy(source) }.takeUnless { source.isHiddenBy(state) },
                             onPostCount = { count -> scope.launch { controller.setPostCount(account, source.key, count) } },
-                            onRemove = { scope.launch { controller.remove(account, source.key) } },
+                            onRemove = { removeWithUndo(source.key) },
                         )
                         NotificationTypeDivider()
                     }
@@ -199,8 +262,9 @@ internal fun OfflineReadingSettingsScreen(
                                 name = source.shownName(state),
                                 saving = false,
                                 onOpen = { runtime.onOpenSource(source) },
+                                onOpenCopy = { openCopy(source) },
                                 onPostCount = null,
-                                onRemove = { scope.launch { controller.remove(account, source.key) } },
+                                onRemove = { removeWithUndo(source.key) },
                             )
                         }
                     }
@@ -272,9 +336,21 @@ internal fun OfflineReadingSettingsScreen(
             runtime = runtime,
             controller = controller,
             choices = choices,
-            onAdd = { source -> scope.launch { controller.add(account, source) } },
-            onRemove = { key -> scope.launch { controller.remove(account, key) } },
-            onDismiss = { picker = false },
+            onAdd = { source ->
+                val unchecked = uncheckedInSheet.remove(source.key)?.first
+                scope.launch { if (unchecked != null) controller.putBack(account, unchecked) else controller.add(account, source) }
+            },
+            onRemove = { key ->
+                val name = shownNames[key]
+                scope.launch {
+                    val removed = controller.remove(account, key) ?: return@launch
+                    uncheckedInSheet[key] = removed to (name ?: removed.label.ifBlank { removed.id })
+                }
+            },
+            onDismiss = {
+                picker = false
+                closeSheet()
+            },
         )
     }
 }
@@ -287,6 +363,7 @@ private fun OfflineSourceRow(
     onOpen: (() -> Unit)?,
     onPostCount: ((Int) -> Unit)?,
     onRemove: () -> Unit,
+    onOpenCopy: (() -> Unit)? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
     ListItem(
@@ -297,6 +374,16 @@ private fun OfflineSourceRow(
                 Icon(Symbols.MoreVert, contentDescription = stringResource(R.string.offline_source_options, name))
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                if (onOpenCopy != null && source.savedAtEpochMillis != null && source.savedPosts > 0) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.offline_open_saved_copy)) },
+                        leadingIcon = { Icon(Symbols.CloudOff, contentDescription = null) },
+                        onClick = {
+                            menu = false
+                            onOpenCopy()
+                        },
+                    )
+                }
                 if (onPostCount != null) {
                     OFFLINE_POST_COUNTS.forEach { count ->
                         DropdownMenuItem(
@@ -452,7 +539,7 @@ private fun OfflineSource.isHiddenBy(state: SubshellState): Boolean =
     kind == OfflineSourceKind.COMMUNITY && state.isCommunityHidden(id)
 
 @Composable
-private fun OfflineSource.shownName(state: SubshellState): String = when (kind) {
+internal fun OfflineSource.shownName(state: SubshellState): String = when (kind) {
     OfflineSourceKind.MAIN_FEED -> stringResource(
         when (id) {
             RedditMainFeed.POPULAR.name -> R.string.source_feed_popular

@@ -68,7 +68,9 @@ class Issue281MoreRepliesByFocusTest {
         .allowMainThreadQueries()
         .build()
     private val cache = RoomSubshellCacheStore(database, clock = MutableCacheClock(1_000L))
-    private val requests = mutableListOf<String>()
+    // The focused reads run in parallel on OkHttp's threads, so the record must take
+    // concurrent adds (a plain list lost one under the full suite's load, 2026-12-14).
+    private val requests: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
 
     private fun more(id: String, parent: String, depth: Int, children: List<String>) = Comment(
         id = id,

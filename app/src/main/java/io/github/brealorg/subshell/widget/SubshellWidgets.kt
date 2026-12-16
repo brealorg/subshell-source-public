@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.widget
 
+import io.github.brealorg.subshell.ui.communityLabelIn
 import io.github.brealorg.subshell.R
 import androidx.glance.LocalContext
 import android.content.Context
@@ -289,9 +290,14 @@ internal fun PostsWidgetBody(
             title = content.source.label(context),
             badge = null,
             onHeaderClick = actionStartActivity(actions.openSource(content.source)),
+            note = content.updatedEpochMs?.let { at ->
+                context.getString(R.string.widget_posts_updated, android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(at)))
+            },
         ) {
             if (content.rows.isEmpty()) {
-                WidgetHint(context.getString(R.string.widget_posts_empty))
+                WidgetHint(
+                    context.getString(if (content.allLeftOut) R.string.widget_posts_all_left_out else R.string.widget_posts_empty),
+                )
             } else {
                 LazyColumn(GlanceModifier.fillMaxSize()) {
                     items(content.rows, itemId = { row -> row.id.hashCode().toLong() }) { row ->
@@ -312,6 +318,7 @@ private fun WidgetFrame(
     title: String,
     badge: String?,
     onHeaderClick: Action,
+    note: String? = null,
     body: @Composable () -> Unit,
 ) {
     Column(
@@ -336,6 +343,13 @@ private fun WidgetFrame(
                 maxLines = 1,
                 modifier = GlanceModifier.defaultWeight(),
             )
+            if (note != null) {
+                Text(
+                    text = note,
+                    style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp),
+                    maxLines = 1,
+                )
+            }
             if (badge != null) {
                 Text(
                     text = badge,
@@ -463,7 +477,7 @@ private fun InboxWidgetRowView(row: InboxWidgetRow, age: String?, onClick: Actio
 private fun PostsWidgetRowView(row: PostsWidgetRow, showCommunity: Boolean, onClick: Action) {
     val resources = LocalContext.current.resources
     val meta = buildString {
-        if (showCommunity) append("r/").append(row.community).append(" · ")
+        if (showCommunity) append(communityLabelIn(widgetLabelStyle(LocalContext.current), row.community, keepCase = true)).append(" · ")
         append(resources.getQuantityString(R.plurals.points_compact, row.score, widgetCount(row.score)))
         append(" · ")
         append(resources.getQuantityString(R.plurals.comments_compact, row.comments, widgetCount(row.comments)))

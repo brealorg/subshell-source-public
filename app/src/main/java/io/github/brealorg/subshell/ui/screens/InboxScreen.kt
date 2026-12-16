@@ -1461,6 +1461,7 @@ fun InboxScreen(
                                     item = item,
                                     actionUiState = moderationActionState,
                                     onOpen = { openModeratorItem(item) },
+                                    authorTag = state.userTagFor(item.author),
                                     thumbnail = { thumbnailModifier ->
                                         ModeratorQueueItemThumbnail(item, state, thumbnailModifier)
                                     },

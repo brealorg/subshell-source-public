@@ -662,7 +662,9 @@ data class SubshellSettings(
             // CONTENTFILTER03_COMMUNITY_SCOPED_FILTERS_V1
             ContentFilterType.entries.map(ContentFilterType::scopedStorageKey) +
             // ISSUE318: the topic list and its exceptions; FEEDFILTER01: the author filter.
-            listOf(CONTENT_FILTER_TOPICS_KEY, CONTENT_FILTER_TOPIC_EXCEPTIONS_KEY, CONTENT_FILTER_AUTHORS_KEY)
+            listOf(CONTENT_FILTER_TOPICS_KEY, CONTENT_FILTER_TOPIC_EXCEPTIONS_KEY, CONTENT_FILTER_AUTHORS_KEY) +
+            // REFINE04: the Users list also in comment sections.
+            listOf(CONTENT_FILTER_USERS_IN_COMMENTS_KEY)
 
         /**
          * BACKUP07_ONLY_BACKED_UP_SETTINGS_OVERWRITE_V1

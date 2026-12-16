@@ -1,5 +1,8 @@
 package io.github.brealorg.subshell.ui.screens
 
+import io.github.brealorg.subshell.offline.standsInTheFeedsPlace
+import androidx.compose.material3.HorizontalDivider
+import io.github.brealorg.subshell.ui.components.HideReadPostsMenuItem
 import io.github.brealorg.subshell.offline.withOfflineCopy
 import io.github.brealorg.subshell.ui.components.OfflineCopyRow
 import io.github.brealorg.subshell.ui.components.StartOfflineCopyAtTheTop
@@ -556,7 +559,12 @@ fun CommunityScreen(
     // whose stored page is still being read says it is loading.
     val storedFeedRead = state.postPagingStoreRead(pagingKey)
     // OFFLINENIGHT04_A_FEED_WITHOUT_A_NETWORK_SHOWS_ITS_COPY_V1
-    val offlineCopy = offlineCopyShownFor(pagingKey).takeIf { authenticatedRedditFeed && !mute01a3HidePosts }
+    val offlineSourceKey = io.github.brealorg.subshell.offline.offlineSourceKey(
+        io.github.brealorg.subshell.offline.OfflineSourceKind.COMMUNITY,
+        community.name,
+    )
+    val offlineCopy = offlineCopyShownFor(pagingKey, state.activeAccountId, offlineSourceKey)
+        .takeIf { authenticatedRedditFeed && !mute01a3HidePosts }
     val allPosts = remember(pagingSnapshot.items, offlineCopy) { pagingSnapshot.items.withOfflineCopy(offlineCopy) }
     // CONTENTFILTER04_FILTERED_SUMMARY_V1
     // CONTENTFILTER06_REVEAL_KEYED_ON_ACCOUNT_V1
@@ -599,6 +607,7 @@ fun CommunityScreen(
         state.pinnedPostsPresentation,
         showFilteredPosts,
         mute01a3HidePosts,
+        state.hideReadPosts,
     ) {
         derivedStateOf {
             if (mute01a3HidePosts) return@derivedStateOf CommunityFeedWithPinned(emptyList(), emptyList())
@@ -609,8 +618,11 @@ fun CommunityScreen(
                     state.showsPost(post) &&
                     (showFilteredPosts || !state.contentFilters.hidesOnCommunityPage(post, community.name))
             }
+            // REFINE02_HIDE_READ_POSTS_IS_ONE_RULE_V1: communities and custom feeds marked posts read
+            // and showed them anyway; pinned posts stay.
+            val readIds = if (state.hideReadPosts) state.readPostIds.toHashSet() else emptySet()
             val ordered = communityFeedPostsInDisplayOrder(
-                posts = allPosts.filter(shown),
+                posts = allPosts.filter { post -> shown(post) && post.id !in readIds },
                 sort = state.communitySort,
                 authenticatedRedditFeed = authenticatedRedditFeed,
             )
@@ -623,6 +635,10 @@ fun CommunityScreen(
     }
     val visiblePosts = feedWithPinned.feed
     val pinnedHighlights = feedWithPinned.highlights
+    val readPostsHideAllPosts =
+        visiblePosts.isEmpty() &&
+            state.hideReadPosts &&
+            allPosts.any { post -> communityNamesMatch(post.community, community.name) && post.id in state.readPostIds }
     val contentFiltersHideAllPosts =
         visiblePosts.isEmpty() &&
             allPosts.any { post ->
@@ -755,7 +771,7 @@ fun CommunityScreen(
         live = authenticatedRedditFeed && !mute01a3HidePosts,
         nextCursor = pagingSnapshot.nextCursor,
         state = activeRedditFeedState,
-    )
+    ) && !offlineCopy.standsInTheFeedsPlace
     val showLivePagingStatus = authenticatedRedditFeed && !mute01a3HidePosts &&
         (storedFeedRead || activeRedditFeedState.inProgress) && (
         activeRedditFeedState.failureKind == RedditFeedUiFailureKind.END_REACHED ||
@@ -1109,6 +1125,7 @@ fun CommunityScreen(
             sessionKey = pagingKey,
             modifier = Modifier.weight(1f).fillMaxWidth(),
         ) {
+            androidx.compose.runtime.CompositionLocalProvider(io.github.brealorg.subshell.ui.components.LocalRevealedFilterReason provides if (showFilteredPosts) { post -> io.github.brealorg.subshell.ui.components.revealedFilterReason(state, post, onCommunityPage = community.name) } else null) {
             RefreshableLazyColumn(
                 modifier = Modifier.fillMaxSize().then(gridColumns.measureModifier),
                 state = listState,
@@ -1433,6 +1450,26 @@ fun CommunityScreen(
                                             },
                                         )
                                     }
+                                    HorizontalDivider()
+                                    HideReadPostsMenuItem(
+                                        hideReadPosts = state.hideReadPosts,
+                                        hasReadPosts = state.readPostIds.isNotEmpty(),
+                                        onChange = { hide ->
+                                            state.updateHideReadPosts(hide)
+                                            sortMenuExpanded.value = false
+                                        },
+                                    )
+                                    // REFINE03_A_COMMUNITY_OR_CUSTOM_FEED_IS_SAVED_FROM_ITS_MENU_V1
+                                    if (authenticatedRedditFeed && state.activeAccountIsAuthenticated) {
+                                        io.github.brealorg.subshell.ui.components.OfflineSourceMenuItems(
+                                            state = state,
+                                            source = io.github.brealorg.subshell.offline.OfflineSource(
+                                                kind = io.github.brealorg.subshell.offline.OfflineSourceKind.COMMUNITY,
+                                                id = community.name.removePrefix("r/"),
+                                            ),
+                                            onDone = { sortMenuExpanded.value = false },
+                                        )
+                                    }
                                 }
                             }
                             if (authenticatedRedditFeed && state.communitySort.supportsTimePeriod) {
@@ -1481,7 +1518,11 @@ fun CommunityScreen(
                     }
 
                     if (offlineCopy != null) {
-                        item("offline-copy") { OfflineCopyRow(offlineCopy) }
+                        item("offline-copy") {
+                            OfflineCopyRow(offlineCopy) {
+                                io.github.brealorg.subshell.offline.OfflineCopiesShown.leaveChosen(state.activeAccountId, offlineSourceKey)
+                            }
+                        }
                     }
 
                     // ISSUE230_PINNED_POSTS_FIRST_V1
@@ -1577,6 +1618,7 @@ fun CommunityScreen(
                                         Text(
                                             when {
                                                 hiddenPostsHideAllPosts -> stringResource(R.string.all_all_posts_are_hidden)
+                                                readPostsHideAllPosts -> stringResource(R.string.all_all_posts_are_read)
                                                 contentFiltersHideAllPosts -> stringResource(R.string.all_all_posts_are_filtered)
                                                 nsfwPreferenceHidesAllPosts -> stringResource(R.string.scr_nsfw_posts_are_hidden)
                                                 authenticatedRedditFeed && (activeRedditFeedState.inProgress || !storedFeedRead) ->
@@ -1590,6 +1632,8 @@ fun CommunityScreen(
                                             when {
                                                 hiddenPostsHideAllPosts ->
                                                     stringResource(R.string.all_posts_you_hide_stay_out_of_your)
+                                                readPostsHideAllPosts ->
+                                                    stringResource(R.string.all_show_read_posts_from_the_sort_menu)
                                                 contentFiltersHideAllPosts ->
                                                     stringResource(R.string.all_your_content_filters_hide_every_post_here)
                                                 nsfwPreferenceHidesAllPosts ->
@@ -1660,6 +1704,7 @@ fun CommunityScreen(
                 }
             }
             }
+            }
     }
 
     if (
@@ -1701,6 +1746,7 @@ fun CommunityScreen(
             onSelectList = { list ->
                 onSelectRedditModQueueList(state.activeAccountId, community.name, list)
             },
+            authorTagFor = state::userTagFor,
             itemThumbnail = { item, thumbnailModifier ->
                 ModeratorQueueItemThumbnail(item, state, thumbnailModifier)
             },

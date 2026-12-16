@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.ui
 
+import io.github.brealorg.subshell.data.error.bodyTooLarge
 import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.media.resolvedRemoteVideoUri
 import android.content.ClipData
@@ -24,6 +25,7 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
 import io.github.brealorg.subshell.media.RemoteImageLoader
 import io.github.brealorg.subshell.media.findActivity
+import io.github.brealorg.subshell.media.isNoSpaceLeft
 import io.github.brealorg.subshell.media.RemoteMediaLoadResult
 import io.github.brealorg.subshell.model.GalleryItem
 import io.github.brealorg.subshell.model.MediaFormat
@@ -42,6 +44,34 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
+
+/**
+ * REFINE03_A_FAILED_SAVE_OR_SHARE_SAYS_WHY_V1: a save or share that fails says why when the
+ * reason is known (over the 200 MB save limit, no connection, gone from its host, the phone's
+ * storage full); every other failure keeps the general "could not be saved/prepared".
+ */
+enum class MediaActionFailure { TOO_LARGE, NO_CONNECTION, GONE, STORAGE_FULL, OTHER }
+
+sealed interface MediaActionResult<out T> {
+    data class Done<T>(val value: T) : MediaActionResult<T>
+    data class Failed(val reason: MediaActionFailure) : MediaActionResult<Nothing>
+}
+
+internal val MediaActionResult<*>.failure: MediaActionFailure?
+    get() = (this as? MediaActionResult.Failed)?.reason
+
+internal fun <T> MediaActionResult<T>.valueOrNull(): T? = (this as? MediaActionResult.Done)?.value
+
+private val otherFailure = MediaActionResult.Failed(MediaActionFailure.OTHER)
+
+/** What a remote read's failure means to the reader of a save or share. */
+internal fun io.github.brealorg.subshell.data.error.FailureDetails.mediaActionFailure(): MediaActionFailure = when {
+    bodyTooLarge -> MediaActionFailure.TOO_LARGE
+    httpStatusCode == 404 || httpStatusCode == 410 -> MediaActionFailure.GONE
+    localKind == io.github.brealorg.subshell.data.error.LocalFailureKind.STORAGE -> MediaActionFailure.STORAGE_FULL
+    transportKind != null -> MediaActionFailure.NO_CONNECTION
+    else -> MediaActionFailure.OTHER
+}
 
 internal data class PostMediaActionTarget(
     val post: Post,
@@ -80,9 +110,13 @@ private fun sharedMediaDirectory(context: Context): File {
 internal suspend fun sharePostMedia(
     context: Context,
     target: PostMediaActionTarget,
-): Boolean {
-    val media = stageShareableMedia(context, target) ?: return false
-    return sendShareableMedia(context, media)
+    onProgress: (Int) -> Unit = {},
+): MediaActionResult<Unit> {
+    val media = when (val staged = stageShareableMedia(context, target, onProgress)) {
+        is MediaActionResult.Done -> staged.value
+        is MediaActionResult.Failed -> return staged
+    }
+    return if (sendShareableMedia(context, media)) MediaActionResult.Done(Unit) else otherFailure
 }
 
 private fun sendShareableMedia(context: Context, media: ShareableMedia): Boolean {
@@ -104,23 +138,35 @@ private fun sendShareableMedia(context: Context, media: ShareableMedia): Boolean
 internal data class GalleryDownloadResult(
     val savedPaths: List<String>,
     val failed: Int,
+    val failure: MediaActionFailure? = null,
 )
 
 internal suspend fun downloadGalleryItems(
     items: List<GalleryItem>,
-    download: suspend (GalleryItem) -> String?,
+    download: suspend (GalleryItem) -> MediaActionResult<String>,
     onProgress: (done: Int, total: Int) -> Unit,
 ): GalleryDownloadResult {
     val saved = mutableListOf<String>()
     var failed = 0
+    val reasons = mutableListOf<MediaActionFailure>()
     onProgress(0, items.size)
     items.forEachIndexed { index, item ->
         currentCoroutineContext().ensureActive()
-        val path = download(item)
-        if (path != null) saved += path else failed += 1
+        when (val result = download(item)) {
+            is MediaActionResult.Done -> saved += result.value
+            is MediaActionResult.Failed -> {
+                failed += 1
+                reasons += result.reason
+            }
+        }
         onProgress(index + 1, items.size)
     }
-    return GalleryDownloadResult(savedPaths = saved, failed = failed)
+    return GalleryDownloadResult(
+        savedPaths = saved,
+        failed = failed,
+        // One reason for all the failed items, or none when they differ.
+        failure = reasons.distinct().singleOrNull()?.takeIf { it != MediaActionFailure.OTHER },
+    )
 }
 
 /** The folder a saved file went to, for "Saved to …". */
@@ -129,10 +175,17 @@ internal fun mediaDownloadFolder(path: String): String = path.substringBeforeLas
 internal suspend fun downloadPostMedia(
     context: Context,
     target: PostMediaActionTarget,
-): String? {
-    val media = stageShareableMedia(context, target) ?: return null
-    return saveStagedMediaToDownloads(context, media, mediaDownloadDisplayName(target, media.extension))
-        .also { media.stagedFile?.delete() }
+    onProgress: (Int) -> Unit = {},
+): MediaActionResult<String> {
+    val media = when (val staged = stageShareableMedia(context, target, onProgress)) {
+        is MediaActionResult.Done -> staged.value
+        is MediaActionResult.Failed -> return staged
+    }
+    return try {
+        saveStagedMediaToDownloads(context, media, mediaDownloadDisplayName(target, media.extension))
+    } finally {
+        media.stagedFile?.delete()
+    }
 }
 
 /**
@@ -145,9 +198,12 @@ internal suspend fun shareRemoteMedia(
     uri: String,
     format: MediaFormat,
     stableName: String,
-): Boolean {
-    val media = stageRemoteMedia(context, uri, format, PostKind.IMAGE, stableName) ?: return false
-    return sendShareableMedia(context, media)
+): MediaActionResult<Unit> {
+    val media = when (val staged = stageRemoteMedia(context, uri, format, PostKind.IMAGE, stableName)) {
+        is MediaActionResult.Done -> staged.value
+        is MediaActionResult.Failed -> return staged
+    }
+    return if (sendShareableMedia(context, media)) MediaActionResult.Done(Unit) else otherFailure
 }
 
 internal suspend fun downloadRemoteMedia(
@@ -155,20 +211,27 @@ internal suspend fun downloadRemoteMedia(
     uri: String,
     format: MediaFormat,
     stableName: String,
-): String? {
-    val media = stageRemoteMedia(context, uri, format, PostKind.IMAGE, stableName) ?: return null
-    return saveStagedMediaToDownloads(
-        context,
-        media,
-        "subshell-${safeFileStem(stableName)}.${media.extension}",
-    ).also { media.stagedFile?.delete() }
+): MediaActionResult<String> {
+    val media = when (val staged = stageRemoteMedia(context, uri, format, PostKind.IMAGE, stableName)) {
+        is MediaActionResult.Done -> staged.value
+        is MediaActionResult.Failed -> return staged
+    }
+    return try {
+        saveStagedMediaToDownloads(
+            context,
+            media,
+            "subshell-${safeFileStem(stableName)}.${media.extension}",
+        )
+    } finally {
+        media.stagedFile?.delete()
+    }
 }
 
 private suspend fun saveStagedMediaToDownloads(
     context: Context,
     media: ShareableMedia,
     displayName: String,
-): String? {
+): MediaActionResult<String> {
     return withContext(Dispatchers.IO) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val resolver = context.contentResolver
@@ -188,7 +251,7 @@ private suspend fun saveStagedMediaToDownloads(
                     MediaStore.Downloads.EXTERNAL_CONTENT_URI,
                     values,
                 )
-            } ?: return@withContext null
+            } ?: return@withContext otherFailure
             try {
                 val written = resolver.openOutputStream(destination, "w")?.use { output ->
                     context.contentResolver.openInputStream(media.uri)?.use { input ->
@@ -198,18 +261,18 @@ private suspend fun saveStagedMediaToDownloads(
                 } == true
                 if (!written) {
                     resolver.delete(destination, null, null)
-                    return@withContext null
+                    return@withContext otherFailure
                 }
                 values.clear()
                 values.put(MediaStore.MediaColumns.IS_PENDING, 0)
                 resolver.update(destination, values, null, null)
-                "Downloads/subshell/$displayName"
+                MediaActionResult.Done("Downloads/subshell/$displayName")
             } catch (cancelled: CancellationException) {
                 resolver.delete(destination, null, null)
                 throw cancelled
-            } catch (_: Exception) {
+            } catch (error: Exception) {
                 resolver.delete(destination, null, null)
-                null
+                if (error.isNoSpaceLeft()) MediaActionResult.Failed(MediaActionFailure.STORAGE_FULL) else otherFailure
             }
         } else {
             saveStagedMediaBeforeQ(context, media, displayName)
@@ -225,7 +288,7 @@ private suspend fun saveStagedMediaBeforeQ(
     context: Context,
     media: ShareableMedia,
     displayName: String,
-): String? {
+): MediaActionResult<String> {
     val requester = context.findActivity() as? LegacyStorageWritePermissionRequester
     val granted = requester != null &&
         withContext(Dispatchers.Main) { requester.requestLegacyStorageWrite() }
@@ -238,9 +301,10 @@ private suspend fun saveStagedMediaBeforeQ(
     }
     val directory = publicDirectory
         ?: context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-        ?: return null
+        ?: return otherFailure
     return withContext(Dispatchers.IO) {
         val targetFile = unusedDownloadFile(directory, displayName)
+        var noSpace = false
         val written = try {
             context.contentResolver.openInputStream(media.uri)?.use { input ->
                 FileOutputStream(targetFile).use(input::copyTo)
@@ -249,16 +313,17 @@ private suspend fun saveStagedMediaBeforeQ(
         } catch (cancelled: CancellationException) {
             targetFile.delete()
             throw cancelled
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            noSpace = error.isNoSpaceLeft()
             false
         }
         if (!written) {
             targetFile.delete()
-            return@withContext null
+            return@withContext if (noSpace) MediaActionResult.Failed(MediaActionFailure.STORAGE_FULL) else otherFailure
         }
-        if (publicDirectory == null) return@withContext targetFile.absolutePath
+        if (publicDirectory == null) return@withContext MediaActionResult.Done(targetFile.absolutePath)
         MediaScannerConnection.scanFile(context, arrayOf(targetFile.absolutePath), arrayOf(media.mimeType), null)
-        "Downloads/subshell/${targetFile.name}"
+        MediaActionResult.Done("Downloads/subshell/${targetFile.name}")
     }
 }
 
@@ -277,10 +342,11 @@ internal fun unusedDownloadFile(directory: File, displayName: String): File {
 private suspend fun stageShareableMedia(
     context: Context,
     target: PostMediaActionTarget,
-): ShareableMedia? {
+    onProgress: (Int) -> Unit = {},
+): MediaActionResult<ShareableMedia> {
     val item = target.galleryItem
     item?.localMediaUri?.trim()?.takeIf(String::isNotEmpty)?.let { value ->
-        return ShareableMedia(
+        return MediaActionResult.Done(ShareableMedia(
             uri = Uri.parse(value),
             mimeType = item.localMediaMimeType?.takeIf(String::isNotBlank)
                 ?: mimeTypeFor(item.format),
@@ -288,7 +354,7 @@ private suspend fun stageShareableMedia(
                 item.localMediaMimeType?.takeIf(String::isNotBlank)
                     ?: mimeTypeFor(item.format),
             ),
-        )
+        ))
     }
 
     target.post.localMediaUri
@@ -298,11 +364,11 @@ private suspend fun stageShareableMedia(
         ?.let { value ->
             val mime = target.post.localMediaMimeType?.takeIf(String::isNotBlank)
                 ?: mimeTypeFor(target.post.kind)
-            return ShareableMedia(
+            return MediaActionResult.Done(ShareableMedia(
                 uri = Uri.parse(value),
                 mimeType = mime,
                 extension = extensionForMime(mime),
-            )
+            ))
         }
 
     val remoteImageUri = item?.remoteImageUri
@@ -320,7 +386,10 @@ private suspend fun stageShareableMedia(
     }
 
     if (item == null && target.post.kind == PostKind.VIDEO) {
-        val exported = exportRemoteVideoToMp4(context, target.post) ?: return null
+        val exported = when (val result = exportRemoteVideoToMp4(context, target.post, onProgress)) {
+            is MediaActionResult.Done -> result.value
+            is MediaActionResult.Failed -> return result
+        }
         return withContext(Dispatchers.IO) {
             shareableFile(
                 context = context,
@@ -328,7 +397,7 @@ private suspend fun stageShareableMedia(
                 mimeType = MimeTypes.VIDEO_MP4,
                 extension = "mp4",
             )
-        }
+        }?.let { MediaActionResult.Done(it) } ?: otherFailure
     }
 
     val resource = item?.asset?.let(::mediaResource)
@@ -338,7 +407,7 @@ private suspend fun stageShareableMedia(
             nullUnlessCancelled {
                 context.resources.openRawResource(resource).use { it.readBytes() }
             }
-        } ?: return null
+        } ?: return otherFailure
         val format = item?.format
         val mime = detectImageMime(bytes, format, target.post.kind)
         return stageBytes(
@@ -347,10 +416,10 @@ private suspend fun stageShareableMedia(
             mimeType = mime,
             extension = extensionForMime(mime),
             stableName = item?.id ?: target.post.id,
-        )
+        )?.let { MediaActionResult.Done(it) } ?: otherFailure
     }
 
-    return null
+    return otherFailure
 }
 
 // ISSUE35_MEDIA_STREAMING_V1: remote media is streamed to a cache file (no
@@ -362,11 +431,11 @@ private suspend fun stageRemoteMedia(
     format: MediaFormat?,
     postKind: PostKind,
     stableName: String,
-): ShareableMedia? {
+): MediaActionResult<ShareableMedia> {
     // MEDIAAUDIT01_STAGING_FILES_ARE_TOUCHED_OFF_THE_MAIN_THREAD_V1: the callers run on
     // Main.immediate; listing and pruning shared_media, the rename and the checks
     // ran on the UI thread before and after the download.
-    val directory = stagingDirectoryOffTheMainThread(context) ?: return null
+    val directory = stagingDirectoryOffTheMainThread(context) ?: return otherFailure
     val stem = safeFileStem(stableName)
     // LOWUI6_STAGING_NAMES_ARE_PER_OPERATION_V1 (OCB-294): a share and a save of
     // the same media at once no longer write, rename or delete the same file.
@@ -374,7 +443,7 @@ private suspend fun stageRemoteMedia(
     val partial = File(directory, "$stem-$operation.partial")
     val leading = when (val result = RemoteImageLoader.downloadToFile(uri, partial)) {
         is RemoteMediaLoadResult.Ready -> result.value
-        is RemoteMediaLoadResult.Failed -> return null
+        is RemoteMediaLoadResult.Failed -> return MediaActionResult.Failed(result.details.mediaActionFailure())
     }
     val mime = detectImageMime(leading, format, postKind)
     val extension = extensionForMime(mime)
@@ -383,9 +452,9 @@ private suspend fun stageRemoteMedia(
         file.delete()
         if (!partial.renameTo(file)) {
             partial.delete()
-            return@withContext null
+            return@withContext otherFailure
         }
-        shareableFile(context, file, mime, extension)
+        shareableFile(context, file, mime, extension)?.let { MediaActionResult.Done(it) } ?: otherFailure
     }
 }
 
@@ -443,19 +512,44 @@ private fun shareableFile(
     }.getOrNull()
 }
 
+/**
+ * MEDIAREVIEW01_A_REDGIFS_LOOKUP_SAYS_WHY_IT_FAILED_V1: the resolver's own failures are IOExceptions
+ * too; only a real transport failure means there is no connection.
+ */
+internal fun redGifsResolveFailure(error: java.io.IOException): MediaActionFailure = when (error) {
+    is io.github.brealorg.subshell.media.VideoClipUnavailableException -> MediaActionFailure.GONE
+    is io.github.brealorg.subshell.media.VideoProviderHttpException ->
+        if (error.statusCode == 404 || error.statusCode == 410) MediaActionFailure.GONE else MediaActionFailure.OTHER
+    is io.github.brealorg.subshell.media.VideoProviderOffException,
+    is io.github.brealorg.subshell.media.VideoProviderResponseException,
+    -> MediaActionFailure.OTHER
+    else -> MediaActionFailure.NO_CONNECTION
+}
+
 @AndroidxOptIn(UnstableApi::class)
 private suspend fun exportRemoteVideoToMp4(
     context: Context,
     post: Post,
-): File? {
-    val postVideoUri = post.remoteVideoUri?.trim()?.takeIf(String::isNotEmpty) ?: return null
+    onProgress: (Int) -> Unit,
+): MediaActionResult<File> {
+    val postVideoUri = post.remoteVideoUri?.trim()?.takeIf(String::isNotEmpty) ?: return otherFailure
     // ISSUE207_REDGIFS_PLAYS_IN_THE_APP_V1: a RedGIFs clip is shared as its MP4.
     // MEDIAAUDIT01_AN_ODD_REDGIFS_ANSWER_IS_A_PROVIDER_FAILURE_V1: any failure to
     // resolve the clip is a failed share, never an uncaught exception.
+    var resolveFailure = MediaActionFailure.OTHER
     val sourceUri = withContext(Dispatchers.IO) {
-        nullUnlessCancelled { resolvedRemoteVideoUri(postVideoUri) }
-    } ?: return null
-    val outputDirectory = stagingDirectoryOffTheMainThread(context) ?: return null
+        try {
+            resolvedRemoteVideoUri(postVideoUri)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: java.io.IOException) {
+            resolveFailure = redGifsResolveFailure(error)
+            null
+        } catch (_: Exception) {
+            null
+        }
+    } ?: return MediaActionResult.Failed(resolveFailure)
+    val outputDirectory = stagingDirectoryOffTheMainThread(context) ?: return otherFailure
     val outputFile = File(outputDirectory, "${safeFileStem(post.id)}-export-${stagingOperationId()}.mp4")
     val inputMimeType = remoteVideoInputMimeType(sourceUri)
 
@@ -463,13 +557,30 @@ private suspend fun exportRemoteVideoToMp4(
         suspendCancellableCoroutine { continuation ->
             outputFile.delete()
             lateinit var transformer: Transformer
+            // REFINE03_SAVING_A_VIDEO_SHOWS_HOW_FAR_IT_IS_V1: Transformer's own progress, read
+            // on its thread (main) every quarter second while the export runs.
+            val progressHandler = Handler(Looper.getMainLooper())
+            val progressHolder = androidx.media3.transformer.ProgressHolder()
+            val progressPoll = object : Runnable {
+                override fun run() {
+                    if (!continuation.isActive) return
+                    val state = runCatching { transformer.getProgress(progressHolder) }.getOrNull()
+                    if (state == Transformer.PROGRESS_STATE_AVAILABLE) onProgress(progressHolder.progress.coerceIn(0, 100))
+                    progressHandler.postDelayed(this, VIDEO_EXPORT_PROGRESS_POLL_MS)
+                }
+            }
             val listener = object : Transformer.Listener {
                 override fun onCompleted(
                     composition: Composition,
                     exportResult: ExportResult,
                 ) {
+                    progressHandler.removeCallbacks(progressPoll)
                     if (continuation.isActive) {
-                        continuation.resume(outputFile.takeIf { it.isFile && it.length() > 0L })
+                        continuation.resume(
+                            outputFile.takeIf { it.isFile && it.length() > 0L }
+                                ?.let { MediaActionResult.Done(it) }
+                                ?: otherFailure,
+                        )
                     }
                 }
 
@@ -478,8 +589,11 @@ private suspend fun exportRemoteVideoToMp4(
                     exportResult: ExportResult,
                     exportException: ExportException,
                 ) {
+                    progressHandler.removeCallbacks(progressPoll)
                     outputFile.delete()
-                    if (continuation.isActive) continuation.resume(null)
+                    if (continuation.isActive) {
+                        continuation.resume(MediaActionResult.Failed(videoExportFailure(exportException)))
+                    }
                 }
             }
             transformer = Transformer.Builder(context.applicationContext)
@@ -487,6 +601,7 @@ private suspend fun exportRemoteVideoToMp4(
                 .build()
             continuation.invokeOnCancellation {
                 val cancel = Runnable {
+                    progressHandler.removeCallbacks(progressPoll)
                     bestEffort(transformer::cancel)
                     outputFile.delete()
                 }
@@ -501,11 +616,29 @@ private suspend fun exportRemoteVideoToMp4(
                 .setMimeType(inputMimeType)
                 .build()
             runCatching { transformer.start(mediaItem, outputFile.absolutePath) }
+                .onSuccess { progressHandler.post(progressPoll) }
                 .onFailure {
                     outputFile.delete()
-                    if (continuation.isActive) continuation.resume(null)
+                    if (continuation.isActive) continuation.resume(otherFailure)
                 }
         }
+    }
+}
+
+private const val VIDEO_EXPORT_PROGRESS_POLL_MS = 250L
+
+/** What a failed video export means to the reader: no connection, gone, storage full or other. */
+@AndroidxOptIn(UnstableApi::class)
+internal fun videoExportFailure(error: ExportException): MediaActionFailure {
+    if (error.isNoSpaceLeft()) return MediaActionFailure.STORAGE_FULL
+    val status = generateSequence<Throwable>(error) { it.cause }.take(8)
+        .filterIsInstance<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>()
+        .firstOrNull()?.responseCode
+    return when {
+        status == 404 || status == 410 -> MediaActionFailure.GONE
+        error.errorCode == ExportException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+            error.errorCode == ExportException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> MediaActionFailure.NO_CONNECTION
+        else -> MediaActionFailure.OTHER
     }
 }
 

@@ -67,7 +67,10 @@ class Video12FullscreenLayoutTest {
                     state = state,
                     presentation = VideoPlayerPresentation.FULLSCREEN,
                     onExitFullscreen = {},
-                    mediaActions = VideoMediaActions(share = { true }, download = { null }),
+                    mediaActions = VideoMediaActions(
+                        share = { MediaActionResult.Done(Unit) },
+                        download = { MediaActionResult.Failed(MediaActionFailure.OTHER) },
+                    ),
                 )
             }
         }

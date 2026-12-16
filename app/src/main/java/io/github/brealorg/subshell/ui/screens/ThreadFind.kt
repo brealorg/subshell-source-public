@@ -140,13 +140,38 @@ internal fun threadFindNextMoreNode(comments: List<Comment>, blocked: Set<String
  * whole thread is (Reddit's count includes removed comments, so it is only
  * the upper end).
  */
-internal fun threadFindCoverageLabel(loadedComments: Int, totalComments: Int, loading: Boolean): UiText {
+internal fun threadFindCoverageLabel(
+    loadedComments: Int,
+    totalComments: Int,
+    loading: Boolean,
+    stop: ThreadFindStop? = null,
+): UiText {
     val total = maxOf(totalComments, loadedComments)
-    return if (loading) {
-        UiText.Resource(R.string.thread_find_loading_rest, loadedComments, total)
-    } else {
-        UiText.Plural(R.plurals.thread_find_searched, total, loadedComments, total)
+    return when {
+        loading -> UiText.Resource(R.string.thread_find_loading_rest, loadedComments, total)
+        stop == ThreadFindStop.WAITING_FOR_REDDIT -> UiText.Resource(R.string.thread_find_waiting_for_reddit, loadedComments, total)
+        stop == ThreadFindStop.AT_LIMIT -> UiText.Resource(R.string.thread_find_paused_at_limit, loadedComments, total)
+        stop == ThreadFindStop.PART_FAILED -> UiText.Resource(R.string.thread_find_part_failed, loadedComments, total)
+        else -> UiText.Plural(R.plurals.thread_find_searched, total, loadedComments, total)
     }
+}
+
+/**
+ * REFINE02_FIND_SAYS_WHY_IT_STOPPED_V1: "Searched 312 of 3 991" stood for a pause for the rate
+ * limit (it goes on), the load limit, a failed part and done alike.
+ */
+internal enum class ThreadFindStop { WAITING_FOR_REDDIT, AT_LIMIT, PART_FAILED }
+
+/** REFINE02_A_NEW_COMMENTS_BADGE_STEPS_TO_THEM_V1: [ids] in the order the thread shows them. */
+internal fun commentIdsInThreadOrder(comments: List<Comment>, ids: Set<String>): List<String> {
+    if (ids.isEmpty()) return emptyList()
+    val ordered = mutableListOf<String>()
+    fun visit(comment: Comment) {
+        if (!comment.isMoreRepliesNode && comment.id in ids) ordered += comment.id
+        comment.children.forEach(::visit)
+    }
+    comments.forEach(::visit)
+    return ordered
 }
 
 /** The match to show after stepping from [current] (-1 = none yet), wrapping around. */

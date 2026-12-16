@@ -204,3 +204,7 @@ private val SENSITIVE_COOKIE_HEADER_PATTERN = Regex(
 private val SENSITIVE_KEY_VALUE_PATTERN = Regex(
     pattern = "(?i)\\b(access_token|refresh_token|id_token|client_secret|authorization_code|oauth_state|oauth_token|session_cookie|cookie|code|state)\\b\\s*=\\s*([^\\s&,;]+)",
 )
+
+/** REFINE03: the answer was bigger than the read allows (a save says "too large", not "failed"). */
+internal val FailureDetails.bodyTooLarge: Boolean
+    get() = protocolKind == NetworkProtocolFailureKind.BODY_TOO_LARGE

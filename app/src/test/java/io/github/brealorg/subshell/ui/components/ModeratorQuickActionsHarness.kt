@@ -43,7 +43,8 @@ internal fun ModeratorQuickActionsHarness(
             }
         },
         requestRemoval = { target -> quickActions.pendingRemoval = target },
-        openSheet = { target, changeFlair ->
+        openSheet = { target, changeFlair, author ->
+            quickActions.sheetAuthor = author
             quickActions.sheetChangeFlair = changeFlair
             quickActions.sheetTarget = target
         },

@@ -298,6 +298,9 @@ internal fun moderatorToolsRootEntryPoints(
             onOpenModeratorLog(state.activeAccountId, community)
         },
     )
+    val moderatorUserEditorPrefill = androidx.compose.runtime.remember {
+        io.github.brealorg.subshell.ui.components.ModeratorUserEditorPrefill()
+    }
     val moderatorUserManagementEntries = ModeratorUserManagementEntryPoints(
         canInspect = { community ->
             state.activeAccountIsAuthenticated &&
@@ -307,6 +310,16 @@ internal fun moderatorToolsRootEntryPoints(
         open = { community ->
             onOpenModeratorUserManagement(state.activeAccountId, community)
         },
+        openEditor = { community, username, kind ->
+            moderatorUserEditorPrefill.request = io.github.brealorg.subshell.ui.components.ModeratorUserEditorPrefill.Request(
+                accountStableId = state.activeAccountId,
+                communityName = community,
+                username = username,
+                kind = kind,
+            )
+            onOpenModeratorUserManagement(state.activeAccountId, community)
+        },
+        editorPrefill = moderatorUserEditorPrefill,
         peopleSearchState = { redditCommunityDiscoveryState.peopleSearch },
         searchPeople = { query ->
             onLoadRedditCommunityDiscovery(

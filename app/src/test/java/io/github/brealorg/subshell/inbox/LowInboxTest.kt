@@ -108,10 +108,10 @@ class LowInboxTest {
         assertEquals(1, manager.allNotifications.size)
     }
 
-    // STEP3 (modmail06): a Modmail notification uses the inbox channel and
-    // its tap opens that exact conversation once.
+    // STEP3 (modmail06): a Modmail notification uses the Modmail channel (INBOXCHANNELS01, #327;
+    // was the shared Inbox channel) and its tap opens that exact conversation once.
     @Test
-    fun aModmailNotificationUsesTheInboxChannelAndItsTapOpensTheConversationOnce() {
+    fun aModmailNotificationUsesTheModmailChannelAndItsTapOpensTheConversationOnce() {
         val eventKey = modmail("abc1").modmailBackgroundEventKey()
         InboxNotificationCenter.postNewModmailEvents(
             context = context,
@@ -121,7 +121,7 @@ class LowInboxTest {
         )
 
         val notification = manager.allNotifications.single()
-        assertEquals(INBOX_NOTIFICATION_CHANNEL_ID, notification.channelId)
+        assertEquals(InboxNotificationChannel.MODMAIL.id, notification.channelId)
         val tap = shadowOf(notification.contentIntent).savedIntent
 
         assertEquals(ModmailNotificationTarget("acct", "abc1", eventKey), takeModmailNotificationTarget(context, tap))

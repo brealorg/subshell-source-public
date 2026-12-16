@@ -676,12 +676,14 @@ internal class ReadingViewModel internal constructor(
         accountStableId: String,
         username: String,
         kind: RedditAccountHistoryKind,
+        order: RedditProfilePostsOrder = RedditProfilePostsOrder.DEFAULT,
     ) {
         redditAccountHistoryCoordinator.update(
             accountStableId = accountStableId,
             username = username,
             kind = kind,
             operation = RepositoryLoadOperation.REFRESH,
+            order = order,
         )
     }
 
@@ -689,12 +691,14 @@ internal class ReadingViewModel internal constructor(
         accountStableId: String,
         username: String,
         kind: RedditAccountHistoryKind,
+        order: RedditProfilePostsOrder = RedditProfilePostsOrder.DEFAULT,
     ) {
         redditAccountHistoryCoordinator.update(
             accountStableId = accountStableId,
             username = username,
             kind = kind,
             operation = RepositoryLoadOperation.APPEND,
+            order = order,
         )
     }
 

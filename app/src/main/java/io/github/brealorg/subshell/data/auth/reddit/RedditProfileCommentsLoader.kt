@@ -1,6 +1,7 @@
 package io.github.brealorg.subshell.data.auth.reddit
 
 import io.github.brealorg.subshell.data.RedditAccountHistoryKind
+import io.github.brealorg.subshell.data.RedditProfilePostsOrder
 import io.github.brealorg.subshell.data.RepositoryLoadOperation
 import io.github.brealorg.subshell.data.RepositoryPageRequest
 import io.github.brealorg.subshell.data.redditAccountHistoryQueryKey
@@ -51,6 +52,7 @@ internal class RedditProfileCommentsLoader(
         accountStableId: String,
         username: String,
         kind: RedditAccountHistoryKind,
+        order: RedditProfilePostsOrder,
     ): AuthenticatedRedditProfileCommentsResult =
         withContext(ioDispatcher) {
             if (kind.isPostHistory) {
@@ -64,6 +66,7 @@ internal class RedditProfileCommentsLoader(
                         accountStableId = accountStableId,
                         username = username,
                         kind = kind,
+                        order = order,
                     )
                 } catch (_: IllegalArgumentException) {
                     return@withContext failed(
@@ -76,7 +79,8 @@ internal class RedditProfileCommentsLoader(
                     var stored = cachedComments(queryKey.value)
                     if (
                         stored.isEmpty() &&
-                        kind == RedditAccountHistoryKind.COMMENTS
+                        kind == RedditAccountHistoryKind.COMMENTS &&
+                        order.isDefault
                     ) {
                         val legacyCacheKey =
                             redditProfileCommentsCacheKey(
@@ -120,6 +124,7 @@ internal class RedditProfileCommentsLoader(
         accountStableId: String,
         username: String,
         kind: RedditAccountHistoryKind,
+        order: RedditProfilePostsOrder,
     ): AuthenticatedRedditProfileCommentsResult =
         withContext(ioDispatcher) {
             loadMutex.lock()
@@ -129,6 +134,7 @@ internal class RedditProfileCommentsLoader(
                     accountStableId = accountStableId,
                     username = username,
                     kind = kind,
+                    order = order,
                 )
             } finally {
                 loadMutex.unlock()
@@ -140,6 +146,7 @@ internal class RedditProfileCommentsLoader(
         username: String,
         kind: RedditAccountHistoryKind,
         after: String,
+        order: RedditProfilePostsOrder,
     ): AuthenticatedRedditProfileCommentsResult =
         withContext(ioDispatcher) {
             loadMutex.lock()
@@ -150,6 +157,7 @@ internal class RedditProfileCommentsLoader(
                     username = username,
                     kind = kind,
                     after = after,
+                    order = order,
                 )
             } finally {
                 loadMutex.unlock()
@@ -160,6 +168,7 @@ internal class RedditProfileCommentsLoader(
         accountStableId: String,
         username: String,
         kind: RedditAccountHistoryKind,
+        order: RedditProfilePostsOrder,
     ): AuthenticatedRedditProfileCommentsResult {
         val account =
             normalizedProfileCommentsAccount(accountStableId)
@@ -184,6 +193,7 @@ internal class RedditProfileCommentsLoader(
             accountStableId = account,
             username = normalizedUsername,
             kind = kind,
+            order = order,
         )
 
         val session =
@@ -207,6 +217,7 @@ internal class RedditProfileCommentsLoader(
             historySource(session.tokens.accessToken).comments(
                 username = normalizedUsername,
                 kind = kind,
+                order = order,
                 request = RepositoryPageRequest(
                     limit = REDDIT_PROFILE_COMMENTS_PAGE_SIZE,
                     queryKey = queryKey,
@@ -275,6 +286,7 @@ internal class RedditProfileCommentsLoader(
         username: String,
         kind: RedditAccountHistoryKind,
         after: String,
+        order: RedditProfilePostsOrder,
     ): AuthenticatedRedditProfileCommentsResult {
         val account =
             normalizedProfileCommentsAccount(accountStableId)
@@ -299,6 +311,7 @@ internal class RedditProfileCommentsLoader(
             accountStableId = account,
             username = normalizedUsername,
             kind = kind,
+            order = order,
         )
 
         val cursor =
@@ -330,6 +343,7 @@ internal class RedditProfileCommentsLoader(
             historySource(session.tokens.accessToken).comments(
                 username = normalizedUsername,
                 kind = kind,
+                order = order,
                 request = RepositoryPageRequest(
                     cursor = cursor,
                     limit = REDDIT_PROFILE_COMMENTS_PAGE_SIZE,
@@ -413,10 +427,11 @@ internal class RedditProfileCommentsLoader(
         accountStableId: String,
         username: String,
         kind: RedditAccountHistoryKind,
+        order: RedditProfilePostsOrder,
     ): Flow<List<ProfileCommentFixture>> {
         if (kind.isPostHistory) return emptyFlow()
         val queryKey = runCatching {
-            redditAccountHistoryQueryKey(accountStableId = accountStableId, username = username, kind = kind)
+            redditAccountHistoryQueryKey(accountStableId = accountStableId, username = username, kind = kind, order = order)
         }.getOrNull() ?: return emptyFlow()
         return cacheStore.observeProfileComments(queryKey.value).flowOn(ioDispatcher)
     }

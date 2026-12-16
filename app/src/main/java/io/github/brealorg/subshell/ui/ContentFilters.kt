@@ -66,6 +66,13 @@ data class ScopedContentFilter(
     val community: String,
 )
 
+/** REFINE03: one rule of the reader's content filters, with its community when it is scoped. */
+data class ContentFilterReason(
+    val type: ContentFilterType,
+    val value: String,
+    val community: String? = null,
+)
+
 data class ContentFilters(
     val words: Set<String> = emptySet(),
     val communities: Set<String> = emptySet(),
@@ -80,7 +87,20 @@ data class ContentFilters(
     val topicExceptions: Set<String> = emptySet(),
     // FEEDFILTER01_ACCOUNTS_IN_ALL_AND_POPULAR_ARE_FILTERED_V1
     val accounts: AccountFilter = AccountFilter(),
+    // REFINE04_A_FILTERED_USER_IS_FOLDED_IN_COMMENTS_V1 (owner): also fold the Users list's
+    // comments (and their replies) in threads; off by default.
+    val usersInComments: Boolean = false,
 ) {
+    /** A comment by a user the Users list hides here (everywhere, or scoped to [community]). */
+    fun hidesCommentAuthor(author: String, community: String): Boolean {
+        if (!usersInComments) return false
+        val user = normalizeContentFilterValue(ContentFilterType.USER, author)
+        if (user.isEmpty() || user.equals("[deleted]", ignoreCase = true)) return false
+        if (user in users) return true
+        val place = normalizeContentFilterValue(ContentFilterType.COMMUNITY, community)
+        return scoped.any { rule -> rule.type == ContentFilterType.USER && rule.value == user && rule.community == place }
+    }
+
     val size: Int
         get() = words.size + communities.size + users.size + domains.size + flairs.size + scoped.size + topics.size
 
@@ -154,6 +174,32 @@ data class ContentFilters(
             scoped.any { rule -> rule.community == match.community && match.matches(rule.type, rule.value) }
     }
 
+    /**
+     * REFINE03_A_SHOWN_FILTERED_POST_SAYS_WHICH_FILTER_V1: the first rule that hides [post], in
+     * the order [hides] reads them; on a community's own page ([onCommunityPage]) that
+     * community's rule does not count, as [hidesOnCommunityPage] says.
+     */
+    fun reasonFor(post: Post, onCommunityPage: String? = null): ContentFilterReason? {
+        val pageCommunity = onCommunityPage?.let { normalizeContentFilterValue(ContentFilterType.COMMUNITY, it) }
+        val active = if (pageCommunity != null) copy(communities = communities - pageCommunity) else this
+        val match = ContentFilterMatch(post)
+        post.crosspost?.let { source ->
+            val sourceCommunity = normalizeContentFilterValue(ContentFilterType.COMMUNITY, source.community)
+            val sourceUser = normalizeContentFilterValue(ContentFilterType.USER, source.author)
+            if (sourceCommunity.isNotEmpty() && sourceCommunity in active.communities) {
+                return ContentFilterReason(ContentFilterType.COMMUNITY, sourceCommunity)
+            }
+            if (sourceUser.isNotEmpty() && sourceUser in active.users) return ContentFilterReason(ContentFilterType.USER, sourceUser)
+        }
+        if (match.community in active.communities) return ContentFilterReason(ContentFilterType.COMMUNITY, match.community)
+        listOf(ContentFilterType.USER, ContentFilterType.FLAIR, ContentFilterType.DOMAIN, ContentFilterType.WORD).forEach { type ->
+            active.entries(type).firstOrNull { filter -> match.matches(type, filter) }
+                ?.let { return ContentFilterReason(type, it) }
+        }
+        return active.scoped.firstOrNull { rule -> rule.community == match.community && match.matches(rule.type, rule.value) }
+            ?.let { rule -> ContentFilterReason(rule.type, rule.value, rule.community) }
+    }
+
     // LOWUI_FILTERS_SEE_THE_CROSSPOST_SOURCE_V1 (OCB-080): a crosspost shows
     // the source post; a filtered community or user of the source hides it
     // wherever it was crossposted to.
@@ -182,6 +228,7 @@ data class ContentFilters(
         CONTENT_FILTER_TOPICS_KEY to encodeContentFilterEntries(topics),
         CONTENT_FILTER_TOPIC_EXCEPTIONS_KEY to encodeContentFilterEntries(topicExceptions),
         CONTENT_FILTER_AUTHORS_KEY to accounts.encode(),
+        CONTENT_FILTER_USERS_IN_COMMENTS_KEY to if (usersInComments) "1" else "",
     )
 
     private fun withEntries(type: ContentFilterType, entries: Set<String>): ContentFilters = when (type) {
@@ -219,6 +266,7 @@ data class ContentFilters(
                     .filter(::isValidContentFilterCommunity)
                     .toCollection(linkedSetOf()),
                 accounts = AccountFilter.decode(values[CONTENT_FILTER_AUTHORS_KEY]),
+                usersInComments = values[CONTENT_FILTER_USERS_IN_COMMENTS_KEY] == "1",
             )
         }
     }
@@ -233,10 +281,13 @@ const val CONTENT_FILTER_TOPIC_EXCEPTIONS_KEY = "content_filter_topic_exceptions
 // FEEDFILTER01: the account filter for All and Popular, backed up with the other filters.
 const val CONTENT_FILTER_AUTHORS_KEY = "content_filter_authors"
 
+// REFINE04: "Also in comment sections" for the Users list, backed up with the filters.
+const val CONTENT_FILTER_USERS_IN_COMMENTS_KEY = "content_filter_users_in_comments"
+
 /** Every key that holds a content filter list, for storage, backup and the free-text rule. */
 val CONTENT_FILTER_STORAGE_KEYS: List<String>
     get() = ContentFilterType.entries.flatMap { type -> listOf(type.storageKey, type.scopedStorageKey) } +
-        listOf(CONTENT_FILTER_TOPICS_KEY, CONTENT_FILTER_TOPIC_EXCEPTIONS_KEY, CONTENT_FILTER_AUTHORS_KEY)
+        listOf(CONTENT_FILTER_TOPICS_KEY, CONTENT_FILTER_TOPIC_EXCEPTIONS_KEY, CONTENT_FILTER_AUTHORS_KEY, CONTENT_FILTER_USERS_IN_COMMENTS_KEY)
 
 internal fun normalizeTopicFilterValue(rawValue: String): String =
     contentFilterInputWithoutControlCharacters(rawValue).trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
@@ -450,7 +501,7 @@ private fun isValidContentFilterCommunity(normalized: String): Boolean =
 internal fun contentFilterInputWithoutControlCharacters(value: String): String =
     value.map { char -> if (char.isISOControl()) ' ' else char }.joinToString("")
 
-private fun normalizeContentFilterValue(type: ContentFilterType, rawValue: String): String {
+internal fun normalizeContentFilterValue(type: ContentFilterType, rawValue: String): String {
     val normalized = contentFilterInputWithoutControlCharacters(rawValue).trim().lowercase(Locale.ROOT)
     return when (type) {
         ContentFilterType.WORD, ContentFilterType.FLAIR -> normalized

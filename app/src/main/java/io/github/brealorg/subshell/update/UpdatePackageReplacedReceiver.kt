@@ -35,6 +35,8 @@ internal class UpdatePackageReplacedReceiver : BroadcastReceiver() {
         runtimeEnabled: Boolean = UpdateRuntimePolicy.enabled(BuildConfig.APPLICATION_ID, BuildConfig.DEBUG),
         versionCode: Int = BuildConfig.VERSION_CODE,
         widgetRefresh: (Context) -> Unit = io.github.brealorg.subshell.widget.SubshellWidgets::requestRefresh,
+        versionName: String = BuildConfig.VERSION_NAME,
+        nowEpochMillis: Long = System.currentTimeMillis(),
     ) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         val appContext = context.applicationContext
@@ -44,9 +46,16 @@ internal class UpdatePackageReplacedReceiver : BroadcastReceiver() {
         // SECHARDEN01_WIDGETS_ARE_DRAWN_AGAIN_AFTER_AN_UPDATE_V1 (security audit run 1): rows an
         // older version drew carry no seal (SECLEAD01) and only open the app until redrawn.
         bestEffort { widgetRefresh(appContext) }
+        val store = UpdateStateStore(appContext)
+        // REFINE04_A_FINISHED_SELF_UPDATE_SAYS_SO_V1: Android closed the app to install it, often
+        // without a question now; a notification says it is done and opens the app again. Only
+        // Subshell's own commit (release builds) leaves the mark.
+        if (store.takeSelfInstallCommitted(nowEpochMillis)) {
+            bestEffort { UpdateNotificationCenter.postInstalled(appContext, versionName) }
+        }
         if (!runtimeEnabled) return
 
-        UpdateStateStore(appContext).recordPackageReplaced(versionCode)
+        store.recordPackageReplaced(versionCode)
         UpdateCheckScheduler.schedule(appContext, runtimeEnabled)
     }
 }

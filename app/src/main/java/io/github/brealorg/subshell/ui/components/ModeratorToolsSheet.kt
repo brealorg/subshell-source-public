@@ -128,6 +128,7 @@ fun ModeratorToolsSheet(
     onSelectList: (RedditModeratorQueueList) -> Unit = {},
     // ISSUE301_QUEUE_CARD_SHOWS_WHY_AND_WHAT_V1: the card's picture (ModeratorQueueItemThumbnail).
     itemThumbnail: (@Composable (RedditModeratorQueueItem, Modifier) -> Unit)? = null,
+    authorTagFor: (String) -> io.github.brealorg.subshell.ui.UserTag? = { null },
 ) {
     val workspaceNavigation = LocalModeratorToolsNavigation.current
     val workspaceContent = LocalModeratorToolsWorkspaceContent.current
@@ -417,6 +418,7 @@ fun ModeratorToolsSheet(
                                 inProgress = actionUiState.inProgressFor(item.fullname),
                                 showsReportCount = list == RedditModeratorQueueList.QUEUE,
                                 thumbnail = itemThumbnail?.let { draw -> { thumbnailModifier -> draw(item, thumbnailModifier) } },
+                                authorTag = authorTagFor(item.author),
                             )
                             // ISSUE295_QUEUE_USES_THE_SHEET_V1
                             ModeratorQueueItemActions(item, inProgress = actionUiState.inProgress)

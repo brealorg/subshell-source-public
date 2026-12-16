@@ -40,9 +40,15 @@ import kotlinx.coroutines.withContext
 
 /** OFFLINENIGHT04: the offline copy [feed] shows just now, or null. */
 @Composable
-internal fun offlineCopyShownFor(feed: RepositoryQueryKey): OfflineCopyShown? {
+internal fun offlineCopyShownFor(
+    feed: RepositoryQueryKey,
+    account: String? = null,
+    sourceKey: String? = null,
+): OfflineCopyShown? {
     val shown by OfflineCopiesShown.shown.collectAsStateWithLifecycle()
-    return shown[feed.value]
+    val chosen by OfflineCopiesShown.chosen.collectAsStateWithLifecycle()
+    val opened = if (account != null && sourceKey != null) chosen[OfflineCopiesShown.chosenKey(account, sourceKey)] else null
+    return opened ?: shown[feed.value]
 }
 
 /** Takes the list to the top once, when the copy takes the place of the feed's posts. */
@@ -55,7 +61,7 @@ internal fun StartOfflineCopyAtTheTop(feed: RepositoryQueryKey, copy: OfflineCop
 
 /** Over the posts of a feed Reddit could not be reached for: that this is a copy, and how old. */
 @Composable
-internal fun OfflineCopyRow(copy: OfflineCopyShown, modifier: Modifier = Modifier) {
+internal fun OfflineCopyRow(copy: OfflineCopyShown, modifier: Modifier = Modifier, onShowLatest: (() -> Unit)? = null) {
     val savedAt = offlineTimeLabel(LocalContext.current, copy.savedAtEpochMillis)
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -65,12 +71,21 @@ internal fun OfflineCopyRow(copy: OfflineCopyShown, modifier: Modifier = Modifie
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Symbols.CloudOff, contentDescription = null)
             Column(Modifier.padding(start = 16.dp)) {
-                Text(stringResource(R.string.offline_copy_title), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    stringResource(if (copy.chosen) R.string.offline_copy_chosen_title else R.string.offline_copy_title),
+                    style = MaterialTheme.typography.titleSmall,
+                )
                 Text(
                     stringResource(if (copy.afterTheFeed) R.string.offline_copy_follows else R.string.offline_copy_saved, savedAt),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            if (copy.chosen && onShowLatest != null) {
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                androidx.compose.material3.TextButton(onClick = onShowLatest) {
+                    Text(stringResource(R.string.offline_copy_show_latest))
+                }
             }
         }
     }

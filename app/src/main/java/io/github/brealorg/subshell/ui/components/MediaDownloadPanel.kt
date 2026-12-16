@@ -1,6 +1,7 @@
 package io.github.brealorg.subshell.ui.components
 
 import io.github.brealorg.subshell.ui.UiText
+import io.github.brealorg.subshell.ui.MediaActionFailure
 import io.github.brealorg.subshell.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Box
@@ -33,7 +34,8 @@ import io.github.brealorg.subshell.ui.symbols.Symbols
 // fullscreen viewer's chrome), failures in the viewport error tray. No Toast.
 
 internal sealed interface MediaDownloadUiState {
-    data class Saving(val done: Int, val total: Int) : MediaDownloadUiState
+    // REFINE03_SAVING_A_VIDEO_SHOWS_HOW_FAR_IT_IS_V1: a video's export reports a percentage.
+    data class Saving(val done: Int, val total: Int, val percent: Int? = null) : MediaDownloadUiState
     data class Saved(val count: Int, val total: Int, val folder: String) : MediaDownloadUiState
 }
 
@@ -41,12 +43,11 @@ internal sealed interface MediaDownloadUiState {
 internal const val MEDIA_DOWNLOAD_SAVED_VISIBLE_MS = 1_500L
 
 internal fun mediaDownloadTitle(state: MediaDownloadUiState): UiText = when (state) {
-    is MediaDownloadUiState.Saving ->
-        if (state.total > 1) {
-            UiText.Resource(R.string.comp_saving_n_of_total, state.done, state.total)
-        } else {
-            UiText.Resource(R.string.comp_saving)
-        }
+    is MediaDownloadUiState.Saving -> when {
+        state.total > 1 -> UiText.Resource(R.string.comp_saving_n_of_total, state.done, state.total)
+        state.percent != null -> UiText.Resource(R.string.media_saving_percent, state.percent)
+        else -> UiText.Resource(R.string.comp_saving)
+    }
     is MediaDownloadUiState.Saved -> when {
         state.total <= 1 -> UiText.Resource(R.string.comp_saved)
         state.count == state.total -> UiText.Plural(R.plurals.comp_saved_items, state.count, state.count)
@@ -70,6 +71,8 @@ internal fun mediaDownloadDetail(state: MediaDownloadUiState): UiText = when (st
 internal fun MediaDownloadPanel(
     state: MediaDownloadUiState,
     modifier: Modifier = Modifier,
+    // REFINE03_SAVING_A_VIDEO_SHOWS_HOW_FAR_IT_IS_V1: a save in progress can be cancelled.
+    onCancel: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
@@ -112,16 +115,27 @@ internal fun MediaDownloadPanel(
             .clip(CircleShape)
         when (state) {
             is MediaDownloadUiState.Saving ->
-                if (state.total > 1) {
-                    LinearProgressIndicator(
+                when {
+                    state.total > 1 -> LinearProgressIndicator(
                         progress = { state.done.toFloat() / state.total },
                         modifier = progressModifier,
                     )
-                } else {
-                    LinearProgressIndicator(modifier = progressModifier)
+                    state.percent != null -> LinearProgressIndicator(
+                        progress = { state.percent / 100f },
+                        modifier = progressModifier,
+                    )
+                    else -> LinearProgressIndicator(modifier = progressModifier)
                 }
             is MediaDownloadUiState.Saved ->
                 LinearProgressIndicator(progress = { 1f }, modifier = progressModifier)
+        }
+        if (onCancel != null && state is MediaDownloadUiState.Saving) {
+            androidx.compose.material3.TextButton(
+                onClick = onCancel,
+                modifier = Modifier.padding(top = 12.dp),
+            ) {
+                Text(stringResource(R.string.all_cancel))
+            }
         }
     }
 }
@@ -130,11 +144,26 @@ internal const val MEDIA_ACTION_ERROR_SCOPE = "media-actions"
 
 /** Shows a media share/download failure in the viewport error tray. */
 /** TRANSLATE14: the two media action failures every surface shows. */
-internal fun ViewportErrorHostState.reportMediaShareFailure() =
-    reportMediaActionFailure(UiText.Resource(R.string.media_could_not_share), UiText.Resource(R.string.media_share_failed_detail))
+internal fun ViewportErrorHostState.reportMediaShareFailure(reason: MediaActionFailure? = null) =
+    reportMediaActionFailure(
+        UiText.Resource(R.string.media_could_not_share),
+        mediaActionFailureMessage(reason) ?: UiText.Resource(R.string.media_share_failed_detail),
+    )
 
-internal fun ViewportErrorHostState.reportMediaDownloadFailure() =
-    reportMediaActionFailure(UiText.Resource(R.string.media_could_not_download), UiText.Resource(R.string.media_download_failed_detail))
+internal fun ViewportErrorHostState.reportMediaDownloadFailure(reason: MediaActionFailure? = null) =
+    reportMediaActionFailure(
+        UiText.Resource(R.string.media_could_not_download),
+        mediaActionFailureMessage(reason) ?: UiText.Resource(R.string.media_download_failed_detail),
+    )
+
+/** REFINE03_A_FAILED_SAVE_OR_SHARE_SAYS_WHY_V1: the reason in words, when it is known. */
+internal fun mediaActionFailureMessage(reason: MediaActionFailure?): UiText? = when (reason) {
+    MediaActionFailure.TOO_LARGE -> UiText.Resource(R.string.media_failed_too_large)
+    MediaActionFailure.NO_CONNECTION -> UiText.Resource(R.string.media_failed_no_connection)
+    MediaActionFailure.GONE -> UiText.Resource(R.string.media_failed_gone)
+    MediaActionFailure.STORAGE_FULL -> UiText.Resource(R.string.media_failed_storage_full)
+    MediaActionFailure.OTHER, null -> null
+}
 
 internal fun ViewportErrorHostState.reportMediaActionFailure(title: UiText, message: UiText) {
     clear(MEDIA_ACTION_ERROR_SCOPE)

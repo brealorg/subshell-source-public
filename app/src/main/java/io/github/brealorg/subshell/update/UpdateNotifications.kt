@@ -61,6 +61,8 @@ internal object UpdateNotificationCenter {
 
     private const val CONFIRMATION_NOTIFICATION_ID = 0x55A2
 
+    internal const val INSTALLED_NOTIFICATION_ID = 0x55A3
+
     /**
      * APPLOCKAUDIT01_A_CONFIRMATION_AFTER_A_PROCESS_DEATH_IS_NOTIFIED_V1: Android's install question
      * for an update this process does not know (it was started again for the answer). Without the
@@ -88,6 +90,32 @@ internal object UpdateNotificationCenter {
             .build()
         return runCatching {
             NotificationManagerCompat.from(appContext).notify(CONFIRMATION_NOTIFICATION_ID, notification)
+            true
+        }.getOrDefault(false)
+    }
+
+    /** REFINE04_A_FINISHED_SELF_UPDATE_SAYS_SO_V1 */
+    fun postInstalled(context: Context, versionName: String): Boolean {
+        val appContext = context.applicationContext
+        if (!canPost(appContext)) return false
+        ensureChannel(appContext)
+        val launch = appContext.packageManager.getLaunchIntentForPackage(appContext.packageName) ?: return false
+        val open = PendingIntent.getActivity(
+            appContext,
+            INSTALLED_NOTIFICATION_ID,
+            launch,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification_subshell)
+            .setContentTitle(appContext.getString(R.string.update_notification_installed, versionName))
+            .setContentText(appContext.getString(R.string.update_notification_installed_text))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .build()
+        return runCatching {
+            NotificationManagerCompat.from(appContext).notify(INSTALLED_NOTIFICATION_ID, notification)
             true
         }.getOrDefault(false)
     }
@@ -202,6 +230,21 @@ internal fun updateNotificationOptIn(
         permissionNeeded && (!askedBefore || showRationale) -> UpdateNotificationOptIn.ASK
         else -> UpdateNotificationOptIn.OPEN_SETTINGS
     }
+}
+
+/**
+ * REFINE02_ANDROID_TURNED_OFF_NOTIFICATIONS_IS_SAID_V1: whether Android shows Subshell's
+ * notifications at all (the permission on 13+, and notifications on for the app).
+ */
+internal fun androidAllowsNotifications(context: Context): Boolean {
+    val appContext = context.applicationContext
+    if (
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+    ) {
+        return false
+    }
+    return NotificationManagerCompat.from(appContext).areNotificationsEnabled()
 }
 
 internal fun appNotificationSettingsIntent(context: Context): Intent =

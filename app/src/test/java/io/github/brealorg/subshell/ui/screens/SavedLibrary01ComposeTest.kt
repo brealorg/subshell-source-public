@@ -25,6 +25,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -289,6 +290,27 @@ class SavedLibrary01ComposeTest {
         assertEquals(1, count("Old soup"))
         assertEquals(1, count("From a backup: title and link only"))
         assertEquals(2, refreshes)
+    }
+
+    /** SAVEDSELECTION01_THE_TOP_BAR_STAYS_WHILE_ITEMS_ARE_SELECTED_V1 */
+    @Test
+    fun aSelectionKeepsTheTopBarUntilItEndsOrTheScreenGoes() {
+        show()
+        fun select() {
+            composeRule.onNodeWithText("Weeknight ramen").performTouchInput { down(center); advanceEventTime(1_000); up() }
+            composeRule.waitForIdle()
+        }
+        select()
+        assertTrue("a long press selects and holds the top bar", state.savedSelectionActive)
+        composeRule.onNodeWithContentDescription("Close").performClick()
+        composeRule.waitForIdle()
+        assertFalse("closing the selection lets the bar go", state.savedSelectionActive)
+        select()
+        state.chromeVisible = false
+        onScreen.value = false
+        composeRule.waitForIdle()
+        assertFalse("leaving Saved lets the bar go", state.savedSelectionActive)
+        assertTrue("and leaves it shown, not slid away", state.chromeVisible)
     }
 
     @Test

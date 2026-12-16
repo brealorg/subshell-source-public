@@ -145,6 +145,8 @@ class Step3AccountSettingsComposeTest {
 
         openLogoutQuestion()
         assertEquals(1, questions())
+        // REFINE01_LOGOUT_SAYS_WHAT_GOES_V1: the question says what this phone forgets.
+        assertEquals(1, composeRule.onAllNodesWithText("Nothing changes on Reddit", substring = true).fetchSemanticsNodes().size)
         answer("Cancel")
         assertEquals(emptyList<String>(), events)
         assertEquals(0, questions())

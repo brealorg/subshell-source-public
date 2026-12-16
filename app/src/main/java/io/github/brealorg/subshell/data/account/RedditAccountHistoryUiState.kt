@@ -34,6 +34,9 @@ data class RedditAccountHistoryUiState(
     val authorizing: Boolean = false,
     val authorizationRequired: Boolean = false,
     val contentRevision: Long = 0L,
+    // REFINE03_A_PROFILES_COMMENTS_ARE_SORTED_AS_ITS_POSTS_V1: the order this list was read in.
+    val order: io.github.brealorg.subshell.data.RedditProfilePostsOrder =
+        io.github.brealorg.subshell.data.RedditProfilePostsOrder.DEFAULT,
 ) {
     init {
         require(accountStableId == null || accountStableId.isNotBlank()) {

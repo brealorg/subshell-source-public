@@ -1,5 +1,7 @@
 package io.github.brealorg.subshell.ui.components
 
+import io.github.brealorg.subshell.ui.failure
+import io.github.brealorg.subshell.ui.MediaActionResult
 import io.github.brealorg.subshell.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
@@ -98,9 +100,7 @@ internal fun RemoteMediaActionsSheet(
                     onDismiss()
                     mediaActionScope.launch {
                         val shared = shareRemoteMedia(context, target.uri, target.format, target.stableName)
-                        if (!shared) {
-                            errorHost?.reportMediaShareFailure()
-                        }
+                        shared.failure?.let { reason -> errorHost?.reportMediaShareFailure(reason) }
                     }
                 },
             )
@@ -111,16 +111,16 @@ internal fun RemoteMediaActionsSheet(
                 modifier = Modifier.clickable {
                     download = MediaDownloadUiState.Saving(done = 0, total = 1)
                     mediaActionScope.launch {
-                        val destination = downloadRemoteMedia(context, target.uri, target.format, target.stableName)
-                        if (destination != null) {
-                            download = MediaDownloadUiState.Saved(
-                                count = 1,
-                                total = 1,
-                                folder = mediaDownloadFolder(destination),
-                            )
-                            delay(MEDIA_DOWNLOAD_SAVED_VISIBLE_MS)
-                        } else {
-                            errorHost?.reportMediaDownloadFailure()
+                        when (val saved = downloadRemoteMedia(context, target.uri, target.format, target.stableName)) {
+                            is MediaActionResult.Done -> {
+                                download = MediaDownloadUiState.Saved(
+                                    count = 1,
+                                    total = 1,
+                                    folder = mediaDownloadFolder(saved.value),
+                                )
+                                delay(MEDIA_DOWNLOAD_SAVED_VISIBLE_MS)
+                            }
+                            is MediaActionResult.Failed -> errorHost?.reportMediaDownloadFailure(saved.reason)
                         }
                         download = null
                         onDismiss()

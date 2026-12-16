@@ -145,7 +145,7 @@ class Issue272NotificationDiagnosticsTest {
         shadowOf(application).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
         var state = readNotificationDiagnostics(application)
         assertEquals("denied", state.postPermission)
-        assertEquals("default", state.channels["subshell_inbox"])
+        assertEquals("default", state.channels["subshell_inbox_replies"])
         assertEquals("not_created_yet", state.channels["subshell_offline"])
         assertEquals(true, state.types["replies"])
 
@@ -156,7 +156,7 @@ class Issue272NotificationDiagnosticsTest {
         val report = buildString { appendNotificationDiagnostics(state, emptyMap()) }
         assertTrue(report, report.contains("[notifications]"))
         assertTrue(report, report.contains("post_notifications_permission=granted"))
-        assertTrue(report, report.contains("channel_subshell_inbox=default"))
+        assertTrue(report, report.contains("channel_subshell_inbox_replies=default"))
         assertTrue(report, report.contains("notify_replies=on"))
         assertTrue(report, report.contains("last_app_inbox_load=none"))
     }

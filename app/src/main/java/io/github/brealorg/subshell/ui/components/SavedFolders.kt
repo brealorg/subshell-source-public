@@ -61,6 +61,10 @@ internal fun SavedLibraryHost(state: SubshellState) {
         val change = library.change ?: return@LaunchedEffect
         library.onChangeShown(change)
         if (change.accountStableId != state.activeAccountId) return@LaunchedEffect
+        if (change.item.fullname in state.savedBulkChange) {
+            state.savedBulkChange -= change.item.fullname
+            return@LaunchedEffect
+        }
         if (change.saved) {
             notices.noticeInfo(
                 title = UiText.Resource(R.string.saved_notice_saved),
@@ -88,22 +92,33 @@ internal fun SavedLibraryHost(state: SubshellState) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SavedFolderSheet(state: SubshellState) {
-    val item = state.savedFolderChoice ?: return
+    // REFINE03_SAVED_ITEMS_ARE_SELECTED_TOGETHER_V1: one item, or several chosen together; a folder
+    // is on when every one of them is in it, and a switch puts all of them in or takes all out.
+    val items = state.savedFolderChoice?.let(::listOf) ?: state.savedFolderChoiceMany?.takeIf { it.isNotEmpty() } ?: return
     val points = LocalSavedLibrary.current
     val account = state.activeAccountId
     LaunchedEffect(account) { points.onLoad(account) }
     val library = points.libraries[account]
-    val inside = library?.entry(item.fullname)?.folderIds.orEmpty()
+    val insideAll: (String) -> Boolean = { folderId ->
+        items.all { item -> folderId in library?.entry(item.fullname)?.folderIds.orEmpty() }
+    }
     var naming by rememberSaveable { mutableStateOf(false) }
     ModalBottomSheet(
-        onDismissRequest = { state.savedFolderChoice = null },
+        onDismissRequest = {
+            state.savedFolderChoice = null
+            state.savedFolderChoiceMany = null
+        },
         sheetState = rememberBottomSheetState(
             initialValue = SheetValue.Hidden,
             enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
         ),
     ) {
         Text(
-            stringResource(R.string.saved_add_to_folder),
+            if (items.size == 1) {
+                stringResource(R.string.saved_add_to_folder)
+            } else {
+                pluralStringResource(R.plurals.saved_add_many_to_folder, items.size, items.size)
+            },
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
         )
@@ -113,10 +128,10 @@ private fun SavedFolderSheet(state: SubshellState) {
                 ListItem(
                     content = { Text(folder.name) },
                     supportingContent = { Text(pluralStringResource(R.plurals.saved_items, size, size)) },
-                    trailingContent = { Switch(checked = folder.id in inside, onCheckedChange = null) },
+                    trailingContent = { Switch(checked = insideAll(folder.id), onCheckedChange = null) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    modifier = Modifier.toggleable(value = folder.id in inside, role = Role.Switch) { on ->
-                        points.onSetInFolder(account, item, folder.id, on)
+                    modifier = Modifier.toggleable(value = insideAll(folder.id), role = Role.Switch) { on ->
+                        items.forEach { item -> points.onSetInFolder(account, item, folder.id, on) }
                     },
                 )
             }
@@ -146,7 +161,7 @@ private fun SavedFolderSheet(state: SubshellState) {
             onSave = { name ->
                 naming = false
                 points.onCreateFolder(account, name) { id ->
-                    if (id != null) points.onSetInFolder(account, item, id, true)
+                    if (id != null) items.forEach { item -> points.onSetInFolder(account, item, id, true) }
                 }
             },
         )

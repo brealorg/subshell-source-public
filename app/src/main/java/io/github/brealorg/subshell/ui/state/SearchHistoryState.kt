@@ -59,6 +59,40 @@ internal class SearchHistoryState(
         persistSearchHistory(activeAccountId, emptyList())
     }
 
+    // REFINE02_EVERY_RECENTS_SECTION_HAS_THE_SAME_ACTIONS_V1: one at a time, and Undo puts back.
+    fun removeRecentSearch(query: String) {
+        if (!recentSearches.remove(query)) return
+        persistSearchHistory(activeAccountId, recentSearches.toList())
+    }
+
+    // RECENTSREVIEW01_UNDO_KEEPS_WHAT_CAME_SINCE_V1: Undo puts back the snapshot taken before the
+    // removal, after anything added since; it never drops what came in the meantime.
+    fun restoreRecentSearches(searches: List<String>) {
+        val since = recentSearches.filter { it !in searches }
+        val normalized = normalizeSearchHistory(since + searches)
+        recentSearches.clear()
+        recentSearches.addAll(normalized)
+        persistSearchHistory(activeAccountId, normalized)
+    }
+
+    internal fun removeSearchIndexEntry(kind: SearchIndexKind, key: String) {
+        val retained = searchIndexEntries.filterNot { it.kind == kind && it.key.equals(key, ignoreCase = true) }
+        if (retained.size == searchIndexEntries.size) return
+        searchIndexEntries.clear()
+        searchIndexEntries.addAll(retained)
+        persistSearchIndex(activeAccountId, retained)
+    }
+
+    internal fun restoreSearchIndex(entries: List<SearchIndexEntry>) {
+        val gone = entries.filterNot { before ->
+            searchIndexEntries.any { it.kind == before.kind && it.key.equals(before.key, ignoreCase = true) }
+        }
+        val normalized = normalizeSearchIndex(searchIndexEntries.toList() + gone)
+        searchIndexEntries.clear()
+        searchIndexEntries.addAll(normalized)
+        persistSearchIndex(activeAccountId, normalized)
+    }
+
     internal fun searchIndexBoostFor(
         kind: SearchIndexKind,
         key: String,

@@ -349,6 +349,19 @@
     <string name="content_filter_flair_singular_label">flair</string>
     <string name="content_filter_user_description">Treffer et helt forfatternavn</string>
     <string name="content_filter_user_label">Brukere</string>
+    <string name="filter_menu_entry">Filtrer …</string>
+    <string name="filter_sheet_title">Filtrer innlegg</string>
+    <string name="filter_sheet_description">Legges til i innholdsfiltrene dine. Endre dem i Innstillinger › Feeder og innhold › Innholdsfiltre.</string>
+    <string name="filter_sheet_posts_by">Innlegg fra %1$s</string>
+    <string name="filter_sheet_links_to">Lenker til %1$s</string>
+    <string name="filter_sheet_posts_with_flair">Innlegg med flairen «%1$s»</string>
+    <string name="filter_sheet_added">Filtrert</string>
+    <string name="filter_reason_shown">Filtrert av %1$s</string>
+    <string name="filter_reason_topic">Filtrert av emnefilteret ditt</string>
+    <string name="filter_reason_account">Filtrert av kontofilteret ditt</string>
+    <string name="filter_reason_flair_value">flairen «%1$s»</string>
+    <string name="filter_reason_word_value">«%1$s»</string>
+    <string name="filter_reason_in_community">%1$s i %2$s</string>
     <string name="content_filter_user_placeholder">f.eks. u/eksempel</string>
     <string name="content_filter_user_singular_label">bruker</string>
     <string name="content_filter_word_description">Treffer tekst i innleggstitler og innleggstekst</string>
@@ -884,6 +897,7 @@
     <string name="feed_report_comment">Rapporter kommentar</string>
     <string name="feed_share_comment">Del kommentaren</string>
     <string name="feed_choose_feed_sorting">Velg sortering av feeden</string>
+    <string name="feed_menu">Valg for feeden</string>
     <string name="feed_time_period">Tidsrom · %1$s</string>
     <string name="feed_reset_read_markers">Nullstill lest-markeringer</string>
     <string name="feed_save_for_offline">Lagre for frakoblet bruk</string>
@@ -1117,6 +1131,8 @@
     <string name="comp_user_management_permission_required">Krever tillatelse til brukeradministrasjon</string>
     <string name="comp_ban_user">Utesteng bruker</string>
     <string name="comp_mute_user">Demp bruker</string>
+    <string name="mod_ban_author">Utesteng %1$s</string>
+    <string name="mod_mute_author">Demp %1$s</string>
     <string name="comp_approve_user">Godkjenn bruker</string>
     <string name="comp_loading_banned_users">Laster utestengte brukere…</string>
     <string name="comp_moderator_note">Moderatornotat · %1$s</string>
@@ -1618,8 +1634,6 @@
     <string name="notice_redditfavori_reddit_s_list_didn_t_show_the">Reddits liste viste ikke endringen da subshell sjekket</string>
     <string name="notice_redditfavori_authorize">Gi tilgang</string>
     <string name="notice_update_you_are_on_update_in_settings">Du har %1$s. Oppdater i Innstillinger › Oppdateringer.</string>
-    <string name="notif_channel_inbox">Innboks</string>
-    <string name="notif_channel_inbox_description">Ny Reddit-aktivitet, private meldinger og Modmail funnet av innbokssynkronisering i bakgrunnen</string>
     <string name="notif_new_inbox_activity">Ny aktivitet i Reddit-innboksen</string>
     <string name="notif_open_conversation">Åpne samtalen</string>
     <string name="notif_open_reddit_activity">Åpne Reddit-aktivitet</string>
@@ -1981,7 +1995,6 @@
     <string name="all_no_banned_users">Ingen utestengte brukere</string>
     <string name="all_reddit_returned_no_banned_users_for_r">Reddit sendte ingen utestengte brukere for r/%1$s.</string>
     <string name="all_loading">Laster…</string>
-    <string name="all_load_more">Last inn flere</string>
     <string name="all_muted_users">Dempede brukere</string>
     <string name="all_no_muted_users">Ingen dempede brukere</string>
     <string name="all_reddit_returned_no_muted_users_for_r">Reddit sendte ingen dempede brukere for r/%1$s.</string>
@@ -2494,7 +2507,7 @@
     <string name="all_enable_comments">Slå på kommentarer</string>
     <string name="all_open_discussion">Åpne diskusjonen</string>
     <string name="all2_drafts">Utkast</string>
-    <string name="all2_android_asks_once_whether_subshell_may_install">Android spør én gang om subshell kan installere apper. subshell installerer bare sin egen oppdatering fra GitHub-utgivelsen, etter å ha sjekket den mot den publiserte SHA-256-summen, og Android spør deg før den installeres.</string>
+    <string name="all2_android_asks_once_whether_subshell_may_install">Android spør én gang om subshell kan installere apper. subshell installerer bare sin egen oppdatering fra GitHub-utgivelsen, etter å ha sjekket den mot den publiserte SHA-256-summen. På Android 12 og nyere installeres oppdateringen vanligvis uten flere spørsmål: subshell lukkes, og et varsel åpner den igjen.</string>
     <string name="all2_installed">Installert</string>
     <string name="all2_latest">Nyeste</string>
     <string name="all2_not_checked_yet">Ikke sjekket ennå</string>
@@ -2770,6 +2783,9 @@
     </plurals>
     <string name="comment_collapsed">Kommentar foldet sammen</string>
     <string name="comment_hidden_by_account_filter">Skjult av kontofilteret ditt</string>
+    <string name="content_filter_users_in_comments">Også i kommentarfelt</string>
+    <string name="content_filter_users_in_comments_description">Folder sammen kommentarene deres og svarene under dem i alle tråder. Trykk for å åpne én.</string>
+    <string name="comment_hidden_by_user_filter">Skjult av filtrene dine</string>
     <plurals name="gallery_none_saved">
         <item quantity="one">Ingen av de %1$d elementene kunne lagres</item>
         <item quantity="other">Ingen av de %1$d elementene kunne lagres</item>
@@ -3079,6 +3095,14 @@ Videokilden sendte data som avspilleren ikke kunne tolke.</string>
     <string name="media_could_not_share">Kunne ikke dele</string>
     <string name="media_share_failed_detail">Dette mediet kunne ikke gjøres klart for deling</string>
     <string name="media_download_failed_detail">Dette mediet kunne ikke lagres</string>
+    <string name="media_failed_too_large">Det er større enn 200 MB, det meste Subshell lagrer eller deler</string>
+    <string name="media_failed_no_connection">Ingen tilkobling. Prøv igjen når du er på nett</string>
+    <string name="media_failed_gone">Det finnes ikke lenger der det lå</string>
+    <string name="media_failed_storage_full">Lagringen på telefonen er full. Frigjør plass og prøv igjen</string>
+    <string name="media_progress_percent">%1$d %%</string>
+    <string name="media_saving_percent">Lagrer %1$d %%</string>
+    <string name="media_saving_percent_tap_to_cancel">Lagrer %1$d %% · trykk for å avbryte</string>
+    <string name="media_preparing_percent_tap_to_cancel">Forbereder %1$d %% · trykk for å avbryte</string>
     <string name="comp_hide_video_controls">Skjul videokontroller</string>
     <string name="comp_show_video_controls">Vis videokontroller</string>
     <string name="comp_saving_ellipsis">Lagrer…</string>
@@ -3949,6 +3973,8 @@ Videokilden sendte data som avspilleren ikke kunne tolke.</string>
     <string name="upd_you_have_the_latest_version">Du har den nyeste versjonen.</string>
     <string name="upd_the_update_information_couldn_t_be_read">Oppdateringsinformasjonen kunne ikke leses. Prøv igjen senere.</string>
     <string name="update_notification_confirm">Fullfør oppdateringen av subshell</string>
+    <string name="update_notification_installed">subshell %1$s er installert</string>
+    <string name="update_notification_installed_text">Trykk for å åpne subshell igjen.</string>
     <string name="upd_android_is_waiting_for_you_to">Android venter på at du bekrefter oppdateringen.</string>
     <string name="upd_update_checks_are_off_in_this">Oppdateringssjekker er slått av i denne versjonen.</string>
     <string name="upd_subshell_is_available">subshell %1$s er tilgjengelig</string>
@@ -4104,6 +4130,14 @@ Videokilden sendte data som avspilleren ikke kunne tolke.</string>
     <string name="search_select_a_person">Velg en bruker</string>
     <!-- ISSUE321 profile actions and Following -->
     <string name="scr_profile_tab_following">Følger</string>
+    <string name="scr_profile_tab_notes">Notater</string>
+    <string name="private_notes_empty_title">Ingen private notater</string>
+    <string name="private_notes_empty_text">En etikett eller et notat du legger til på noen, vises her. Bare du ser dem.</string>
+    <string name="private_notes_search">Søk i notater</string>
+    <string name="private_notes_none_found_text">Ingen navn, etiketter eller notater passer.</string>
+    <string name="private_notes_edit">Rediger notat</string>
+    <string name="private_notes_open_profile">Åpne u/%1$s</string>
+    <string name="private_notes_removed">Notat fjernet</string>
     <string name="profile_actions_for">Handlinger for u/%1$s</string>
     <string name="profile_unfollow">Slutt å følge</string>
     <string name="profile_unfollowing">Slutter å følge…</string>
@@ -4153,12 +4187,17 @@ Videokilden sendte data som avspilleren ikke kunne tolke.</string>
     <string name="theme_colour_green">Grønn</string>
     <string name="theme_colour_yellow">Gul</string>
     <string name="theme_style">Stil</string>
-    <string name="theme_style_description">Hvor sterkt fargen brukes</string>
+    <string name="theme_style_description">Hvordan fargen din brukes</string>
     <string name="theme_style_tonal_spot">Tonal spot</string>
     <string name="theme_style_neutral">Nøytral</string>
     <string name="theme_style_vibrant">Livlig</string>
     <string name="theme_style_expressive">Uttrykksfull</string>
     <string name="theme_style_monochrome">Monokrom</string>
+    <string name="theme_style_tonal_spot_description">En myk, rolig utgave av fargen din</string>
+    <string name="theme_style_neutral_description">Nesten grå, med et snev av fargen din</string>
+    <string name="theme_style_vibrant_description">Sterk, nær fargen du velger</string>
+    <string name="theme_style_expressive_description">Fargen din med en kontrasterende ekstrafarge</string>
+    <string name="theme_style_monochrome_description">Svart, hvitt og grått, ingen farge</string>
     <string name="theme_contrast">Kontrast</string>
     <string name="theme_contrast_system">System</string>
     <string name="theme_contrast_standard">Standard</string>
@@ -4251,6 +4290,8 @@ Videokilden sendte data som avspilleren ikke kunne tolke.</string>
     <string name="notif_channel_followed_posts_description">Nye kommentarer i innleggene du følger</string>
     <string name="notif_followed_posts_new_comments">Nye kommentarer i innlegg du følger</string>
     <string name="notif_stop_following">Slutt å følge</string>
+    <string name="notif_turn_off_for_community">Slå av for %1$s</string>
+    <string name="notif_turn_off_this_community">Slå av for dette fellesskapet</string>
     <string name="followed_posts">Innlegg</string>
     <string name="followed_people">Personer</string>
     <string name="followed_post_stopped_locked">Låst, sjekkes ikke lenger</string>
@@ -4303,6 +4344,19 @@ Videokilden sendte data som avspilleren ikke kunne tolke.</string>
     <string name="saved_delete_folder_title">Slette «%1$s»?</string>
     <string name="saved_delete_folder_text">Bare mappen forsvinner. Alt i den er fortsatt lagret.</string>
     <string name="saved_add_to_folder">Legg i mappe</string>
+    <string name="saved_select_item">Velg</string>
+    <string name="saved_select_all">Velg alle</string>
+    <string name="saved_select_none">Velg ingen</string>
+    <string name="saved_remove_from_folder">Fjern fra %1$s</string>
+    <string name="saved_removed_from_folder_title">Fjernet fra mappen</string>
+    <plurals name="saved_selected_count">
+        <item quantity="one">%1$d valgt</item>
+        <item quantity="other">%1$d valgt</item>
+    </plurals>
+    <plurals name="saved_add_many_to_folder">
+        <item quantity="one">Legg %1$d element i mappe</item>
+        <item quantity="other">Legg %1$d elementer i mappe</item>
+    </plurals>
     <string name="saved_folders_are_local">Reddit ser ikke mappene dine. De ligger på denne telefonen, og i sikkerhetskopiene dine hvis du slår det på.</string>
     <string name="saved_backup_title">Lagrede elementer og mapper</string>
     <string name="saved_backup_description">Mappene dine, og tittel og lenke til det du har lagret. Ikke teksten eller bildene.</string>
@@ -4324,7 +4378,6 @@ Videokilden sendte data som avspilleren ikke kunne tolke.</string>
     <string name="thread_live_turn_off">Slå av Direkte</string>
     <string name="thread_live_description">Nye kommentarer etter hvert som de kommer</string>
     <string name="thread_live_stopped">Direkte er av</string>
-    <string name="thread_live_stopped_rate_limit">Reddit ba Subshell om å vente, så nye kommentarer hentes ikke lenger av seg selv.</string>
     <string name="thread_live_stopped_no_answer">Reddit har ikke svart på en stund, så nye kommentarer hentes ikke lenger av seg selv.</string>
     <plurals name="thread_live_new_comments">
         <item quantity="one">%1$d ny kommentar</item>
@@ -4368,6 +4421,13 @@ Videokilden sendte data som avspilleren ikke kunne tolke.</string>
     <string name="offline_copy_title">Ingen tilkobling. Viser det som er lagret</string>
     <string name="offline_copy_saved">Lagret %1$s</string>
     <string name="offline_copy_follows">Først innleggene du hadde lastet, så de som ble lagret %1$s</string>
+    <string name="offline_open_saved_copy">Åpne lagret kopi</string>
+    <string name="offline_save_every_night">Lagre hver natt</string>
+    <string name="offline_every_night_full">%1$d lagres allerede hver natt</string>
+    <string name="offline_every_night_added">Lagres hver natt</string>
+    <string name="offline_copy_chosen_title">Viser det som er lagret</string>
+    <string name="offline_copy_show_latest">Vis nyeste</string>
+    <string name="offline_copy_gone">Ingenting lagret ennå</string>
     <string name="offline_time_today">i dag %1$s</string>
     <string name="offline_time_yesterday">i går %1$s</string>
     <string name="offline_time_date">%1$s, %2$s</string>
@@ -4383,4 +4443,35 @@ Videokilden sendte data som avspilleren ikke kunne tolke.</string>
         <item quantity="one">%d innlegg, ikke lagret ennå</item>
         <item quantity="other">%d innlegg, ikke lagret ennå</item>
     </plurals>
+    <string name="modmail_label_internal">Intern</string>
+    <string name="modmail_label_highlighted">Uthevet</string>
+    <string name="modmail_label_archived">Arkivert</string>
+    <string name="modmail_label_muted">Dempet</string>
+    <string name="logout_removes_what_is_kept_here">Lagrede mapper, innlegg lagret for frakoblet lesing, fulgte innlegg og utkast for kontoen fjernes fra denne telefonen. Ingenting endres hos Reddit. Vil du beholde mappene, ta en sikkerhetskopi først (Sikkerhetskopi og gjenoppretting › Lagrede elementer og mapper).</string>
+    <string name="offline_source_removed_title">Fjernet fra frakoblet lesing</string>
+    <string name="saved_search_oldest_removed_title">Lagret. %1$d er det meste, så det eldste gikk ut:</string>
+    <string name="notifications_android_off_title">Android har slått av varsler for Subshell</string>
+    <string name="notifications_android_off_text">Ingen av varslene under vises før de er tillatt i Androids innstillinger.</string>
+    <string name="notifications_android_off_open">Åpne innstillinger</string>
+    <string name="notification_types_sound_in_android">Lyd, vibrasjon og hvordan hver type vises, velges i Androids innstillinger.</string>
+    <string name="notification_type_off_in_android">Av i Androids innstillinger</string>
+    <string name="notification_types_open_android_settings">Åpne Androids innstillinger</string>
+    <string name="followed_post_follow_again">Følg igjen</string>
+    <string name="followed_post_options">Valg for %1$s</string>
+    <plurals name="thread_live_stopped_rate_limit_minutes">
+        <item quantity="one">Reddit ba Subshell vente, så nye kommentarer leses ikke lenger av seg selv. Reddit tillater mer om omtrent %d minutt.</item>
+        <item quantity="other">Reddit ba Subshell vente, så nye kommentarer leses ikke lenger av seg selv. Reddit tillater mer om omtrent %d minutter.</item>
+    </plurals>
+    <string name="thread_live_turn_on_again">Slå på igjen</string>
+    <string name="thread_find_waiting_for_reddit">Venter på Reddit, så søkes det videre · søkt i %1$d av %2$d</string>
+    <string name="thread_find_paused_at_limit">Søkt i %1$d av %2$d · Neste etter siste treff søker videre</string>
+    <string name="thread_find_part_failed">Søkt i %1$d av %2$d · en del av tråden ble ikke lastet</string>
+    <string name="post_new_comments_next">Gå til neste nye kommentar</string>
+    <string name="recent_remove">Fjern %1$s fra nylige</string>
+    <string name="recent_removed">Fjernet fra nylige</string>
+    <string name="recent_cleared">Tømt</string>
+    <string name="all_show_read_posts_from_the_sort_menu">Vis leste innlegg fra sorteringsmenyen.</string>
+    <string name="viewer_saved_of">%1$d av %2$d lagret i %3$s</string>
+    <string name="widget_posts_updated">Oppdatert %1$s</string>
+    <string name="widget_posts_all_left_out">Alle innleggene her er skjult eller filtrert.</string>
 </resources>

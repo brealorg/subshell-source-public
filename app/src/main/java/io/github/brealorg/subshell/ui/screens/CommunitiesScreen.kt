@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.ui.screens
 
+import io.github.brealorg.subshell.offline.standsInTheFeedsPlace
 import io.github.brealorg.subshell.offline.withOfflineCopy
 import io.github.brealorg.subshell.ui.components.OfflineCopyRow
 import io.github.brealorg.subshell.ui.components.StartOfflineCopyAtTheTop
@@ -2806,10 +2807,16 @@ internal fun CustomFeedBrowser(
     // a one-item list that put the saved scroll position back to the top.
     val ownPostsShown = postsState.matches(accountStableId, feed.path)
     // OFFLINENIGHT04_A_FEED_WITHOUT_A_NETWORK_SHOWS_ITS_COPY_V1
+    val offlineSourceKey = io.github.brealorg.subshell.offline.offlineSourceKey(
+        io.github.brealorg.subshell.offline.OfflineSourceKind.CUSTOM_FEED,
+        feed.path,
+    )
     val offlineCopy = offlineCopyShownFor(
         remember(accountStableId, feed.path) {
             io.github.brealorg.subshell.data.customFeedPostsQueryKey(accountStableId, feed.path)
         },
+        accountStableId,
+        offlineSourceKey,
     )
     val activeState = if (ownPostsShown) {
         remember(postsState, offlineCopy) { postsState.copy(posts = postsState.posts.withOfflineCopy(offlineCopy)) }
@@ -2852,11 +2859,15 @@ internal fun CustomFeedBrowser(
         state.showNsfwPosts,
         state.contentFilters,
         showFilteredPosts,
+        state.hideReadPosts,
     ) {
         derivedStateOf {
+            // REFINE02_HIDE_READ_POSTS_IS_ONE_RULE_V1
+            val readIds = if (state.hideReadPosts) state.readPostIds.toHashSet() else emptySet()
             activeState.posts.filter { post ->
                 !post.isHiddenBy(hiddenIdentities) &&
                     state.showsPost(post) &&
+                    post.id !in readIds &&
                     (showFilteredPosts || !state.contentFilters.hides(post))
             }
         }
@@ -2892,7 +2903,8 @@ internal fun CustomFeedBrowser(
     val appendEnabled = activeState.nextCursor != null &&
         !activeState.loading &&
         !activeState.appending &&
-        activeState.failureKind == null
+        activeState.failureKind == null &&
+        !offlineCopy.standsInTheFeedsPlace
     // FEEDS01_SEAMLESS_VIEWPORT_FILL_V1: filtered or short pages fill the
     // viewport by themselves, as on every other feed.
     var refreshGeneration by remember(accountStableId, feed.path) { mutableStateOf(0) }
@@ -3020,6 +3032,7 @@ internal fun CustomFeedBrowser(
                 }
                 return@GoogleFeedVideoViewport
             }
+            androidx.compose.runtime.CompositionLocalProvider(io.github.brealorg.subshell.ui.components.LocalRevealedFilterReason provides if (showFilteredPosts) { post -> io.github.brealorg.subshell.ui.components.revealedFilterReason(state, post) } else null) {
             RefreshableLazyColumn(
                 modifier = Modifier.fillMaxSize().then(gridColumns.measureModifier),
                 state = listState,
@@ -3036,7 +3049,11 @@ internal fun CustomFeedBrowser(
                 onLoadNext = onAppend,
             ) {
                 if (offlineCopy != null) {
-                    item("custom-feed-offline-copy") { OfflineCopyRow(offlineCopy) }
+                    item("custom-feed-offline-copy") {
+                        OfflineCopyRow(offlineCopy) {
+                            io.github.brealorg.subshell.offline.OfflineCopiesShown.leaveChosen(accountStableId, offlineSourceKey)
+                        }
+                    }
                 }
                 if (filteredSummaryVisible) {
                     item("custom-feed-filtered-summary") {
@@ -3068,6 +3085,16 @@ internal fun CustomFeedBrowser(
                             description = stringResource(R.string.scr_pull_to_refresh_or_edit_the_communities),
                         )
                     }
+                    visiblePosts.isEmpty() && state.hideReadPosts && activeState.posts.any { it.id in state.readPostIds } &&
+                        activeState.posts.none { post ->
+                            post.id !in state.readPostIds && !post.isHiddenBy(hiddenIdentities) && state.showsPost(post) &&
+                                !state.contentFilters.hides(post)
+                        } -> item("custom-feed-posts-read") {
+                        EmptyCommunitySurface(
+                            title = stringResource(R.string.all_all_posts_are_read),
+                            description = stringResource(R.string.all_show_read_posts_from_the_sort_menu),
+                        )
+                    }
                     visiblePosts.isEmpty() -> item("custom-feed-posts-filtered") {
                         EmptyCommunitySurface(
                             title = stringResource(R.string.scr_all_posts_are_filtered),
@@ -3092,6 +3119,7 @@ internal fun CustomFeedBrowser(
                         ) { InlineProgressIndicator() }
                     }
                 }
+            }
             }
         }
     }

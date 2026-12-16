@@ -69,6 +69,7 @@ import io.github.brealorg.subshell.data.error.toSafeTechnicalDetail
 import io.github.brealorg.subshell.data.account.MODERATOR_BAN_MESSAGE_MAX_CHARS
 import io.github.brealorg.subshell.data.account.MODERATOR_BAN_NOTE_MAX_CHARS
 import io.github.brealorg.subshell.data.account.MODERATOR_MUTE_NOTE_MAX_CHARS
+import io.github.brealorg.subshell.data.account.ModeratorUserManagementFailureSection
 import io.github.brealorg.subshell.data.account.MODERATOR_BAN_REASON_MAX_CHARS
 import io.github.brealorg.subshell.data.account.ModeratorUserManagementFailureKind
 import io.github.brealorg.subshell.data.account.ModeratorUserManagementUiState
@@ -92,7 +93,26 @@ data class ModeratorUserManagementEntryPoints(
     val open: (String) -> Unit = {},
     val peopleSearchState: () -> RedditPeopleSearchUiState = { RedditPeopleSearchUiState() },
     val searchPeople: (String) -> Unit = {},
+    // REFINE03_THE_MODERATE_SHEET_BANS_OR_MUTES_THE_AUTHOR_V1: opens the Ban or Mute editor
+    // with the name filled in; the editor still sends nothing until its own button.
+    val openEditor: (String, String, ModeratorUserEditorKind) -> Unit = { _, _, _ -> },
+    val editorPrefill: ModeratorUserEditorPrefill? = null,
 )
+
+enum class ModeratorUserEditorKind { BAN, MUTE }
+
+/** The editor User management opens with, taken once by the dialog of the same account and community. */
+@androidx.compose.runtime.Stable
+class ModeratorUserEditorPrefill {
+    data class Request(
+        val accountStableId: String,
+        val communityName: String,
+        val username: String,
+        val kind: ModeratorUserEditorKind,
+    )
+
+    var request by mutableStateOf<Request?>(null)
+}
 
 val LocalModeratorUserManagement =
     staticCompositionLocalOf { ModeratorUserManagementEntryPoints() }
@@ -158,6 +178,32 @@ fun ModeratorUserManagementDialog(
     var showBanEditor by remember(accountStableId, community) { mutableStateOf(false) }
     var showMuteEditor by remember(accountStableId, community) { mutableStateOf(false) }
     var showApproveEditor by remember(accountStableId, community) { mutableStateOf(false) }
+    var prefilledUsername by remember(accountStableId, community) { mutableStateOf("") }
+    val prefillHolder = entryPoints.editorPrefill
+    val prefill = prefillHolder?.request?.takeIf { request ->
+        request.accountStableId == accountStableId && request.communityName.equals(community, ignoreCase = true)
+    }
+    LaunchedEffect(prefill) {
+        val request = prefill ?: return@LaunchedEffect
+        prefillHolder.request = null // non-null: a prefill came from it
+        prefilledUsername = request.username
+        showApproveEditor = false
+        when (request.kind) {
+            ModeratorUserEditorKind.BAN -> {
+                selectedSection = ModeratorUserManagementSection.BANNED
+                showMuteEditor = false
+                showBanEditor = true
+            }
+            ModeratorUserEditorKind.MUTE -> {
+                selectedSection = ModeratorUserManagementSection.MUTED
+                showBanEditor = false
+                showMuteEditor = true
+            }
+        }
+    }
+    LaunchedEffect(showBanEditor, showMuteEditor) {
+        if (!showBanEditor && !showMuteEditor) prefilledUsername = ""
+    }
     var pendingUnban by remember(accountStableId, community) {
         mutableStateOf<RedditBannedUser?>(null)
     }
@@ -296,6 +342,7 @@ fun ModeratorUserManagementDialog(
                             onBack = { showBanEditor = false },
                         ) {
                             ModeratorBanUserEditor(
+                                initialUsername = prefilledUsername,
                                 accountStableId = accountStableId,
                                 communityName = community,
                                 activeUsername = activeUsername,
@@ -319,6 +366,7 @@ fun ModeratorUserManagementDialog(
                             onBack = { showMuteEditor = false },
                         ) {
                             ModeratorMuteUserEditor(
+                                initialUsername = prefilledUsername,
                                 accountStableId = accountStableId,
                                 communityName = community,
                                 activeUsername = activeUsername,
@@ -627,15 +675,15 @@ private fun ModeratorUserManagementOverview(
                     onUnban = { onUnban(user) },
                 )
             }
-            state.nextCursor?.let {
-                item("banned-more") {
-                    TextButton(
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !state.loading && !state.mutationInProgress,
-                        onClick = onAppend,
-                    ) {
-                        Text(if (state.loading) stringResource(R.string.all_loading) else stringResource(R.string.all_load_more))
-                    }
+            state.nextCursor?.let { cursor ->
+                item("banned-more-$cursor") {
+                    ModeratorUserListNextPage(
+                        cursor = cursor,
+                        loading = state.loading,
+                        failed = state.failedPageSection == ModeratorUserManagementFailureSection.BANNED,
+                        busy = state.mutationInProgress,
+                        onAppend = onAppend,
+                    )
                 }
             }
         } else if (selectedSection == ModeratorUserManagementSection.MUTED) {
@@ -716,15 +764,15 @@ private fun ModeratorUserManagementOverview(
                     onUnmute = { onUnmute(user) },
                 )
             }
-            state.mutedNextCursor?.let {
-                item("muted-more") {
-                    TextButton(
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !state.mutedLoading && !state.mutationInProgress,
-                        onClick = onAppendMuted,
-                    ) {
-                        Text(if (state.mutedLoading) stringResource(R.string.all_loading) else stringResource(R.string.all_load_more))
-                    }
+            state.mutedNextCursor?.let { cursor ->
+                item("muted-more-$cursor") {
+                    ModeratorUserListNextPage(
+                        cursor = cursor,
+                        loading = state.mutedLoading,
+                        failed = state.failedPageSection == ModeratorUserManagementFailureSection.MUTED,
+                        busy = state.mutationInProgress,
+                        onAppend = onAppendMuted,
+                    )
                 }
             }
         } else {
@@ -809,15 +857,15 @@ private fun ModeratorUserManagementOverview(
                     onUnapprove = { onUnapprove(user) },
                 )
             }
-            state.approvedNextCursor?.let {
-                item("approved-more") {
-                    TextButton(
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !state.approvedLoading && !state.mutationInProgress,
-                        onClick = onAppendApproved,
-                    ) {
-                        Text(if (state.approvedLoading) stringResource(R.string.all_loading) else stringResource(R.string.all_load_more))
-                    }
+            state.approvedNextCursor?.let { cursor ->
+                item("approved-more-$cursor") {
+                    ModeratorUserListNextPage(
+                        cursor = cursor,
+                        loading = state.approvedLoading,
+                        failed = state.failedPageSection == ModeratorUserManagementFailureSection.APPROVED,
+                        busy = state.mutationInProgress,
+                        onAppend = onAppendApproved,
+                    )
                 }
             }
         }
@@ -1040,9 +1088,16 @@ private fun ModeratorBanUserEditor(
     onSearchPeople: (String) -> Unit,
     onConfirm: (RedditModeratorUserBanRequest) -> Unit,
     onBack: () -> Unit,
+    initialUsername: String = "",
 ) {
     var username by rememberSaveable { mutableStateOf("") }
     var selectedPerson by remember { mutableStateOf<RedditPeopleSearchItem?>(null) }
+    LaunchedEffect(initialUsername) {
+        if (initialUsername.isNotEmpty()) {
+            username = initialUsername
+            selectedPerson = null
+        }
+    }
     var duration by rememberSaveable { mutableStateOf("") }
     var banReason by rememberSaveable { mutableStateOf("") }
     var moderatorNote by rememberSaveable { mutableStateOf("") }
@@ -1318,9 +1373,16 @@ private fun ModeratorMuteUserEditor(
     onSearchPeople: (String) -> Unit,
     onConfirm: (RedditModeratorUserMuteRequest) -> Unit,
     onBack: () -> Unit,
+    initialUsername: String = "",
 ) {
     var username by rememberSaveable { mutableStateOf("") }
     var selectedPerson by remember { mutableStateOf<RedditPeopleSearchItem?>(null) }
+    LaunchedEffect(initialUsername) {
+        if (initialUsername.isNotEmpty()) {
+            username = initialUsername
+            selectedPerson = null
+        }
+    }
     var moderatorNote by rememberSaveable { mutableStateOf("") }
 
     val normalizedLookup = username.trim().removePrefix("u/").trim()
@@ -1854,6 +1916,39 @@ private fun ModeratorUserManagementNotice(
                     Text(label)
                 }
             }
+        }
+    }
+}
+
+/**
+ * REFINE01_MOD_USER_LISTS_PAGE_ON_THEIR_OWN_V1 (owner rule: no load-more taps; as
+ * LOWUX2_MOD_QUEUE_PAGES_ON_ITS_OWN_V1): the next page of a banned, muted or approved list
+ * loads when its end comes into view; only a failed page offers Retry.
+ */
+@Composable
+internal fun ModeratorUserListNextPage(
+    cursor: String,
+    loading: Boolean,
+    failed: Boolean,
+    busy: Boolean,
+    onAppend: () -> Unit,
+) {
+    // MODLISTREVIEW01_THE_NEXT_PAGE_IS_ASKED_FOR_WHEN_A_LOAD_ENDS_V1: a refresh or a write that
+    // ends on the same cursor asks again; reading `loading` only at the start left a spinner.
+    LaunchedEffect(cursor, failed, loading, busy) {
+        if (!failed && !loading && !busy) onAppend()
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (failed && !loading) {
+            TextButton(onClick = onAppend, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.comp_retry))
+            }
+        } else {
+            CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
         }
     }
 }

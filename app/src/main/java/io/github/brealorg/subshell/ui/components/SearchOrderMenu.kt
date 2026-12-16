@@ -52,8 +52,12 @@ internal fun ProfilePostsOrderMenuButton(
     order: RedditProfilePostsOrder,
     onOrderChange: (RedditProfilePostsOrder) -> Unit,
     modifier: Modifier = Modifier,
+    // REFINE03_A_PROFILES_COMMENTS_ARE_SORTED_AS_ITS_POSTS_V1: the same menu over the Comments tab
+    // says it sorts comments.
+    sortsComments: Boolean = false,
 ) = PostOrderMenuButton(
     sorts = RedditProfilePostSort.entries,
+    sortDescriptionRes = if (sortsComments) R.string.post_sort_comments_description else R.string.comp_sort_posts,
     sort = order.sort,
     sortLabel = { sort -> stringResource(sort.labelRes) },
     sortTakesRange = RedditProfilePostSort::supportsTimePeriod,
@@ -73,11 +77,12 @@ private fun <S> PostOrderMenuButton(
     onSortChange: (S) -> Unit,
     onTimePeriodChange: (RedditListingTimePeriod) -> Unit,
     modifier: Modifier = Modifier,
+    sortDescriptionRes: Int = R.string.comp_sort_posts,
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier) {
         IconButton(onClick = { expanded = true }) {
-            Icon(Symbols.Sort, contentDescription = stringResource(R.string.comp_sort_posts, sortLabel(sort)))
+            Icon(Symbols.Sort, contentDescription = stringResource(sortDescriptionRes, sortLabel(sort)))
         }
         DropdownMenu(
             expanded = expanded,

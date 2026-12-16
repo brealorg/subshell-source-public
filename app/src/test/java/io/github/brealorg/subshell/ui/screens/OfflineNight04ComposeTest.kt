@@ -1,5 +1,13 @@
 package io.github.brealorg.subshell.ui.screens
 
+import io.github.brealorg.subshell.offline.mainFeedOfflineSource
+import io.github.brealorg.subshell.data.RedditMainFeed
+import io.github.brealorg.subshell.ui.s
+import org.junit.Assert.assertNotNull
+import kotlinx.coroutines.runBlocking
+import io.github.brealorg.subshell.ui.error.ViewportErrorHostState
+import io.github.brealorg.subshell.ui.error.LocalViewportErrorHostState
+import androidx.compose.runtime.CompositionLocalProvider
 import android.app.Application
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertIsDisplayed
@@ -50,6 +58,9 @@ import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import io.github.brealorg.subshell.offline.OfflineRemovalTimers
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -73,6 +84,8 @@ class OfflineNight04ComposeTest {
     private lateinit var cache: RoomSubshellCacheStore
     private lateinit var copies: OfflineCopies
     private val opened = mutableListOf<OfflineSource>()
+    private val notices = ViewportErrorHostState()
+    private lateinit var controller: OfflineReadingController
 
     private val account = AccountSessionSummary(
         stableId = ACCOUNT,
@@ -92,6 +105,7 @@ class OfflineNight04ComposeTest {
             Room.inMemoryDatabaseBuilder(context, SubshellCacheDatabase::class.java).allowMainThreadQueries().build(),
         )
         copies = OfflineCopies(cache, OfflineImageStore(Files.createTempDirectory("offline-page").toFile()), imageTargetWidthPx = 0)
+        controller = OfflineReadingController(context, Dispatchers.Main.immediate, { copies })
     }
 
     @After
@@ -100,7 +114,11 @@ class OfflineNight04ComposeTest {
         CachePayloadSeal.production = sealBefore
     }
 
-    private fun show(choices: OfflineChoices = OfflineChoices(), prepare: SubshellState.() -> Unit = {}) {
+    private fun show(
+        choices: OfflineChoices = OfflineChoices(),
+        page: androidx.compose.runtime.State<Boolean> = androidx.compose.runtime.mutableStateOf(true),
+        prepare: SubshellState.() -> Unit = {},
+    ) {
         val _ = store.update(ACCOUNT) { choices }
         val state = SubshellState(
             initialAccountSessions = listOf(account),
@@ -112,17 +130,17 @@ class OfflineNight04ComposeTest {
             feeds = listOf(CustomFeedSummary("/user/me/m/tech/", "Tech", "", "private", emptyList())),
         )
         content {
-            OfflineReadingSettingsScreen(
+            if (page.value) OfflineReadingSettingsScreen(
                 state = state,
                 runtime = OfflineReadingRuntime(customFeedsState = feeds, onOpenSource = { opened += it }),
                 onBack = {},
-                controllerOverride = OfflineReadingController(context, Dispatchers.Main.immediate, { copies }),
+                controllerOverride = controller,
             )
         }
     }
 
     private fun content(body: @Composable () -> Unit) {
-        composeRule.setContent { SubshellTheme { body() } }
+        composeRule.setContent { SubshellTheme { CompositionLocalProvider(LocalViewportErrorHostState provides notices) { body() } } }
         composeRule.waitForIdle()
     }
 
@@ -182,7 +200,7 @@ class OfflineNight04ComposeTest {
     }
 
     @Test
-    fun aRemovedSourceTakesItsCopyAndRemoveAllLeavesTheChoices() {
+    fun aRemovedSourceTakesItsCopyAfterUndosTimeAndRemoveAllLeavesTheChoices() {
         val space = communityOfflineSource("space")
         val mars = communityOfflineSource("mars")
         listOf(space, mars).forEach {
@@ -194,8 +212,13 @@ class OfflineNight04ComposeTest {
         composeRule.onNode(hasContentDescription("Options for r/space")).performClick()
         composeRule.onNodeWithText("Remove").performClick()
         composeRule.waitForIdle()
-        assertNull(copies.copy(ACCOUNT, space.key))
+        // REFINE01_A_REMOVED_SOURCE_CAN_BE_PUT_BACK_V1: off the list at once, the copy kept for Undo.
         assertEquals(listOf(mars.key), stored().sources.map { it.key })
+        assertNotNull(copies.copy(ACCOUNT, space.key))
+        assertEquals("Removed from offline reading", notices.currentRequest?.presentation?.title?.s)
+        assertEquals("r/space", notices.currentRequest?.presentation?.message?.s)
+        runBlocking { controller.forgetCopy(ACCOUNT, space.key) }
+        assertNull(copies.copy(ACCOUNT, space.key))
 
         scrollTo("Remove all now")
         composeRule.onNodeWithText("Remove all now").performClick()
@@ -204,6 +227,99 @@ class OfflineNight04ComposeTest {
         assertNull(copies.copy(ACCOUNT, mars.key))
         assertEquals("still chosen", listOf(mars.key), stored().nightly.map { it.key })
         assertNull(stored().nightly.single().savedAtEpochMillis)
+    }
+
+    @Test
+    fun undoPutsARemovedSourceBackWithItsCopy() {
+        val space = communityOfflineSource("space").copy(savedAtEpochMillis = 5_000L, savedPosts = 1, postCount = 50)
+        copies.save(ACCOUNT, space.key, listOf(SampleData.posts.first().copy(id = "t3_space", community = "r/space")), 5_000L, OfflineKeep.MONTH)
+        show(OfflineChoices(enabled = true, sources = listOf(space)))
+
+        scrollTo("r/space")
+        composeRule.onNode(hasContentDescription("Options for r/space")).performClick()
+        composeRule.onNodeWithText("Remove").performClick()
+        composeRule.waitForIdle()
+        assertEquals(emptyList<String>(), stored().sources.map { it.key })
+
+        composeRule.runOnIdle { notices.retryCurrent() }
+        awaitSourcesPutBack()
+        assertEquals(listOf(space), stored().sources)
+        runBlocking { controller.forgetCopy(ACCOUNT, space.key) }
+        assertNotNull("put back, so its copy stays", copies.copy(ACCOUNT, space.key))
+    }
+
+    /** OFFLINEREVIEW02_UNDO_OUTLIVES_THE_PAGE_V1 */
+    @Test
+    fun undoAfterThePageIsLeftStillPutsTheSourceBack() {
+        val space = communityOfflineSource("space").copy(savedAtEpochMillis = 5_000L, savedPosts = 1, postCount = 50)
+        val page = androidx.compose.runtime.mutableStateOf(true)
+        show(OfflineChoices(enabled = true, sources = listOf(space)), page)
+
+        scrollTo("r/space")
+        composeRule.onNode(hasContentDescription("Options for r/space")).performClick()
+        composeRule.onNodeWithText("Remove").performClick()
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { page.value = false }
+        composeRule.waitForIdle()
+
+        composeRule.runOnIdle { notices.retryCurrent() }
+        awaitSourcesPutBack()
+        assertEquals(listOf(space), stored().sources)
+    }
+
+    /**
+     * Undo puts a source back on removalScope (Dispatchers.IO, OFFLINEREVIEW02_UNDO_OUTLIVES_THE_PAGE_V1),
+     * which waitForIdle does not wait for.
+     */
+    private fun awaitSourcesPutBack() {
+        val until = System.currentTimeMillis() + 5_000L
+        while (stored().sources.isEmpty() && System.currentTimeMillis() < until) {
+            Thread.sleep(20)
+            composeRule.waitForIdle()
+        }
+    }
+
+    /** OFFLINEREVIEW02_ONLY_THE_LAST_REMOVALS_TIMER_FORGETS_V1 */
+    @Test
+    fun onlyTheNewestRemovalsTimerMayForgetTheCopy() {
+        val first = OfflineRemovalTimers.start(ACCOUNT, "community:space")
+        OfflineRemovalTimers.cancel(ACCOUNT, "community:space")
+        val second = OfflineRemovalTimers.start(ACCOUNT, "community:space")
+        assertFalse("the first removal was undone", OfflineRemovalTimers.finish(ACCOUNT, "community:space", first))
+        assertTrue(OfflineRemovalTimers.finish(ACCOUNT, "community:space", second))
+        val put = OfflineRemovalTimers.start(ACCOUNT, "community:mars")
+        OfflineRemovalTimers.cancel(ACCOUNT, "community:mars")
+        assertFalse("put back", OfflineRemovalTimers.finish(ACCOUNT, "community:mars", put))
+    }
+
+    @Test
+    fun whatIsUntickedInTheFeedSheetIsNamedWithUndoWhenTheSheetCloses() {
+        val popular = mainFeedOfflineSource(RedditMainFeed.POPULAR).copy(savedAtEpochMillis = 5_000L, savedPosts = 1)
+        copies.save(ACCOUNT, popular.key, listOf(SampleData.posts.first().copy(id = "t3_pop")), 5_000L, OfflineKeep.MONTH)
+        show(OfflineChoices(enabled = true, sources = listOf(popular)))
+
+        composeRule.onNodeWithText("Choose feeds").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNode(isToggleable() and hasText("Popular")).performClick()
+        composeRule.waitForIdle()
+        assertEquals(emptyList<String>(), stored().sources.map { it.key })
+        assertNull("a notice under the sheet would not be seen", notices.currentRequest)
+
+        composeRule.onNode(isToggleable() and hasText("Popular")).performClick()
+        composeRule.waitForIdle()
+        assertEquals("ticked again: back as it was", listOf(popular), stored().sources)
+        composeRule.onNode(isToggleable() and hasText("Popular")).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithContentDescription("Close sheet").performClick()
+        composeRule.waitForIdle()
+        assertEquals("Removed from offline reading", notices.currentRequest?.presentation?.title?.s)
+        assertEquals("Popular", notices.currentRequest?.presentation?.message?.s)
+        composeRule.runOnIdle { notices.retryCurrent() }
+        awaitSourcesPutBack()
+        assertEquals(listOf(popular), stored().sources)
+        runBlocking { controller.forgetCopy(ACCOUNT, popular.key) }
+        assertNotNull(copies.copy(ACCOUNT, popular.key))
     }
 
     @Test

@@ -2,6 +2,27 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "versionCode": 273,
+      "versionName": "1.0.14",
+      "date": "2026-12-14",
+      "headline": "Subshell 1.0.14: theme colours that match what you pick, Undo in more places, and many refinements to what is already there",
+      "highlights": [
+        "A theme colour is now the accent you get: the swatches show the real result, Expressive keeps your hue, and each style says what it does to the colour.",
+        "Filter… in a post's menu hides its author, domain or flair, and a post shown through \"N hidden by your filters\" says which rule hid it.",
+        "Filtered users can also be folded in comment sections (off by default, Content filters › Users).",
+        "Save a community or custom feed for offline reading from its menu, and open a saved copy when you choose. Hide read posts works there too.",
+        "Saved: long-press to select several items to file, unsave or undo at once. Your private notes have their own list under You › Library › Notes.",
+        "Notifications: Mark as read on replies, mentions and messages, Turn off for a watched community, and Follow again for a post that went quiet.",
+        "Each Inbox type (replies, mentions, messages, Reddit notices, Modmail) has its own notification category in Android, so each can have its own sound or be silenced.",
+        "Each main feed keeps its own sort, the new-comments badge steps to them, find in thread says why it stopped, and recents can be removed one by one.",
+        "Moderators: ban or mute an author from the Moderate sheet, undo a removal, and the banned, muted and approved lists load as you scroll.",
+        "From the next update on, an update installs without Android asking a second time (Android 12+). Saving a video shows its progress and can be cancelled.",
+        "Fixes: invisible spacing characters in posts no longer show as text, a GIF zooms like a picture, and the gallery viewer can download all."
+      ],
+      "notes": [],
+      "releaseUrl": "https://github.com/brealorg/subshell/releases/tag/v1.0.14"
+    },
+    {
       "versionCode": 272,
       "versionName": "1.0.13",
       "date": "2026-12-12",

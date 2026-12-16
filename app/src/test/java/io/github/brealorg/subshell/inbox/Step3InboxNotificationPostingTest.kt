@@ -30,8 +30,8 @@ import org.robolectric.annotation.Config
 
 /**
  * STEP3 (notify01a1, notify01a1r1, notify01a1r2, inbox01b22, inbox01b23,
- * inbox01b231): a new inbox event becomes one notification on the single
- * "Inbox" channel, private on the lock screen (whose version says only that
+ * inbox01b231): a new inbox event becomes one notification on its type's
+ * channel (one per type since INBOXCHANNELS01, #327), private on the lock screen (whose version says only that
  * there is new activity), with the app's glyph, grouped and tagged per
  * account, and its tap opens exactly that item once. Each notification type
  * follows its own setting; nothing is posted with notifications off, without
@@ -122,13 +122,14 @@ class Step3InboxNotificationPostingTest {
         ).joinToString(" ") { key -> extras.getCharSequence(key)?.toString().orEmpty() }
 
     @Test
-    fun aNewReplyIsOnePrivateNotificationOnTheInboxChannelWithTheGlyph() {
+    fun aNewReplyIsOnePrivateNotificationOnTheRepliesChannelWithTheGlyph() {
         assertEquals(1, postInbox("reddit:alice", reply))
 
         val notification = manager.allNotifications.single()
-        assertEquals("subshell_inbox", notification.channelId)
-        val channel = platformManager.getNotificationChannel("subshell_inbox")
-        assertEquals("Inbox", channel.name.toString())
+        // INBOXCHANNELS01 (#327): was the shared "subshell_inbox" channel named Inbox.
+        assertEquals("subshell_inbox_replies", notification.channelId)
+        val channel = platformManager.getNotificationChannel("subshell_inbox_replies")
+        assertEquals("Replies", channel.name.toString())
         assertEquals(NotificationManager.IMPORTANCE_DEFAULT, channel.importance)
 
         assertEquals("Reply from u/replier", notification.title())
@@ -150,16 +151,25 @@ class Step3InboxNotificationPostingTest {
     }
 
     @Test
-    fun modmailUsesTheSameChannelAndGlyphAlsoWhenContentIsHidden() {
+    fun modmailUsesItsOwnChannelAndTheGlyphAlsoWhenContentIsHidden() {
         assertEquals(1, postModmail("reddit:alice", modmail("abc1")))
         assertEquals(1, postInbox("reddit:alice", reply))
 
         val modmailNotification = manager.allNotifications.first { it.title()?.startsWith("Modmail") == true }
-        assertEquals("subshell_inbox", modmailNotification.channelId)
+        assertEquals("subshell_inbox_modmail", modmailNotification.channelId)
         assertEquals(R.drawable.ic_notification_subshell, modmailNotification.smallIcon.resId)
         assertEquals(R.drawable.ic_notification_subshell, modmailNotification.publicVersion.smallIcon.resId)
         assertEquals("New Reddit Modmail", modmailNotification.publicVersion.text())
-        assertEquals(listOf("subshell_inbox"), platformManager.notificationChannels.map { it.id })
+        assertEquals(
+            setOf(
+                "subshell_inbox_replies",
+                "subshell_inbox_mentions",
+                "subshell_inbox_messages",
+                "subshell_inbox_notices",
+                "subshell_inbox_modmail",
+            ),
+            platformManager.notificationChannels.map { it.id }.toSet(),
+        )
 
         // Turning on the app lock's hidden content re-posts what is shown, redacted, with the glyph.
         AppLockSettingsStore.write(context, AppLockSettings(enabled = true, hideNotificationContent = true))

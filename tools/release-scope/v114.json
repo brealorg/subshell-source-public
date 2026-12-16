@@ -1,0 +1,114 @@
+{
+  "id": "v114",
+  "release": {
+    "versionCode": 273,
+    "versionName": "1.0.14",
+    "date": "2026-12-14",
+    "headline": "Subshell 1.0.14: theme colours that match what you pick, Undo in more places, and many refinements to what is already there",
+    "highlights": [
+      "A theme colour is now the accent you get: the swatches show the real result, Expressive keeps your hue, and each style says what it does to the colour.",
+      "Filter… in a post's menu hides its author, domain or flair, and a post shown through \"N hidden by your filters\" says which rule hid it.",
+      "Filtered users can also be folded in comment sections (off by default, Content filters › Users).",
+      "Save a community or custom feed for offline reading from its menu, and open a saved copy when you choose. Hide read posts works there too.",
+      "Saved: long-press to select several items to file, unsave or undo at once. Your private notes have their own list under You › Library › Notes.",
+      "Notifications: Mark as read on replies, mentions and messages, Turn off for a watched community, and Follow again for a post that went quiet.",
+      "Each Inbox type (replies, mentions, messages, Reddit notices, Modmail) has its own notification category in Android, so each can have its own sound or be silenced.",
+      "Each main feed keeps its own sort, the new-comments badge steps to them, find in thread says why it stopped, and recents can be removed one by one.",
+      "Moderators: ban or mute an author from the Moderate sheet, undo a removal, and the banned, muted and approved lists load as you scroll.",
+      "From the next update on, an update installs without Android asking a second time (Android 12+). Saving a video shows its progress and can be cancelled.",
+      "Fixes: invisible spacing characters in posts no longer show as text, a GIF zooms like a picture, and the gallery viewer can download all."
+    ],
+    "notes": [],
+    "releaseUrl": "https://github.com/brealorg/subshell/releases/tag/v1.0.14"
+  },
+  "media": [
+    {
+      "path": "site/assets/tour/theme-styles.webp",
+      "alt": "Appearance's Style dialog: each style says what it does to the colour you pick."
+    },
+    {
+      "path": "site/assets/tour/filter-sheet.webp",
+      "alt": "Filter… from a post's menu: hide posts by its author or links to its domain."
+    },
+    {
+      "path": "site/assets/tour/saved-select.webp",
+      "alt": "Saved items selected together, with add to folder, unsave and select all."
+    },
+    {
+      "path": "site/assets/tour/community-offline-menu.webp",
+      "alt": "A community's sort menu with Hide read posts, Save for offline and Save every night."
+    }
+  ],
+  "below": [
+    {
+      "versionCode": 272,
+      "versionName": "1.0.13",
+      "date": "2026-12-12"
+    },
+    {
+      "versionCode": 271,
+      "versionName": "1.0.12",
+      "date": "2026-12-07"
+    },
+    {
+      "versionCode": 270,
+      "versionName": "1.0.11",
+      "date": "2026-12-02"
+    },
+    {
+      "versionCode": 269,
+      "versionName": "1.0.10",
+      "date": "2026-11-30"
+    },
+    {
+      "versionCode": 268,
+      "versionName": "1.0.9",
+      "date": "2026-11-28"
+    },
+    {
+      "versionCode": 267,
+      "versionName": "1.0.8",
+      "date": "2026-11-28"
+    },
+    {
+      "versionCode": 266,
+      "versionName": "1.0.7",
+      "date": "2026-11-27"
+    },
+    {
+      "versionCode": 265,
+      "versionName": "1.0.6",
+      "date": "2026-11-21"
+    },
+    {
+      "versionCode": 264,
+      "versionName": "1.0.5",
+      "date": "2026-11-20"
+    },
+    {
+      "versionCode": 263,
+      "versionName": "1.0.4",
+      "date": "2026-11-17"
+    },
+    {
+      "versionCode": 262,
+      "versionName": "1.0.3",
+      "date": "2026-11-15"
+    },
+    {
+      "versionCode": 261,
+      "versionName": "1.0.2",
+      "date": "2026-11-12"
+    },
+    {
+      "versionCode": 260,
+      "versionName": "1.0.1",
+      "date": "2026-11-11"
+    },
+    {
+      "versionCode": 259,
+      "versionName": "1.0.0",
+      "date": "2026-11-10"
+    }
+  ]
+}

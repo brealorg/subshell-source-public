@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.ui.components
 
+import io.github.brealorg.subshell.ui.failure
 import io.github.brealorg.subshell.ui.UiText
 import io.github.brealorg.subshell.R
 import androidx.compose.ui.platform.LocalResources
@@ -260,8 +261,10 @@ private fun FullscreenControlButton(
 
 /** Share and download for the full-screen menu (VIDEO11/VIDEO12). */
 class VideoMediaActions(
-    val share: suspend () -> Boolean,
-    val download: suspend () -> String?,
+    // REFINE03_A_FAILED_SAVE_OR_SHARE_SAYS_WHY_V1 + REFINE03_SAVING_A_VIDEO_SHOWS_HOW_FAR_IT_IS_V1:
+    // each says why it failed and reports the export's percentage.
+    val share: suspend (onProgress: (Int) -> Unit) -> io.github.brealorg.subshell.ui.MediaActionResult<Unit>,
+    val download: suspend (onProgress: (Int) -> Unit) -> io.github.brealorg.subshell.ui.MediaActionResult<String>,
 )
 
 /** Speed (with the setting on) and mute beside the time in full screen (VIDEO12). */
@@ -559,6 +562,10 @@ fun LocalVideoPlayer(
     var controlsInteraction by remember(post.id) { mutableIntStateOf(0) }
     var mediaSharing by remember(post.id) { mutableStateOf(false) }
     var mediaDownload by remember(post.id) { mutableStateOf<String?>(null) }
+    // REFINE03_SAVING_A_VIDEO_SHOWS_HOW_FAR_IT_IS_V1: the export's percentage, and the running
+    // share or save so a tap on its busy row cancels it.
+    var mediaPercent by remember(post.id) { mutableStateOf<Int?>(null) }
+    var mediaJob by remember(post.id) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var playbackModal by remember(post.id) { mutableStateOf<PlaybackModal?>(null) }
     var isScrubbing by remember(post.id) { mutableStateOf(false) }
     var scrubPositionMs by remember(post.id) { mutableLongStateOf(0L) }
@@ -1718,40 +1725,68 @@ fun LocalVideoPlayer(
                             {
                                 PlaybackActionRow(
                                     title = stringResource(R.string.comp_share),
-                                    summary = if (mediaSharing) stringResource(R.string.all_preparing) else stringResource(R.string.all_send_the_video_to_another_app),
+                                    summary = when {
+                                        !mediaSharing -> stringResource(R.string.all_send_the_video_to_another_app)
+                                        mediaPercent != null -> stringResource(R.string.media_preparing_percent_tap_to_cancel, mediaPercent ?: 0)
+                                        else -> stringResource(R.string.all_preparing)
+                                    },
                                     busy = mediaSharing,
-                                    enabled = !mediaSharing && mediaDownload == null,
+                                    enabled = mediaDownload == null && (!mediaSharing || mediaJob != null),
                                     onClick = {
+                                        val running = mediaJob
+                                        if (mediaSharing && running != null) {
+                                            // A second tap on the busy row cancels it.
+                                            running.cancel()
+                                            return@PlaybackActionRow
+                                        }
                                         mediaSharing = true
-                                        mediaActionScope.launch {
-                                            val shared = mediaActions.share()
-                                            mediaSharing = false
-                                            if (!shared) {
-                                                errorHost?.reportMediaShareFailure()
+                                        mediaPercent = null
+                                        mediaJob = mediaActionScope.launch {
+                                            try {
+                                                val shared = mediaActions.share { percent -> mediaPercent = percent }
+                                                shared.failure?.let { reason -> errorHost?.reportMediaShareFailure(reason) }
+                                            } finally {
+                                                mediaSharing = false
+                                                mediaPercent = null
+                                                mediaJob = null
                                             }
                                         }
                                     },
                                 )
                                 PlaybackActionRow(
                                     title = stringResource(R.string.comp_download),
-                                    summary = if (mediaDownload == VIDEO_DOWNLOAD_SAVING) {
-                                        stringResource(R.string.comp_saving_ellipsis)
-                                    } else {
-                                        mediaDownload ?: stringResource(R.string.all_save_to_downloads)
+                                    summary = when {
+                                        mediaDownload == VIDEO_DOWNLOAD_SAVING && mediaPercent != null ->
+                                            stringResource(R.string.media_saving_percent_tap_to_cancel, mediaPercent ?: 0)
+                                        mediaDownload == VIDEO_DOWNLOAD_SAVING -> stringResource(R.string.comp_saving_ellipsis)
+                                        else -> mediaDownload ?: stringResource(R.string.all_save_to_downloads)
                                     },
                                     busy = mediaDownload == VIDEO_DOWNLOAD_SAVING,
-                                    enabled = !mediaSharing && mediaDownload == null,
+                                    enabled = !mediaSharing && (mediaDownload == null || (mediaDownload == VIDEO_DOWNLOAD_SAVING && mediaJob != null)),
                                     onClick = {
+                                        val running = mediaJob
+                                        if (mediaDownload == VIDEO_DOWNLOAD_SAVING && running != null) {
+                                            running.cancel()
+                                            return@PlaybackActionRow
+                                        }
                                         mediaDownload = VIDEO_DOWNLOAD_SAVING
-                                        mediaActionScope.launch {
-                                            val destination = mediaActions.download()
-                                            if (destination != null) {
-                                                mediaDownload = context.getString(R.string.comp_saved_to_folder, mediaDownloadFolder(destination))
-                                                delay(MEDIA_DOWNLOAD_SAVED_VISIBLE_MS)
-                                            } else {
-                                                errorHost?.reportMediaDownloadFailure()
+                                        mediaPercent = null
+                                        mediaJob = mediaActionScope.launch {
+                                            try {
+                                                when (val saved = mediaActions.download { percent -> mediaPercent = percent }) {
+                                                    is io.github.brealorg.subshell.ui.MediaActionResult.Done -> {
+                                                        mediaJob = null
+                                                        mediaDownload = context.getString(R.string.comp_saved_to_folder, mediaDownloadFolder(saved.value))
+                                                        delay(MEDIA_DOWNLOAD_SAVED_VISIBLE_MS)
+                                                    }
+                                                    is io.github.brealorg.subshell.ui.MediaActionResult.Failed ->
+                                                        errorHost?.reportMediaDownloadFailure(saved.reason)
+                                                }
+                                            } finally {
+                                                mediaDownload = null
+                                                mediaPercent = null
+                                                mediaJob = null
                                             }
-                                            mediaDownload = null
                                         }
                                     },
                                 )

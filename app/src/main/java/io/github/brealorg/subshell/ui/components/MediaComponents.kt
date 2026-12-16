@@ -15,6 +15,8 @@ import io.github.brealorg.subshell.media.redGifsQualitySources
 import io.github.brealorg.subshell.media.remoteMediaDiagnosticScope
 import io.github.brealorg.subshell.ui.mediaDownloadFolder
 import io.github.brealorg.subshell.ui.downloadGalleryItems
+import io.github.brealorg.subshell.ui.failure
+import io.github.brealorg.subshell.ui.MediaActionResult
 import io.github.brealorg.subshell.ui.error.LocalViewportErrorHostState
 import android.content.Context
 import android.content.Intent
@@ -397,6 +399,10 @@ fun PostMedia(
     var mediaDownload by remember(post.id) {
         mutableStateOf<MediaDownloadUiState?>(null)
     }
+    // REFINE03_SAVING_A_VIDEO_SHOWS_HOW_FAR_IT_IS_V1: the running share or save, for Cancel, and
+    // a video export's percentage while a share is prepared.
+    var mediaActionJob by remember(post.id) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var mediaSharePercent by remember(post.id) { mutableStateOf<Int?>(null) }
     val mediaErrorHost = LocalViewportErrorHostState.current
     val cleanLinks = LocalCleanLinks.current
     val openExternalLink: () -> Unit = {
@@ -640,7 +646,10 @@ fun PostMedia(
         ) {
             val downloadState = mediaDownload
             if (downloadState != null) {
-                MediaDownloadPanel(downloadState)
+                MediaDownloadPanel(
+                    downloadState,
+                    onCancel = mediaActionJob?.takeIf { it.isActive }?.let { job -> { job.cancel() } },
+                )
             } else if (mediaSharePreparing) {
                 Column(
                     modifier = Modifier
@@ -678,13 +687,25 @@ fun PostMedia(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
 
-                    LinearProgressIndicator(
-                        modifier = Modifier
-                            .fillMaxWidth(0.88f)
-                            .padding(top = 20.dp)
-                            .height(6.dp)
-                            .clip(CircleShape),
-                    )
+                    val sharePercent = mediaSharePercent
+                    val shareProgressModifier = Modifier
+                        .fillMaxWidth(0.88f)
+                        .padding(top = 20.dp)
+                        .height(6.dp)
+                        .clip(CircleShape)
+                    if (sharePercent != null) {
+                        LinearProgressIndicator(
+                            progress = { sharePercent / 100f },
+                            modifier = shareProgressModifier,
+                        )
+                        Text(
+                            stringResource(R.string.media_progress_percent, sharePercent),
+                            modifier = Modifier.padding(top = 8.dp),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    } else {
+                        LinearProgressIndicator(modifier = shareProgressModifier)
+                    }
 
                     Text(
                         if (videoShareTarget) stringResource(R.string.all_larger_videos_can_take_a_moment) else stringResource(R.string.all_large_files_can_take_a_moment),
@@ -692,6 +713,14 @@ fun PostMedia(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    mediaActionJob?.takeIf { it.isActive }?.let { job ->
+                        androidx.compose.material3.TextButton(
+                            onClick = { job.cancel() },
+                            modifier = Modifier.padding(top = 12.dp),
+                        ) {
+                            Text(stringResource(R.string.all_cancel))
+                        }
+                    }
                 }
             } else {
                 Text(
@@ -711,12 +740,16 @@ fun PostMedia(
                         // end closed whatever sheet was open then; every share now
                         // keeps the sheet with its progress until the chooser opens.
                         mediaSharePreparing = true
-                        mediaScope.launch {
-                            val shared = sharePostMedia(context, target)
-                            mediaSharePreparing = false
-                            mediaActionTarget = null
-                            if (!shared) {
-                                mediaErrorHost?.reportMediaShareFailure()
+                        mediaSharePercent = null
+                        mediaActionJob = mediaScope.launch {
+                            try {
+                                val shared = sharePostMedia(context, target) { percent -> mediaSharePercent = percent }
+                                shared.failure?.let { reason -> mediaErrorHost?.reportMediaShareFailure(reason) }
+                            } finally {
+                                mediaSharePreparing = false
+                                mediaSharePercent = null
+                                mediaActionJob = null
+                                mediaActionTarget = null
                             }
                         }
                     },
@@ -740,20 +773,28 @@ fun PostMedia(
                 },
                 modifier = Modifier.clickable {
                     mediaDownload = MediaDownloadUiState.Saving(done = 0, total = 1)
-                    mediaScope.launch {
-                        val destination = downloadPostMedia(context, target)
-                        if (destination != null) {
-                            mediaDownload = MediaDownloadUiState.Saved(
-                                count = 1,
-                                total = 1,
-                                folder = mediaDownloadFolder(destination),
-                            )
-                            delay(MEDIA_DOWNLOAD_SAVED_VISIBLE_MS)
-                        } else {
-                            mediaErrorHost?.reportMediaDownloadFailure()
+                    mediaActionJob = mediaScope.launch {
+                        try {
+                            val saved = downloadPostMedia(context, target) { percent ->
+                                mediaDownload = MediaDownloadUiState.Saving(done = 0, total = 1, percent = percent)
+                            }
+                            when (saved) {
+                                is MediaActionResult.Done -> {
+                                    mediaActionJob = null
+                                    mediaDownload = MediaDownloadUiState.Saved(
+                                        count = 1,
+                                        total = 1,
+                                        folder = mediaDownloadFolder(saved.value),
+                                    )
+                                    delay(MEDIA_DOWNLOAD_SAVED_VISIBLE_MS)
+                                }
+                                is MediaActionResult.Failed -> mediaErrorHost?.reportMediaDownloadFailure(saved.reason)
+                            }
+                        } finally {
+                            mediaDownload = null
+                            mediaActionJob = null
+                            mediaActionTarget = null
                         }
-                        mediaDownload = null
-                        mediaActionTarget = null
                     }
                 },
             )
@@ -767,7 +808,8 @@ fun PostMedia(
                     },
                     modifier = Modifier.clickable {
                         mediaDownload = MediaDownloadUiState.Saving(done = 0, total = galleryItems.size)
-                        mediaScope.launch {
+                        mediaActionJob = mediaScope.launch {
+                          try {
                             val result = downloadGalleryItems(
                                 items = galleryItems,
                                 download = { item ->
@@ -779,6 +821,7 @@ fun PostMedia(
                             )
                             val firstSaved = result.savedPaths.firstOrNull()
                             if (firstSaved != null) {
+                                mediaActionJob = null
                                 mediaDownload = MediaDownloadUiState.Saved(
                                     count = result.savedPaths.size,
                                     total = galleryItems.size,
@@ -788,11 +831,15 @@ fun PostMedia(
                             } else {
                                 mediaErrorHost?.reportMediaActionFailure(
                                     title = UiText.Resource(R.string.media_could_not_download),
-                                    message = UiText.Plural(R.plurals.gallery_none_saved, galleryItems.size, galleryItems.size),
+                                    message = mediaActionFailureMessage(result.failure)
+                                        ?: UiText.Plural(R.plurals.gallery_none_saved, galleryItems.size, galleryItems.size),
                                 )
                             }
+                          } finally {
                             mediaDownload = null
+                            mediaActionJob = null
                             mediaActionTarget = null
+                          }
                         }
                     },
                 )
@@ -2253,7 +2300,7 @@ private fun CrosspostPanel(post: Post, state: SubshellState) {
                     ),
                     style = MaterialTheme.typography.titleMedium,
                 )
-                if (source.body.isNotBlank()) {
+                if (source.body.hasMarkdownToShow()) {
                     MarkdownText(
                         text = source.body,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

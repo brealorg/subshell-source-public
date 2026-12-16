@@ -15,6 +15,14 @@ import kotlinx.serialization.json.Json
 internal enum class FollowedPostStop { LOCKED, ARCHIVED, REMOVED, QUIET, LIMIT }
 
 /**
+ * A post that can take new comments again: not archived, not removed.
+ * FOLLOWREVIEW02_A_LOCKED_POST_IS_NOT_OFFERED_AGAIN_V1: nor locked, since the first check after
+ * Follow again would find it locked and stop it once more.
+ */
+internal fun FollowedPostStop?.canFollowAgain(): Boolean =
+    this == FollowedPostStop.QUIET || this == FollowedPostStop.LIMIT
+
+/**
  * FOLLOWTHREAD01_A_FOLLOWED_POST_IS_KEPT_ON_THE_PHONE_V1: a post the reader followed here, and what
  * the background check knows about its thread. Reddit has no list of followed posts an app can
  * read, so a post followed earlier or on reddit.com is not here.
@@ -83,6 +91,29 @@ internal class FollowedPostStore(private val preferences: SharedPreferences) {
                 if (checked > MAX_CHECKED_POSTS) entry.copy(stopped = FollowedPostStop.LIMIT) else entry
             }
             .take(MAX_KEPT_POSTS)
+    }
+
+    /**
+     * REFINE02_A_STOPPED_POST_CAN_BE_FOLLOWED_AGAIN_V1: a post the check stopped (quiet, locked,
+     * pushed out) is still followed on Reddit; it starts again here, with a silent first check,
+     * without writing to Reddit. Archived and removed posts take no new comments and stay stopped.
+     */
+    fun followAgain(accountStableId: String, postId: String, nowEpochMillis: Long): Boolean {
+        val known = posts(accountStableId).firstOrNull { it.postId == followedPostId(postId) } ?: return false
+        if (!known.stopped.canFollowAgain()) return false
+        follow(
+            accountStableId,
+            known.copy(
+                followedAtEpochMillis = nowEpochMillis,
+                commentCount = null,
+                watermark = null,
+                checkedAtEpochMillis = null,
+                quietChecks = 0,
+                nextCheckAtEpochMillis = 0L,
+                stopped = null,
+            ),
+        )
+        return true
     }
 
     fun unfollow(accountStableId: String, postId: String) = update(accountStableId) { posts ->

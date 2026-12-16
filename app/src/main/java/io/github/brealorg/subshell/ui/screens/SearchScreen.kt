@@ -3,9 +3,12 @@ package io.github.brealorg.subshell.ui.screens
 // SEARCH02A12_SEARCH_INTENT_ONLY_ZERO_QUERY_V5
 // SEARCH02A12_POPULAR_DATA_PATH_RETIRED_V9
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import io.github.brealorg.subshell.R
+import io.github.brealorg.subshell.ui.SAVED_SEARCHES_PER_ACCOUNT
 import io.github.brealorg.subshell.ui.UiText
+import io.github.brealorg.subshell.ui.noticeInfo
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import io.github.brealorg.subshell.ui.RandomCommunityPlacement
@@ -552,6 +555,7 @@ fun SearchScreen(
     }
     // FEEDS04_CACHED_COMMUNITY_IDENTITY_OFF_MAIN_V1: derived, so a stored
     // identity that loads after the first frame reaches this list.
+    val recentNotices = LocalViewportErrorHostState.current
     val recentCommunities by remember(state.activeAccountId, areaCommunities) {
         derivedStateOf { state.recentCommunities(areaCommunities, limit = 4) }
     }
@@ -1303,6 +1307,7 @@ fun SearchScreen(
                 }
             }
 
+            androidx.compose.runtime.CompositionLocalProvider(io.github.brealorg.subshell.ui.components.LocalRevealedFilterReason provides if (filteredSummaryVisible && filteredRevealed) { post -> io.github.brealorg.subshell.ui.components.revealedFilterReason(state, post, onCommunityPage = state.searchOriginCommunity.takeIf { state.searchArea == SearchArea.CURRENT_COMMUNITY }) } else null) {
             RefreshableLazyColumn(
                 modifier = Modifier.fillMaxSize().then(gridColumns.measureModifier),
                 state = resultsListState,
@@ -1418,7 +1423,26 @@ fun SearchScreen(
                                     focusManager.clearFocus()
                                     keyboard?.hide()
                                 },
-                                onClear = state::clearRecentSearches,
+                                onClear = {
+                                    val account = state.activeAccountId
+                                    val before = state.recentSearches.toList()
+                                    state.clearRecentSearches()
+                                    recentNotices.noticeInfo(
+                                        UiText.Resource(R.string.recent_cleared),
+                                        UiText.Resource(R.string.all_recent_searches),
+                                        UiText.Resource(R.string.comp_undo),
+                                    ) { if (state.activeAccountId == account) state.restoreRecentSearches(before) }
+                                },
+                                onRemove = { recent ->
+                                    val account = state.activeAccountId
+                                    val before = state.recentSearches.toList()
+                                    state.removeRecentSearch(recent)
+                                    recentNotices.noticeInfo(
+                                        UiText.Resource(R.string.recent_removed),
+                                        UiText.Plain(recent),
+                                        UiText.Resource(R.string.comp_undo),
+                                    ) { if (state.activeAccountId == account) state.restoreRecentSearches(before) }
+                                },
                             )
                         }
                     }
@@ -1429,7 +1453,14 @@ fun SearchScreen(
                                 trailing = {
                                     TextButton(
                                         onClick = {
+                                            val account = state.activeAccountId
+                                            val before = state.searchIndexEntries.toList()
                                             state.clearSearchIndex(SearchIndexKind.USER)
+                                            recentNotices.noticeInfo(
+                                                UiText.Resource(R.string.recent_cleared),
+                                                UiText.Resource(R.string.scr_recent_people),
+                                                UiText.Resource(R.string.comp_undo),
+                                            ) { if (state.activeAccountId == account) state.restoreSearchIndex(before) }
                                         },
                                     ) {
                                         Text(stringResource(R.string.scr_clear))
@@ -1453,12 +1484,38 @@ fun SearchScreen(
                                         avatarImageUri = entry.imageUri,
                                     )
                                 },
+                                onRemove = {
+                                    val account = state.activeAccountId
+                                    val before = state.searchIndexEntries.toList()
+                                    state.removeSearchIndexEntry(SearchIndexKind.USER, entry.key)
+                                    recentNotices.noticeInfo(
+                                        UiText.Resource(R.string.recent_removed),
+                                        UiText.Plain("u/" + entry.primaryText),
+                                        UiText.Resource(R.string.comp_undo),
+                                    ) { if (state.activeAccountId == account) state.restoreSearchIndex(before) }
+                                },
                             )
                         }
                     }
                     if (recentCommunities.isNotEmpty()) {
                         item("recent-communities-title") {
-                            WorkspaceSectionHeading(stringResource(R.string.all_recent_communities))
+                            WorkspaceSectionHeading(
+                                title = stringResource(R.string.all_recent_communities),
+                                trailing = {
+                                    TextButton(
+                                        onClick = {
+                                            val account = state.activeAccountId
+                                            val before = state.recentCommunityVisits.toList()
+                                            state.clearRecentCommunities()
+                                            recentNotices.noticeInfo(
+                                                UiText.Resource(R.string.recent_cleared),
+                                                UiText.Resource(R.string.all_recent_communities),
+                                                UiText.Resource(R.string.comp_undo),
+                                            ) { if (state.activeAccountId == account) state.restoreRecentCommunities(before) }
+                                        },
+                                    ) { Text(stringResource(R.string.scr_clear)) }
+                                },
+                            )
                         }
                         items(
                             recentCommunities,
@@ -1474,6 +1531,16 @@ fun SearchScreen(
                                         description = community.description,
                                         iconImageUri = community.iconImageUri,
                                     )
+                                },
+                                onRemove = {
+                                    val account = state.activeAccountId
+                                    val before = state.recentCommunityVisits.toList()
+                                    state.removeRecentCommunity(community.name)
+                                    recentNotices.noticeInfo(
+                                        UiText.Resource(R.string.recent_removed),
+                                        UiText.Plain("r/" + community.name),
+                                        UiText.Resource(R.string.comp_undo),
+                                    ) { if (state.activeAccountId == account) state.restoreRecentCommunities(before) }
                                 },
                             )
                         }
@@ -1947,6 +2014,7 @@ fun SearchScreen(
                     }
                 }
             }
+            }
         }
     }
 
@@ -2022,12 +2090,22 @@ private fun SearchContextFilters(
     ) {
         // ISSUE206_SAVED_SEARCHES_V1 (#206): save or forget the search on screen.
         val current = state.currentSavedSearch
+        val savedSearchNotices = LocalViewportErrorHostState.current
         if (state.savedSearchesAvailable && current != null) {
             val saved = state.isSearchSaved(current)
             FilterChip(
                 selected = saved,
                 onClick = {
-                    if (saved) state.removeSavedSearch(current) else state.saveSearch(current)
+                    if (saved) {
+                        state.removeSavedSearch(current)
+                    } else {
+                        state.saveSearch(current)?.let { dropped ->
+                            savedSearchNotices.noticeInfo(
+                                UiText.Resource(R.string.saved_search_oldest_removed_title, SAVED_SEARCHES_PER_ACCOUNT),
+                                UiText.Plain(dropped.query),
+                            )
+                        }
+                    }
                 },
                 label = { Text(if (saved) stringResource(R.string.all_saved) else stringResource(R.string.all_save_search)) },
                 leadingIcon = {
@@ -2112,6 +2190,7 @@ private fun RecentSearchChips(
     searches: List<String>,
     onSearch: (String) -> Unit,
     onClear: () -> Unit,
+    onRemove: (String) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         WorkspaceSectionHeading(stringResource(R.string.all_recent_searches)) {
@@ -2138,6 +2217,16 @@ private fun RecentSearchChips(
                             Symbols.History,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
+                        )
+                    },
+                    trailingIcon = {
+                        val removeLabel = stringResource(R.string.recent_remove, recent)
+                        Icon(
+                            Symbols.Close,
+                            contentDescription = removeLabel,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .clickable(role = Role.Button, onClickLabel = removeLabel) { onRemove(recent) },
                         )
                     },
                 )
@@ -2214,6 +2303,7 @@ private fun CompactCommunityResult(
     description: String,
     iconImageUri: String?,
     onClick: () -> Unit,
+    onRemove: (() -> Unit)? = null,
 ) {
     ListCard(
         headline = "r/$name",
@@ -2228,9 +2318,21 @@ private fun CompactCommunityResult(
             )
         },
         trailing = {
-            Icon(Symbols.ArrowForward, contentDescription = null)
+            if (onRemove != null) {
+                RecentRemoveButton("r/$name", onRemove)
+            } else {
+                Icon(Symbols.ArrowForward, contentDescription = null)
+            }
         },
     )
+}
+
+/** REFINE02_EVERY_RECENTS_SECTION_HAS_THE_SAME_ACTIONS_V1: × beside each recent item. */
+@Composable
+private fun RecentRemoveButton(name: String, onRemove: () -> Unit) {
+    IconButton(onClick = onRemove) {
+        Icon(Symbols.Close, contentDescription = stringResource(R.string.recent_remove, name))
+    }
 }
 
 private data class SearchUserResult(
@@ -2267,6 +2369,7 @@ private fun CompactUserResult(
     metadata: String,
     avatarImageUri: String?,
     onClick: () -> Unit,
+    onRemove: (() -> Unit)? = null,
 ) {
     ListCard(
         headline = "u/$username",
@@ -2280,10 +2383,10 @@ private fun CompactUserResult(
                 iconImageUri = avatarImageUri,
             )
         },
-        trailing = if (metadata.isNotBlank()) {
-            { Text(metadata, style = MaterialTheme.typography.labelMedium) }
-        } else {
-            null
+        trailing = when {
+            onRemove != null -> { { RecentRemoveButton("u/$username", onRemove) } }
+            metadata.isNotBlank() -> { { Text(metadata, style = MaterialTheme.typography.labelMedium) } }
+            else -> null
         },
     )
 }

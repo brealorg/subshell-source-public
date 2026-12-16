@@ -188,8 +188,9 @@ fun InboxModmailConversationRow(
                                     append(" · u/")
                                     append(participant.removePrefix("u/"))
                                 }
-                            if (conversation.isInternal) append(" · Internal")
-                            if (conversation.highlighted) append(" · Highlighted")
+                            // REFINE01_MODMAIL_LABELS_ARE_TRANSLATED_V1: were English in every language.
+                            if (conversation.isInternal) append(" · " + stringResource(R.string.modmail_label_internal))
+                            if (conversation.highlighted) append(" · " + stringResource(R.string.modmail_label_highlighted))
                         },
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -279,9 +280,9 @@ fun InboxModmailThreadHeader(
                                 append(" · u/")
                                 append(participant.removePrefix("u/"))
                             }
-                        if (conversation.archived) append(" · Archived")
-                        if (conversation.highlighted) append(" · Highlighted")
-                        if (participantMuteStatus?.muted == true) append(" · Muted")
+                        if (conversation.archived) append(" · " + stringResource(R.string.modmail_label_archived))
+                        if (conversation.highlighted) append(" · " + stringResource(R.string.modmail_label_highlighted))
+                        if (participantMuteStatus?.muted == true) append(" · " + stringResource(R.string.modmail_label_muted))
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

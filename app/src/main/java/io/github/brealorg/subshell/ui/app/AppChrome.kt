@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import io.github.brealorg.subshell.ui.ChromeBehavior
 import io.github.brealorg.subshell.ui.SubshellState
+import io.github.brealorg.subshell.ui.components.scrollCaptureInProgress
 import io.github.brealorg.subshell.ui.screens.InboxContextualSelection
 
 /**
@@ -43,6 +44,9 @@ internal fun rememberChromeScrollConnection(
     val hideThresholdPx = with(density) { 56.dp.toPx() }
     val showThresholdPx = with(density) { 40.dp.toPx() }
     val currentChromeShown by rememberUpdatedState(chromeShown)
+    // SCROLLCAPTURE01_THE_BARS_STAND_STILL_DURING_A_LONG_SCREENSHOT_V1: the content's padding
+    // follows the bars, so bars moving during a long screenshot moved the rows between pieces.
+    val capturing by rememberUpdatedState(scrollCaptureInProgress)
     val chromeScrollConnection = remember(state, hideThresholdPx, showThresholdPx) {
         object : NestedScrollConnection {
             override fun onPostScroll(
@@ -50,7 +54,7 @@ internal fun rememberChromeScrollConnection(
                 available: Offset,
                 source: NestedScrollSource,
             ): Offset {
-                if (!currentChromeShown) return Offset.Zero
+                if (!currentChromeShown || capturing) return Offset.Zero
                 if (available.y > 0f && consumed.y == 0f) {
                     state.showChrome()
                 } else {
@@ -70,8 +74,8 @@ internal fun rememberChromeScrollConnection(
 
 /**
  * How far the top and bottom chrome are hidden, animated (snapped under
- * reduced motion). The top bar stays shown while inbox activity is
- * selected; either bar stays shown when its behaviour is "always show".
+ * reduced motion). The top bar stays shown while inbox activity or saved
+ * items are selected; either bar stays shown when its behaviour is "always show".
  * The bars read these States in their graphics layers only.
  *
  * Moved out of SubshellApp verbatim; the two `by` delegates SubshellApp
@@ -83,6 +87,7 @@ internal fun rememberChromeHiddenFractions(
     activeInboxContextualSelection: InboxContextualSelection?,
 ): Pair<State<Float>, State<Float>> {
     val topBarShown = activeInboxContextualSelection != null ||
+        state.savedSelectionActive ||
         state.topBarBehavior == ChromeBehavior.ALWAYS_SHOW ||
         state.chromeVisible
     val bottomBarShown = state.bottomBarBehavior == ChromeBehavior.ALWAYS_SHOW || state.chromeVisible

@@ -120,7 +120,7 @@ class Step3OwnProfileComposeTest {
                     UserProfileScreen(
                         username = "me_user",
                         state = state,
-                        onRefreshRedditAccountHistory = { _, _, kind -> refreshes += kind },
+                        onRefreshRedditAccountHistory = { _, _, kind, _ -> refreshes += kind },
                     )
                 }
             }

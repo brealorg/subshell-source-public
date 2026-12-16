@@ -234,10 +234,10 @@ fun SubshellApp(
     onAppendRedditUserSubmitted: (String, String, RedditProfilePostsOrder) -> Unit = { _, _, _ -> },
     redditAccountHistoryState: RedditAccountHistoryUiState =
         RedditAccountHistoryUiState(),
-    onRefreshRedditAccountHistory: (String, String, RedditAccountHistoryKind) -> Unit =
-        { _, _, _ -> },
-    onAppendRedditAccountHistory: (String, String, RedditAccountHistoryKind) -> Unit =
-        { _, _, _ -> },
+    onRefreshRedditAccountHistory: (String, String, RedditAccountHistoryKind, RedditProfilePostsOrder) -> Unit =
+        { _, _, _, _ -> },
+    onAppendRedditAccountHistory: (String, String, RedditAccountHistoryKind, RedditProfilePostsOrder) -> Unit =
+        { _, _, _, _ -> },
     redditSavedHistoryState: RedditSavedHistoryUiState =
         RedditSavedHistoryUiState(),
     onRefreshRedditSavedHistory: (String, String) -> Unit = { _, _ -> },
@@ -513,8 +513,9 @@ fun SubshellApp(
                 }
         },
         requestRemoval = { target -> moderatorQuickActionsState.pendingRemoval = target },
-        openSheet = { target, changeFlair ->
+        openSheet = { target, changeFlair, author ->
             moderatorQuickActionsState.sheetChangeFlair = changeFlair
+            moderatorQuickActionsState.sheetAuthor = author
             moderatorQuickActionsState.sheetTarget = target
         },
     )
@@ -657,6 +658,7 @@ fun SubshellApp(
             io.github.brealorg.subshell.ui.components.ModeratorQuickActionsHost(
                 quickActions = moderatorQuickActionsState,
                 accountStableId = state.activeAccountId,
+                readerName = state.activeAccountUsername,
                 actionState = redditModeration.moderationActionState,
                 removalReasonState = redditModeration.removalReasonState,
                 onLoadRemovalReasons = redditModeration.onLoadRedditRemovalReasons,

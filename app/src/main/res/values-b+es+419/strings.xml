@@ -445,6 +445,7 @@
     <string name="feed_report_comment">Reportar comentario</string>
     <string name="feed_share_comment">Compartir comentario</string>
     <string name="feed_choose_feed_sorting">Elegir orden del feed</string>
+    <string name="feed_menu">Opciones del feed</string>
     <string name="feed_time_period">Periodo · %1$s</string>
     <string name="feed_reset_read_markers">Restablecer marcas de leído</string>
     <string name="feed_save_for_offline">Guardar para leer sin conexión</string>
@@ -678,6 +679,8 @@
     <string name="comp_user_management_permission_required">Se requiere permiso de gestión de usuarios</string>
     <string name="comp_ban_user">Expulsar usuario</string>
     <string name="comp_mute_user">Silenciar usuario</string>
+    <string name="mod_ban_author">Expulsar a %1$s</string>
+    <string name="mod_mute_author">Silenciar a %1$s</string>
     <string name="comp_approve_user">Aprobar usuario</string>
     <string name="comp_loading_banned_users">Cargando usuarios expulsados…</string>
     <string name="comp_moderator_note">Nota de moderador · %1$s</string>
@@ -1453,8 +1456,6 @@
     <string name="notice_redditfavori_reddit_s_list_didn_t_show_the">La lista de Reddit no mostraba el cambio cuando subshell la revisó</string>
     <string name="notice_redditfavori_authorize">Autorizar</string>
     <string name="notice_update_you_are_on_update_in_settings">Tienes la versión %1$s. Actualiza en Configuración › Actualizaciones.</string>
-    <string name="notif_channel_inbox">Bandeja de entrada</string>
-    <string name="notif_channel_inbox_description">Actividad nueva de Reddit, mensajes privados y Modmail encontrados por la sincronización en segundo plano de la bandeja de entrada</string>
     <string name="notif_new_inbox_activity">Nueva actividad en la bandeja de entrada de Reddit</string>
     <string name="notif_open_conversation">Abrir la conversación</string>
     <string name="notif_open_reddit_activity">Abrir actividad de Reddit</string>
@@ -1688,6 +1689,19 @@
     <string name="content_filter_community_placeholder">p. ej., r/example</string>
     <string name="content_filter_community_description">Coincide con el nombre completo de una comunidad</string>
     <string name="content_filter_user_label">Usuarios</string>
+    <string name="filter_menu_entry">Filtrar…</string>
+    <string name="filter_sheet_title">Filtrar publicaciones</string>
+    <string name="filter_sheet_description">Se agrega a tus filtros de contenido. Cámbialos en Configuración › Feeds y contenido › Filtros de contenido.</string>
+    <string name="filter_sheet_posts_by">Publicaciones de %1$s</string>
+    <string name="filter_sheet_links_to">Enlaces a %1$s</string>
+    <string name="filter_sheet_posts_with_flair">Publicaciones con la etiqueta “%1$s”</string>
+    <string name="filter_sheet_added">Filtrado</string>
+    <string name="filter_reason_shown">Filtrado por %1$s</string>
+    <string name="filter_reason_topic">Filtrado por tu filtro de temas</string>
+    <string name="filter_reason_account">Filtrado por tu filtro de cuentas</string>
+    <string name="filter_reason_flair_value">la etiqueta “%1$s”</string>
+    <string name="filter_reason_word_value">“%1$s”</string>
+    <string name="filter_reason_in_community">%1$s en %2$s</string>
     <string name="content_filter_user_singular_label">usuario</string>
     <string name="content_filter_user_placeholder">p. ej., u/example</string>
     <string name="content_filter_user_description">Coincide con el nombre completo de un autor</string>
@@ -1980,7 +1994,6 @@
     <string name="all_no_banned_users">No hay usuarios expulsados</string>
     <string name="all_reddit_returned_no_banned_users_for_r">Reddit no regresó usuarios expulsados para r/%1$s.</string>
     <string name="all_loading">Cargando…</string>
-    <string name="all_load_more">Cargar más</string>
     <string name="all_muted_users">Usuarios silenciados</string>
     <string name="all_no_muted_users">No hay usuarios silenciados</string>
     <string name="all_reddit_returned_no_muted_users_for_r">Reddit no regresó usuarios silenciados para r/%1$s.</string>
@@ -2493,7 +2506,7 @@
     <string name="all_enable_comments">Activar comentarios</string>
     <string name="all_open_discussion">Abrir conversación</string>
     <string name="all2_drafts">Borradores</string>
-    <string name="all2_android_asks_once_whether_subshell_may_install">Android pregunta una vez si subshell puede instalar apps. subshell solo instala su propia actualización desde la versión publicada en GitHub, después de compararla con el SHA-256 publicado, y Android te pregunta antes de instalarla.</string>
+    <string name="all2_android_asks_once_whether_subshell_may_install">Android pregunta una vez si subshell puede instalar apps. subshell solo instala su propia actualización desde la versión publicada en GitHub, después de compararla con el SHA-256 publicado. En Android 12 y versiones posteriores, la actualización suele instalarse sin otra pregunta: subshell se cierra y una notificación la vuelve a abrir.</string>
     <string name="all2_installed">Instalada</string>
     <string name="all2_latest">Más reciente</string>
     <string name="all2_not_checked_yet">Aún no se buscó</string>
@@ -2785,6 +2798,9 @@
     </plurals>
     <string name="comment_collapsed">Comentario contraído</string>
     <string name="comment_hidden_by_account_filter">Oculto por tu filtro de cuentas</string>
+    <string name="content_filter_users_in_comments">También en los comentarios</string>
+    <string name="content_filter_users_in_comments_description">Contrae sus comentarios y las respuestas debajo en todos los hilos. Toca uno para abrirlo.</string>
+    <string name="comment_hidden_by_user_filter">Oculto por tus filtros</string>
     <plurals name="gallery_none_saved">
         <item quantity="one">No se pudo guardar ninguno de los %1$d elementos</item>
         <item quantity="many">No se pudo guardar ninguno de los %1$d elementos</item>
@@ -3109,6 +3125,14 @@
     <string name="media_could_not_share">No se pudo compartir</string>
     <string name="media_share_failed_detail">No se pudo preparar este contenido multimedia para compartirlo</string>
     <string name="media_download_failed_detail">No se pudo guardar este contenido multimedia</string>
+    <string name="media_failed_too_large">Supera los 200 MB, lo máximo que Subshell guarda o comparte</string>
+    <string name="media_failed_no_connection">Sin conexión. Vuelve a intentarlo cuando estés en línea</string>
+    <string name="media_failed_gone">Ya no está donde estaba alojado</string>
+    <string name="media_failed_storage_full">El almacenamiento del teléfono está lleno. Libera espacio y vuelve a intentarlo</string>
+    <string name="media_progress_percent">%1$d %%</string>
+    <string name="media_saving_percent">Guardando %1$d %%</string>
+    <string name="media_saving_percent_tap_to_cancel">Guardando %1$d %% · toca para cancelar</string>
+    <string name="media_preparing_percent_tap_to_cancel">Preparando %1$d %% · toca para cancelar</string>
     <string name="comp_hide_video_controls">Ocultar controles del vídeo</string>
     <string name="comp_show_video_controls">Mostrar controles del vídeo</string>
     <string name="comp_saving_ellipsis">Guardando…</string>
@@ -4010,6 +4034,8 @@
     <string name="upd_couldn_t_reach_the_update_information">No se pudo acceder a la información de actualización. Vuelve a intentarlo más tarde.</string>
     <string name="upd_the_update_information_couldn_t_be_read">No se pudo leer la información de actualización. Vuelve a intentarlo más tarde.</string>
     <string name="update_notification_confirm">Termina la actualización de subshell</string>
+    <string name="update_notification_installed">subshell %1$s está instalado</string>
+    <string name="update_notification_installed_text">Toca para abrir subshell de nuevo.</string>
     <string name="upd_you_have_the_latest_version">Tienes la versión más reciente.</string>
     <string name="upd_android_is_waiting_for_you_to">Android está esperando que confirmes la actualización.</string>
     <string name="upd_update_checks_are_off_in_this">La búsqueda de actualizaciones está desactivada en esta compilación.</string>
@@ -4166,6 +4192,14 @@
     <string name="search_select_a_community">Selecciona una comunidad</string>
     <string name="search_select_a_person">Selecciona un usuario</string>
     <string name="scr_profile_tab_following">Siguiendo</string>
+    <string name="scr_profile_tab_notes">Notas</string>
+    <string name="private_notes_empty_title">Sin notas privadas</string>
+    <string name="private_notes_empty_text">Aquí aparecen las etiquetas o notas que agregues a alguien. Solo tú las ves.</string>
+    <string name="private_notes_search">Buscar notas</string>
+    <string name="private_notes_none_found_text">Ningún nombre, etiqueta ni nota coincide.</string>
+    <string name="private_notes_edit">Editar nota</string>
+    <string name="private_notes_open_profile">Abrir u/%1$s</string>
+    <string name="private_notes_removed">Nota eliminada</string>
     <string name="profile_actions_for">Acciones para u/%1$s</string>
     <string name="profile_unfollow">Dejar de seguir</string>
     <string name="profile_unfollowing">Dejando de seguir…</string>
@@ -4217,12 +4251,17 @@
     <string name="theme_colour_green">Verde</string>
     <string name="theme_colour_yellow">Amarillo</string>
     <string name="theme_style">Estilo</string>
-    <string name="theme_style_description">Con cuánta intensidad se usa el color</string>
+    <string name="theme_style_description">Cómo se usa tu color</string>
     <string name="theme_style_tonal_spot">Punto tonal</string>
     <string name="theme_style_neutral">Neutro</string>
     <string name="theme_style_vibrant">Vibrante</string>
     <string name="theme_style_expressive">Expresivo</string>
     <string name="theme_style_monochrome">Monocromo</string>
+    <string name="theme_style_tonal_spot_description">Una versión suave y tranquila de tu color</string>
+    <string name="theme_style_neutral_description">Casi gris, con un toque de tu color</string>
+    <string name="theme_style_vibrant_description">Intenso, cercano al color que elijas</string>
+    <string name="theme_style_expressive_description">Tu color con un segundo color que contrasta</string>
+    <string name="theme_style_monochrome_description">Negro, blanco y grises, sin color</string>
     <string name="theme_contrast">Contraste</string>
     <string name="theme_contrast_system">Sistema</string>
     <string name="theme_contrast_standard">Estándar</string>
@@ -4324,6 +4363,8 @@
     <string name="notif_channel_followed_posts_description">Comentarios nuevos en las publicaciones que sigues</string>
     <string name="notif_followed_posts_new_comments">Comentarios nuevos en publicaciones que sigues</string>
     <string name="notif_stop_following">Dejar de seguir</string>
+    <string name="notif_turn_off_for_community">Desactivar para %1$s</string>
+    <string name="notif_turn_off_this_community">Desactivar para esta comunidad</string>
     <string name="followed_posts">Publicaciones</string>
     <string name="followed_people">Personas</string>
     <string name="followed_post_stopped_locked">Bloqueada, ya no se revisa</string>
@@ -4381,6 +4422,21 @@
     <string name="saved_delete_folder_title">¿Eliminar “%1$s”?</string>
     <string name="saved_delete_folder_text">Solo se elimina la carpeta. Todo lo que contiene sigue guardado.</string>
     <string name="saved_add_to_folder">Agregar a carpeta</string>
+    <string name="saved_select_item">Seleccionar</string>
+    <string name="saved_select_all">Seleccionar todo</string>
+    <string name="saved_select_none">No seleccionar nada</string>
+    <string name="saved_remove_from_folder">Quitar de %1$s</string>
+    <string name="saved_removed_from_folder_title">Quitado de la carpeta</string>
+    <plurals name="saved_selected_count">
+        <item quantity="one">%1$d seleccionado</item>
+        <item quantity="many">%1$d seleccionados</item>
+        <item quantity="other">%1$d seleccionados</item>
+    </plurals>
+    <plurals name="saved_add_many_to_folder">
+        <item quantity="one">Agregar %1$d elemento a carpeta</item>
+        <item quantity="many">Agregar %1$d elementos a carpeta</item>
+        <item quantity="other">Agregar %1$d elementos a carpeta</item>
+    </plurals>
     <string name="saved_folders_are_local">Reddit no ve tus carpetas. Se quedan en este teléfono, y en tus copias de seguridad si lo activas.</string>
     <string name="saved_backup_title">Guardados y carpetas</string>
     <string name="saved_backup_description">Tus carpetas, y el título y el enlace de lo que guardaste. No el texto ni las imágenes.</string>
@@ -4402,7 +4458,6 @@
     <string name="thread_live_turn_off">Desactivar En vivo</string>
     <string name="thread_live_description">Comentarios nuevos a medida que llegan</string>
     <string name="thread_live_stopped">En vivo está desactivado</string>
-    <string name="thread_live_stopped_rate_limit">Reddit pidió a Subshell que esperara, así que los comentarios nuevos ya no se leen solos.</string>
     <string name="thread_live_stopped_no_answer">Reddit no ha respondido desde hace un rato, así que los comentarios nuevos ya no se leen solos.</string>
     <plurals name="thread_live_new_comments">
         <item quantity="one">%1$d comentario nuevo</item>
@@ -4447,6 +4502,13 @@
     <string name="offline_copy_title">Sin conexión. Se muestra lo guardado</string>
     <string name="offline_copy_saved">Guardado %1$s</string>
     <string name="offline_copy_follows">Primero las publicaciones que ya tenías cargadas, luego las guardadas %1$s</string>
+    <string name="offline_open_saved_copy">Abrir copia guardada</string>
+    <string name="offline_save_every_night">Guardar cada noche</string>
+    <string name="offline_every_night_full">Ya se guardan %1$d cada noche</string>
+    <string name="offline_every_night_added">Se guarda cada noche</string>
+    <string name="offline_copy_chosen_title">Se muestra lo guardado</string>
+    <string name="offline_copy_show_latest">Ver lo más reciente</string>
+    <string name="offline_copy_gone">Aún no hay nada guardado</string>
     <string name="offline_time_today">hoy %1$s</string>
     <string name="offline_time_yesterday">ayer %1$s</string>
     <string name="offline_time_date">%1$s, %2$s</string>
@@ -4465,4 +4527,36 @@
         <item quantity="many">%d de publicaciones, aún no guardadas</item>
         <item quantity="other">%d publicaciones, aún no guardadas</item>
     </plurals>
+    <string name="modmail_label_internal">Interna</string>
+    <string name="modmail_label_highlighted">Resaltada</string>
+    <string name="modmail_label_archived">Archivada</string>
+    <string name="modmail_label_muted">Silenciado</string>
+    <string name="logout_removes_what_is_kept_here">Sus carpetas de guardados, las publicaciones guardadas sin conexión, las publicaciones que sigues y los borradores se quitan de este teléfono. Nada cambia en Reddit. Para conservar las carpetas, haz primero una copia de seguridad (Copia de seguridad y restauración › Guardados y carpetas).</string>
+    <string name="offline_source_removed_title">Se quitó de la lectura sin conexión</string>
+    <string name="saved_search_oldest_removed_title">Guardada. %1$d es el máximo, así que se quitó la más antigua:</string>
+    <string name="notifications_android_off_title">Android desactivó las notificaciones de Subshell</string>
+    <string name="notifications_android_off_text">Ninguna de las notificaciones de abajo se muestra hasta que se permitan en la configuración de Android.</string>
+    <string name="notifications_android_off_open">Abrir configuración</string>
+    <string name="notification_types_sound_in_android">El sonido, la vibración y las ventanas emergentes de cada tipo se eligen en la configuración de Android.</string>
+    <string name="notification_type_off_in_android">Desactivado en la configuración de Android</string>
+    <string name="notification_types_open_android_settings">Abrir la configuración de Android</string>
+    <string name="followed_post_follow_again">Seguir de nuevo</string>
+    <string name="followed_post_options">Opciones para %1$s</string>
+    <plurals name="thread_live_stopped_rate_limit_minutes">
+        <item quantity="one">Reddit pidió a Subshell que esperara, así que los comentarios nuevos ya no se leen solos. Reddit permite más en unos %d minuto.</item>
+        <item quantity="many">Reddit pidió a Subshell que esperara, así que los comentarios nuevos ya no se leen solos. Reddit permite más en unos %d minutos.</item>
+        <item quantity="other">Reddit pidió a Subshell que esperara, así que los comentarios nuevos ya no se leen solos. Reddit permite más en unos %d minutos.</item>
+    </plurals>
+    <string name="thread_live_turn_on_again">Activar de nuevo</string>
+    <string name="thread_find_waiting_for_reddit">Esperando a Reddit para seguir buscando · %1$d de %2$d buscados</string>
+    <string name="thread_find_paused_at_limit">%1$d de %2$d buscados · Siguiente después de la última coincidencia busca más</string>
+    <string name="thread_find_part_failed">%1$d de %2$d buscados · una parte del hilo no se cargó</string>
+    <string name="post_new_comments_next">Ir al siguiente comentario nuevo</string>
+    <string name="recent_remove">Quitar %1$s de recientes</string>
+    <string name="recent_removed">Se quitó de recientes</string>
+    <string name="recent_cleared">Se borró</string>
+    <string name="all_show_read_posts_from_the_sort_menu">Muestra las publicaciones leídas desde el menú de orden.</string>
+    <string name="viewer_saved_of">%1$d de %2$d guardadas en %3$s</string>
+    <string name="widget_posts_updated">Actualizado %1$s</string>
+    <string name="widget_posts_all_left_out">Todas las publicaciones aquí están ocultas o filtradas.</string>
 </resources>

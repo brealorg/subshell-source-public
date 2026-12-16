@@ -105,7 +105,7 @@ class SubshellAppUserProfileWiringComposeTest {
             SubshellApp(
                 videoPlaybackCoordinator = testVideoPlaybackCoordinator(context),
                 state = state,
-                onRefreshRedditAccountHistory = { accountId, username, kind ->
+                onRefreshRedditAccountHistory = { accountId, username, kind, _ ->
                     historyRefreshes += Triple(accountId, username, kind)
                 },
                 onRefreshRedditSavedHistory = { accountId, username -> savedRefreshes += accountId to username },

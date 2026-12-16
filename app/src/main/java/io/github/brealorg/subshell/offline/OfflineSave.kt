@@ -77,6 +77,67 @@ internal object OfflineSaveScheduler {
         WorkManager.getInstance(context.applicationContext)
             .enqueueUniqueWork(OFFLINE_SAVE_UNIQUE_WORK, ExistingWorkPolicy.REPLACE, request)
     }
+
+    /**
+     * REFINE03_A_COMMUNITY_OR_CUSTOM_FEED_IS_SAVED_FROM_ITS_MENU_V1: the same save by hand for a
+     * community or a custom feed (Hot, as the nightly save reads them).
+     */
+    fun enqueueSource(context: Context, accountStableId: String, source: OfflineSource, includeNsfw: Boolean) {
+        if (source.kind == OfflineSourceKind.MAIN_FEED) return
+        val request = OneTimeWorkRequest.Builder(OfflineSaveWorker::class.java)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setInputData(
+                Data.Builder()
+                    .putString(INPUT_ACCOUNT, accountStableId)
+                    .putString(INPUT_SOURCE_KIND, source.kind.name)
+                    .putString(INPUT_SOURCE_ID, source.id)
+                    .putString(INPUT_SOURCE_LABEL, source.label)
+                    .putBoolean(INPUT_INCLUDE_NSFW, includeNsfw)
+                    .build(),
+            )
+            .addTag(OFFLINE_SAVE_TAG)
+            .build()
+        // OFFLINEREVIEW02_A_SAVE_BY_HAND_LEAVES_THE_OTHERS_RUNNING_V1: each source its own work, so
+        // saving r/b does not stop r/a's save half way; a second tap on the same source starts it again.
+        WorkManager.getInstance(context.applicationContext)
+            .enqueueUniqueWork(offlineSourceSaveWork(accountStableId, source), ExistingWorkPolicy.REPLACE, request)
+    }
+}
+
+internal fun offlineSourceSaveWork(accountStableId: String, source: OfflineSource): String =
+    "$OFFLINE_SAVE_UNIQUE_WORK:$accountStableId:${source.key}"
+
+/** What a save by hand reads and lists itself as, from its input; null for an input this version does not know. */
+internal fun offlineSaveTargetOf(input: Data): Pair<OfflineReadTarget, OfflineSource>? {
+    val kind = enumOrNull<OfflineSourceKind>(input.getString(INPUT_SOURCE_KIND))
+    val id = input.getString(INPUT_SOURCE_ID)?.trim()?.takeIf(String::isNotEmpty)
+    if (kind != null && id != null) {
+        val target = when (kind) {
+            OfflineSourceKind.COMMUNITY -> OfflineReadTarget(communityName = id)
+            OfflineSourceKind.CUSTOM_FEED -> OfflineReadTarget(customFeedPath = id)
+            OfflineSourceKind.MAIN_FEED -> return null
+        }
+        val source = OfflineSource(
+            kind = kind,
+            id = id,
+            label = input.getString(INPUT_SOURCE_LABEL).orEmpty(),
+            postCount = OFFLINE_SAVE_POST_COUNT,
+            everyNight = false,
+        )
+        return target to source
+    }
+    val target = OfflineReadTarget(
+        mainFeed = enumOrNull<RedditMainFeed>(input.getString(INPUT_FEED)) ?: return null,
+        sort = enumOrNull<RedditFeedSort>(input.getString(INPUT_SORT)) ?: RedditFeedSort.BEST,
+        timePeriod = enumOrNull<RedditListingTimePeriod>(input.getString(INPUT_TIME_PERIOD))
+            ?: RedditListingTimePeriod.ALL,
+    )
+    return target to OfflineSource(
+        kind = OfflineSourceKind.MAIN_FEED,
+        id = requireNotNull(target.mainFeed).name,
+        postCount = OFFLINE_SAVE_POST_COUNT,
+        everyNight = false,
+    )
 }
 
 /**
@@ -92,18 +153,7 @@ internal class OfflineSaveWorker(
     override suspend fun doWork(): Result {
         val account = inputData.getString(INPUT_ACCOUNT)?.trim()?.takeIf(String::isNotEmpty)
             ?: return Result.success()
-        val target = OfflineReadTarget(
-            mainFeed = enumOrNull<RedditMainFeed>(inputData.getString(INPUT_FEED)) ?: return Result.success(),
-            sort = enumOrNull<RedditFeedSort>(inputData.getString(INPUT_SORT)) ?: RedditFeedSort.BEST,
-            timePeriod = enumOrNull<RedditListingTimePeriod>(inputData.getString(INPUT_TIME_PERIOD))
-                ?: RedditListingTimePeriod.ALL,
-        )
-        val source = OfflineSource(
-            kind = OfflineSourceKind.MAIN_FEED,
-            id = requireNotNull(target.mainFeed).name,
-            postCount = OFFLINE_SAVE_POST_COUNT,
-            everyNight = false,
-        )
+        val (target, source) = offlineSaveTargetOf(inputData) ?: return Result.success()
         val notifications = OfflineSaveNotifications(applicationContext)
         val runtime = runCatching { AuthApplicationRuntimeFactory.create(applicationContext) }.getOrNull()
         val reader = runtime?.offlineSourceReader
@@ -276,6 +326,9 @@ private inline fun <reified T : Enum<T>> enumOrNull(name: String?): T? =
 
 private const val INPUT_ACCOUNT = "account"
 private const val INPUT_FEED = "feed"
+private const val INPUT_SOURCE_KIND = "source_kind"
+private const val INPUT_SOURCE_ID = "source_id"
+private const val INPUT_SOURCE_LABEL = "source_label"
 private const val INPUT_SORT = "sort"
 private const val INPUT_TIME_PERIOD = "time_period"
 private const val INPUT_INCLUDE_NSFW = "include_nsfw"

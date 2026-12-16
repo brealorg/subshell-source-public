@@ -1,6 +1,7 @@
 package io.github.brealorg.subshell.auth
 
 import io.github.brealorg.subshell.data.RedditAccountHistoryKind
+import io.github.brealorg.subshell.data.RedditProfilePostsOrder
 import io.github.brealorg.subshell.data.RepositoryLoadOperation
 import io.github.brealorg.subshell.data.account.RedditAccountHistoryUiFailureKind
 import io.github.brealorg.subshell.data.auth.AuthenticatedRedditAccountHistoryCommentLoader
@@ -49,16 +50,16 @@ class Step3AccountHistoryCommentsCoordinatorTest {
     private inner class Loader(
         private val fresh: CompletableDeferred<Unit> = CompletableDeferred(Unit),
     ) : AuthenticatedRedditAccountHistoryCommentLoader {
-        override suspend fun cached(accountStableId: String, username: String, kind: RedditAccountHistoryKind) =
+        override suspend fun cached(accountStableId: String, username: String, kind: RedditAccountHistoryKind, order: RedditProfilePostsOrder) =
             loaded("t1_stored", next = null, fromCache = true).also { calls += "cached" }
 
-        override suspend fun synchronize(accountStableId: String, username: String, kind: RedditAccountHistoryKind): AuthenticatedRedditProfileCommentsResult {
+        override suspend fun synchronize(accountStableId: String, username: String, kind: RedditAccountHistoryKind, order: RedditProfilePostsOrder): AuthenticatedRedditProfileCommentsResult {
             calls += "synchronize"
             fresh.await()
             return loaded("t1_a", "t1_b", next = "t1_b")
         }
 
-        override suspend fun append(accountStableId: String, username: String, kind: RedditAccountHistoryKind, after: String): AuthenticatedRedditProfileCommentsResult {
+        override suspend fun append(accountStableId: String, username: String, kind: RedditAccountHistoryKind, after: String, order: RedditProfilePostsOrder): AuthenticatedRedditProfileCommentsResult {
             calls += "append:$after"
             return loaded("t1_a", "t1_b", "t1_c", next = null)
         }

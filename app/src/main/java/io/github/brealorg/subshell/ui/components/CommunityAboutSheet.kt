@@ -213,6 +213,7 @@ fun CommunityAboutSheet(
         BackHandler(enabled = wikiWorkspaceVisible) {
             navigateWikiBack()
         }
+        val capturing = scrollCaptureInProgress
         LazyColumn(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(
@@ -263,7 +264,7 @@ fun CommunityAboutSheet(
             }
 
             if (authenticated && !wikiWorkspaceVisible) {
-                stickyHeader("about-tabs") {
+                stickyHeaderOutsideCapture(capturing, "about-tabs") {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         color = MaterialTheme.colorScheme.surfaceContainer,

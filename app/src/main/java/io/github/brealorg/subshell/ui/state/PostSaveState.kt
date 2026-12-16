@@ -66,6 +66,10 @@ internal class PostSaveState(
         onSavedItemSeen = listener
     }
 
+    /** A signed-in account's save or unsave is waiting for Reddit. */
+    val saveInFlight: Boolean
+        get() = activeAccountIsAuthenticated && authenticatedPostSaveInFlight != null
+
     val authenticatedPostSavingEnabled: Boolean
         get() = activeAccountIsAuthenticated && authenticatedPostSaveInFlight == null
 

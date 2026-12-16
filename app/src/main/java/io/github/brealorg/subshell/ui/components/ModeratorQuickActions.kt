@@ -25,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import io.github.brealorg.subshell.data.account.ModeratorReportTarget
@@ -62,7 +63,8 @@ internal data class ModeratorQuickActionsEntryPoints(
     val canModerate: (String) -> Boolean,
     val moderate: (ModeratorReportTarget, RedditModeratorAction) -> Unit,
     val requestRemoval: (ModeratorReportTarget) -> Unit,
-    val openSheet: (ModeratorReportTarget, (() -> Unit)?) -> Unit = { _, _ -> },
+    // REFINE03_THE_MODERATE_SHEET_BANS_OR_MUTES_THE_AUTHOR_V1: the item's author, for Ban and Mute.
+    val openSheet: (ModeratorReportTarget, (() -> Unit)?, String?) -> Unit = { _, _, _ -> },
 )
 
 internal val LocalModeratorQuickActions =
@@ -75,6 +77,9 @@ internal class ModeratorQuickActionsState {
 
     /** ISSUE295_MODERATOR_SETS_POST_FLAIR_V1: how the open sheet's post changes its flair. */
     var sheetChangeFlair by mutableStateOf<(() -> Unit)?>(null)
+
+    /** REFINE03_THE_MODERATE_SHEET_BANS_OR_MUTES_THE_AUTHOR_V1: the open sheet's author. */
+    var sheetAuthor by mutableStateOf<String?>(null)
     var pendingRemoval by mutableStateOf<ModeratorReportTarget?>(null)
 
     /** ISSUE295_SPAM_ASKS_FROM_THE_SHEET_TOO_V1: the spam question waiting for an answer. */
@@ -107,6 +112,7 @@ internal fun ModeratorMenuItem(
     target: ModeratorReportTarget?,
     onDismissMenu: () -> Unit,
     onChangeFlair: (() -> Unit)? = null,
+    author: String? = null,
 ) {
     val entries = LocalModeratorQuickActions.current ?: return
     val resolved = target ?: return
@@ -117,7 +123,7 @@ internal fun ModeratorMenuItem(
         leadingIcon = { Icon(Symbols.AdminPanelSettings, contentDescription = null) },
         onClick = {
             onDismissMenu()
-            entries.openSheet(resolved, onChangeFlair)
+            entries.openSheet(resolved, onChangeFlair, author)
         },
     )
 }
@@ -139,8 +145,12 @@ internal fun ModeratorActionsSheet(
     onOpenContentControls: () -> Unit,
     onDismiss: () -> Unit,
     onChangeFlair: (() -> Unit)? = null,
+    author: String? = null,
+    onBanAuthor: ((String) -> Unit)? = null,
+    onMuteAuthor: ((String) -> Unit)? = null,
 ) {
     val isPost = target.fullname.startsWith("t3_")
+    val authorName = moderatorSheetAuthor(author)
     ItemActionsSheet(
         title = (if (isPost) stringResource(R.string.all_moderate_post) else stringResource(R.string.all_moderate_comment)) +
             (target.communityName?.let { " · r/$it" } ?: ""),
@@ -158,12 +168,47 @@ internal fun ModeratorActionsSheet(
                 SheetAction(stringResource(R.string.all_lock_or_distinguish), Symbols.AdminPanelSettings) { onOpenContentControls() },
                 SheetAction(stringResource(R.string.all_reports), Symbols.FactCheck) { onOpenReports() },
             ),
+            // REFINE03_THE_MODERATE_SHEET_BANS_OR_MUTES_THE_AUTHOR_V1: the same editors as
+            // User management, the name filled in; nothing is sent until the editor's own button.
+            listOfNotNull(
+                authorName?.let { name -> onBanAuthor?.let { ban ->
+                    SheetAction(stringResource(R.string.mod_ban_author, "u/$name"), Symbols.Block) { ban(name) }
+                } },
+                authorName?.let { name -> onMuteAuthor?.let { mute ->
+                    SheetAction(stringResource(R.string.mod_mute_author, "u/$name"), Symbols.VolumeOff) { mute(name) }
+                } },
+            ),
         ),
         onDismiss = onDismiss,
     )
 }
 
+/** A name the editors can take, or null for a deleted or missing author or the reader themselves. */
+internal fun moderatorSheetAuthor(author: String?, readerName: String? = null): String? =
+    author?.trim()?.removePrefix("u/")?.takeIf { name ->
+        name.isNotEmpty() && !name.equals("[deleted]", ignoreCase = true) &&
+            !name.equals(readerName?.trim()?.removePrefix("u/"), ignoreCase = true) &&
+            runCatching { io.github.brealorg.subshell.data.account.normalizeRedditSafetyUsername(name) }.isSuccess
+    }
+
 private const val MODERATOR_ACTION_NOTICE_SCOPE = "moderator-action"
+
+/**
+ * REFINE04_A_REMOVAL_CAN_BE_UNDONE_V1 (owner, 2026-12-13; changes the 2026-10-10 choice of a plain
+ * tray notice for moderator actions): a Remove or Spam from the menu offers Undo, which approves
+ * the item again through the same write. Not when a removal message was sent (it cannot be taken
+ * back), and never for Approve: Reddit has no "unapprove", and Remove is another state.
+ */
+internal fun moderatorUndoRequest(done: RedditModeratorActionRequest): RedditModeratorActionRequest? {
+    if (done.action != RedditModeratorAction.REMOVE && done.action != RedditModeratorAction.SPAM) return null
+    if (done.removalMessage != null) return null
+    return RedditModeratorActionRequest(
+        accountStableId = done.accountStableId,
+        communityName = done.communityName,
+        thingFullname = done.thingFullname,
+        action = RedditModeratorAction.APPROVE,
+    )
+}
 
 internal fun moderatorQuickActionSuccessTitle(request: RedditModeratorActionRequest): UiText {
     // TRANSLATE14: one whole title per action and kind.
@@ -188,6 +233,8 @@ internal fun ModeratorQuickActionsHost(
     quickActions: ModeratorQuickActionsState,
     accountStableId: String,
     actionState: RedditModeratorActionUiState,
+    // REFINE03: the reader is never offered a ban or mute of themselves.
+    readerName: String? = null,
     removalReasonState: RedditRemovalReasonUiState,
     onLoadRemovalReasons: (String, String, Boolean) -> Unit,
     onAuthorizeRemovalReasons: () -> Unit,
@@ -202,6 +249,14 @@ internal fun ModeratorQuickActionsHost(
     quickActions.sheetTarget?.let { target ->
         val reports = LocalModeratorReports.current
         val contentControls = LocalModeratorContentControls.current
+        val userManagement = LocalModeratorUserManagement.current
+        val community = target.communityName
+        val closeSheet = {
+            quickActions.sheetTarget = null
+            quickActions.sheetChangeFlair = null
+            quickActions.sheetAuthor = null
+        }
+        val manageUsers = community?.takeIf(userManagement.canInspect)
         ModeratorActionsSheet(
             target = target,
             onModerate = { action ->
@@ -217,11 +272,21 @@ internal fun ModeratorQuickActionsHost(
             onRemove = { quickActions.pendingRemoval = target },
             onOpenReports = { reports?.open?.invoke(target) },
             onOpenContentControls = { contentControls?.open?.invoke(target) },
-            onDismiss = {
-                quickActions.sheetTarget = null
-                quickActions.sheetChangeFlair = null
-            },
+            onDismiss = closeSheet,
             onChangeFlair = quickActions.sheetChangeFlair,
+            author = moderatorSheetAuthor(quickActions.sheetAuthor, readerName),
+            onBanAuthor = manageUsers?.let { name ->
+                { author: String ->
+                    closeSheet()
+                    userManagement.openEditor(name, author, ModeratorUserEditorKind.BAN)
+                }
+            },
+            onMuteAuthor = manageUsers?.let { name ->
+                { author: String ->
+                    closeSheet()
+                    userManagement.openEditor(name, author, ModeratorUserEditorKind.MUTE)
+                }
+            },
         )
     }
     // A question asked for one account never stays open for another
@@ -281,6 +346,8 @@ internal fun ModeratorQuickActionsHost(
         }
     }
 
+    val currentAccount = rememberUpdatedState(accountStableId)
+    val currentOnModerate = rememberUpdatedState(onModerate)
     val awaiting = quickActions.awaiting
     val answered = actionState.request
     val ours = awaiting != null && answered != null &&
@@ -305,10 +372,25 @@ internal fun ModeratorQuickActionsHost(
                         ),
                     )
                 } else {
-                    notices.noticeInfo(
-                        moderatorQuickActionSuccessTitle(awaiting),
-                        UiText.Plain("r/${awaiting.communityName}"),
-                    )
+                    val undo = moderatorUndoRequest(awaiting)
+                    if (undo == null) {
+                        notices.noticeInfo(
+                            moderatorQuickActionSuccessTitle(awaiting),
+                            UiText.Plain("r/${awaiting.communityName}"),
+                        )
+                    } else {
+                        notices.noticeInfo(
+                            moderatorQuickActionSuccessTitle(awaiting),
+                            UiText.Plain("r/${awaiting.communityName}"),
+                            UiText.Resource(R.string.comp_undo),
+                        ) {
+                            // Only on the account that removed it (a notice can outlive a switch).
+                            if (currentAccount.value == undo.accountStableId && quickActions.awaiting == null) {
+                                quickActions.awaiting = undo
+                                currentOnModerate.value(undo)
+                            }
+                        }
+                    }
                 }
             }
             RedditModeratorActionPhase.FAILED -> {
@@ -387,7 +469,7 @@ internal fun ModeratorQueueItemActions(
             Text(stringResource(R.string.comp_remove))
         }
         Spacer(Modifier.weight(1f))
-        IconButton(onClick = { entries.openSheet(target, null) }) {
+        IconButton(onClick = { entries.openSheet(target, null, item.author) }) {
             Icon(Symbols.MoreVert, contentDescription = stringResource(R.string.comp_more_moderator_actions))
         }
     }

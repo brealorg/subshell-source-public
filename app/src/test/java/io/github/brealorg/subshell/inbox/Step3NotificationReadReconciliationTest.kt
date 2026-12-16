@@ -196,7 +196,7 @@ class Step3NotificationReadReconciliationTest {
     @Test
     fun oldUntrackedNotificationsAreRemovedAtTheFirstReconciliation() {
         InboxNotificationCenter.ensureChannel(context)
-        val legacy = NotificationCompat.Builder(context, INBOX_NOTIFICATION_CHANNEL_ID)
+        val legacy = NotificationCompat.Builder(context, InboxNotificationChannel.REPLIES.id)
             .setSmallIcon(R.drawable.ic_notification_subshell)
             .setContentText("an old notification")
             .build()

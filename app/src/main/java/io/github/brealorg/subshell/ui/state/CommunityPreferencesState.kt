@@ -551,6 +551,23 @@ internal class CommunityPreferencesState(
         persistRecentCommunityVisits(activeAccountId, emptyList())
     }
 
+    fun removeRecentCommunity(name: String) {
+        val normalizedName = runCatching { normalizeRedditCommunityName(name) }.getOrDefault(name.trim())
+        if (!recentCommunityVisits.removeAll { it.communityName.equals(normalizedName, ignoreCase = true) }) return
+        persistRecentCommunityVisits(activeAccountId, recentCommunityVisits.toList())
+    }
+
+    // RECENTSREVIEW01_UNDO_KEEPS_WHAT_CAME_SINCE_V1
+    fun restoreRecentCommunities(visits: List<RecentCommunityVisit>) {
+        val since = recentCommunityVisits.filterNot { now ->
+            visits.any { it.communityName.equals(now.communityName, ignoreCase = true) }
+        }
+        val normalized = normalizeRecentCommunityVisits(since + visits)
+        recentCommunityVisits.clear()
+        recentCommunityVisits.addAll(normalized)
+        persistRecentCommunityVisits(activeAccountId, normalized)
+    }
+
     fun recordRecentCommunityVisit(name: String) {
         val normalizedName = runCatching {
             normalizeRedditCommunityName(name)

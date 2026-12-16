@@ -1,6 +1,7 @@
 package io.github.brealorg.subshell.auth
 
 import io.github.brealorg.subshell.data.RedditAccountHistoryKind
+import io.github.brealorg.subshell.data.RedditProfilePostsOrder
 import io.github.brealorg.subshell.data.RepositoryLoadOperation
 import io.github.brealorg.subshell.data.auth.AuthenticatedRedditAccountHistoryCommentLoader
 import io.github.brealorg.subshell.data.auth.AuthenticatedRedditProfileCommentTargetResult
@@ -41,7 +42,7 @@ class ProfileSsot01HistoryFollowsTheStoreTest {
     )
 
     private val loader = object : AuthenticatedRedditAccountHistoryCommentLoader {
-        override fun observeStoredHistory(accountStableId: String, username: String, kind: RedditAccountHistoryKind): Flow<List<ProfileCommentFixture>> =
+        override fun observeStoredHistory(accountStableId: String, username: String, kind: RedditAccountHistoryKind, order: RedditProfilePostsOrder): Flow<List<ProfileCommentFixture>> =
             stored
         override suspend fun updateStoredHistoryComment(
             commentFullname: String,
@@ -49,14 +50,14 @@ class ProfileSsot01HistoryFollowsTheStoreTest {
         ) {
             storedChanges += transform(comment(commentFullname, "old body"))
         }
-        override suspend fun cached(accountStableId: String, username: String, kind: RedditAccountHistoryKind) =
+        override suspend fun cached(accountStableId: String, username: String, kind: RedditAccountHistoryKind, order: RedditProfilePostsOrder) =
             AuthenticatedRedditProfileCommentsResult.NotCached
-        override suspend fun synchronize(accountStableId: String, username: String, kind: RedditAccountHistoryKind) =
+        override suspend fun synchronize(accountStableId: String, username: String, kind: RedditAccountHistoryKind, order: RedditProfilePostsOrder) =
             AuthenticatedRedditProfileCommentsResult.Loaded(
                 AuthenticatedRedditProfileCommentsSnapshot(listOf(comment("t1_a")), nextCursor = "t1_a"),
                 fromCache = false,
             )
-        override suspend fun append(accountStableId: String, username: String, kind: RedditAccountHistoryKind, after: String) =
+        override suspend fun append(accountStableId: String, username: String, kind: RedditAccountHistoryKind, after: String, order: RedditProfilePostsOrder) =
             error("unused")
         override suspend fun resolveTargetPost(accountStableId: String, postId: String) =
             AuthenticatedRedditProfileCommentTargetResult.AuthorizationRequired

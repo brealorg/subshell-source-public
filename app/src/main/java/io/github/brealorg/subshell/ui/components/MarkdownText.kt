@@ -549,6 +549,14 @@ private fun AnnotatedString.Builder.appendMarkdownInline(
                 append(source[index + 1])
                 index += 2
             }
+            // ENTITY01_A_CHARACTER_REFERENCE_IS_ITS_CHARACTER_V1: Reddit's markdown turns
+            // &#x200B;, &#8203;, &nbsp; and the like into their characters; with raw_json the
+            // text arrives as typed and showed "&#x200B;" (r/soccer, 2026-12-12). Code keeps them.
+            source[index] == '&' && markdownCharacterReference(source, index) != null -> {
+                val (character, length) = markdownCharacterReference(source, index)!!
+                append(character)
+                index += length
+            }
             source.startsWith("```", index) -> {
                 val close = inline.next("```", index + 3)
                 if (close >= 0) {
@@ -947,7 +955,7 @@ internal fun parseMarkdownBlocks(source: String): List<MarkdownBlock> {
                 }
                 blocks += MarkdownBlock.Quote(quote.joinToString("\n"))
             }
-            line.isBlank() -> {
+            line.isBlank() || isMarkdownSpacerLine(line) -> {
                 flushParagraph()
                 index += 1
             }
@@ -1030,3 +1038,48 @@ private fun shortBareUrlLabel(source: String, token: IntRange): String? {
     if (!uri.startsWith("http", ignoreCase = true)) return null
     return UrlCleaner.shortLabel(uri)
 }
+
+// ENTITY01_A_CHARACTER_REFERENCE_IS_ITS_CHARACTER_V1
+private val MARKDOWN_CHARACTER_REFERENCE = Regex("""&(?:#[xX]([0-9a-fA-F]{1,6})|#([0-9]{1,7})|([a-zA-Z]{2,8}));""")
+
+private val MARKDOWN_NAMED_REFERENCES = mapOf(
+    "amp" to "&",
+    "lt" to "<",
+    "gt" to ">",
+    "quot" to "\"",
+    "apos" to "'",
+    "nbsp" to "\u00A0",
+    "zwsp" to "\u200B",
+    "hellip" to "\u2026",
+    "mdash" to "\u2014",
+    "ndash" to "\u2013",
+)
+
+/** The character a reference at [index] stands for and the reference's length, or null. */
+internal fun markdownCharacterReference(source: String, index: Int): Pair<String, Int>? {
+    val match = MARKDOWN_CHARACTER_REFERENCE.matchAt(source, index) ?: return null
+    val (hex, decimal, name) = match.destructured
+    val text = when {
+        hex.isNotEmpty() -> hex.toIntOrNull(16)?.let(::markdownCodePointText)
+        decimal.isNotEmpty() -> decimal.toIntOrNull()?.let(::markdownCodePointText)
+        else -> MARKDOWN_NAMED_REFERENCES[name]
+    } ?: return null
+    return text to match.value.length
+}
+
+private fun markdownCodePointText(codePoint: Int): String? =
+    codePoint.takeIf { it in 1..0x10FFFF && it !in 0xD800..0xDFFF }
+        ?.let { String(Character.toChars(it)) }
+
+private val MARKDOWN_SPACER_PIECES = Regex("""&#[xX]200[bB];|&#8203;|&nbsp;|&#160;|&#[xX][aA]0;|&zwsp;|[\u200B\u00A0\s]""")
+
+/**
+ * ENTITY01_A_SPACER_LINE_IS_A_BLANK_LINE_V1: Reddit's rich-text editor writes an empty
+ * paragraph as "&#x200B;"; such a line holds nothing to read, so it separates paragraphs.
+ */
+internal fun isMarkdownSpacerLine(line: String): Boolean =
+    line.isNotEmpty() && MARKDOWN_SPACER_PIECES.replace(line, "").isEmpty()
+
+/** ENTITY01_A_SPACER_LINE_IS_A_BLANK_LINE_V1: a body made only of spacer lines shows nothing. */
+internal fun String.hasMarkdownToShow(): Boolean =
+    isNotBlank() && lineSequence().any { line -> line.isNotBlank() && !isMarkdownSpacerLine(line) }

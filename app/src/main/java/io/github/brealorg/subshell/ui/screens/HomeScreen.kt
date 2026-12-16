@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.ui.screens
 
+import io.github.brealorg.subshell.offline.standsInTheFeedsPlace
 import io.github.brealorg.subshell.offline.withOfflineCopy
 import io.github.brealorg.subshell.ui.components.OfflineCopyRow
 import io.github.brealorg.subshell.ui.components.StartOfflineCopyAtTheTop
@@ -217,7 +218,11 @@ fun HomeScreen(
     // it is loading instead of "No cached Reddit posts" with a Refresh button.
     val storedFeedRead = state.postPagingStoreRead(pagingKey)
     // OFFLINENIGHT04_A_FEED_WITHOUT_A_NETWORK_SHOWS_ITS_COPY_V1
-    val offlineCopy = offlineCopyShownFor(pagingKey).takeIf { authenticatedRedditFeed }
+    val offlineSourceKey = io.github.brealorg.subshell.offline.offlineSourceKey(
+        io.github.brealorg.subshell.offline.OfflineSourceKind.MAIN_FEED,
+        state.feedSource.name,
+    )
+    val offlineCopy = offlineCopyShownFor(pagingKey, state.activeAccountId, offlineSourceKey).takeIf { authenticatedRedditFeed }
     val allPosts = remember(pagingSnapshot.items, offlineCopy) { pagingSnapshot.items.withOfflineCopy(offlineCopy) }
     // FEEDS04_DERIVED_ID_SET_READS_V1: the id lists are read inside
     // derivedStateOf instead of being copied as remember keys on every
@@ -443,7 +448,7 @@ fun HomeScreen(
             !authenticatedHomeWithoutSubscriptions,
         nextCursor = pagingSnapshot.nextCursor,
         state = activeRedditFeedState,
-    )
+    ) && !offlineCopy.standsInTheFeedsPlace
     val liveReadFailure = activeRedditFeedState.failureKind?.takeUnless { failure ->
         failure == RedditFeedUiFailureKind.END_REACHED
     }
@@ -709,6 +714,7 @@ fun HomeScreen(
         modifier = modifier.fillMaxSize(),
         viewportPadding = videoViewportPadding,
     ) {
+        androidx.compose.runtime.CompositionLocalProvider(io.github.brealorg.subshell.ui.components.LocalRevealedFilterReason provides if (filteredSummaryVisible && filteredRevealed) { post -> if (filtersHide(post)) io.github.brealorg.subshell.ui.components.revealedFilterReason(state, post, feedFilters = true) else null } else null) {
         RefreshableLazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -793,7 +799,11 @@ fun HomeScreen(
             }
 
             if (offlineCopy != null) {
-                item(key = "offline-copy") { OfflineCopyRow(offlineCopy) }
+                item(key = "offline-copy") {
+                    OfflineCopyRow(offlineCopy) {
+                        io.github.brealorg.subshell.offline.OfflineCopiesShown.leaveChosen(state.activeAccountId, offlineSourceKey)
+                    }
+                }
             }
 
             if (
@@ -1012,6 +1022,7 @@ fun HomeScreen(
                     )
                 }
             }
+        }
         }
     }
 }

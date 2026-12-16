@@ -73,6 +73,8 @@ fun ContentFiltersScreen(
     // after the filter types; how filters behave under their own heading).
     moreFilterRows: (LazyListScope.() -> Unit)? = null,
     behaviourRows: (LazyListScope.() -> Unit)? = null,
+    // REFINE04_A_FILTERED_USER_IS_FOLDED_IN_COMMENTS_V1: the Users page's switch; null leaves it out.
+    onUsersInCommentsChange: ((Boolean) -> Unit)? = null,
 ) {
     var selectedType by rememberSaveable { mutableStateOf<ContentFilterType?>(null) }
     var topicsVisible by rememberSaveable { mutableStateOf(false) }
@@ -150,6 +152,7 @@ fun ContentFiltersScreen(
                 onDraftCommunityChange = { draftCommunity = it },
                 onAdd = onAdd,
                 onRemove = onRemove,
+                onUsersInCommentsChange = onUsersInCommentsChange,
             )
 
             else -> ContentFilterOverview(
@@ -393,6 +396,7 @@ private fun ContentFilterEditor(
     onDraftCommunityChange: (String) -> Unit,
     onAdd: (ContentFilterType, String, String?) -> Unit,
     onRemove: (ContentFilterType, String, String?) -> Unit,
+    onUsersInCommentsChange: ((Boolean) -> Unit)? = null,
 ) {
     val focusManager = LocalFocusManager.current
     val entries = filterEntryViews(filters, type)
@@ -483,6 +487,18 @@ private fun ContentFilterEditor(
                     },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { addDraft() }),
+                )
+            }
+        }
+
+        if (type == ContentFilterType.USER && onUsersInCommentsChange != null) {
+            item("users-in-comments") {
+                io.github.brealorg.subshell.ui.components.SettingsSwitchItem(
+                    title = stringResource(R.string.content_filter_users_in_comments),
+                    description = stringResource(R.string.content_filter_users_in_comments_description),
+                    checked = filters.usersInComments,
+                    onCheckedChange = onUsersInCommentsChange,
+                    icon = Symbols.Forum,
                 )
             }
         }

@@ -64,6 +64,7 @@ internal fun InboxModeratorQueueItemCard(
     onOpen: () -> Unit,
     // ISSUE301_QUEUE_CARD_SHOWS_WHY_AND_WHAT_V1
     thumbnail: (@Composable (Modifier) -> Unit)? = null,
+    authorTag: io.github.brealorg.subshell.ui.UserTag? = null,
 ) {
     val itemInProgress = actionUiState.inProgressFor(item.fullname)
     Surface(
@@ -77,6 +78,7 @@ internal fun InboxModeratorQueueItemCard(
                 inProgress = itemInProgress,
                 modifier = Modifier.clickable(enabled = !itemInProgress, onClick = onOpen),
                 thumbnail = thumbnail,
+                authorTag = authorTag,
             )
             // ISSUE295_QUEUE_USES_THE_SHEET_V1
             ModeratorQueueItemActions(item, inProgress = actionUiState.inProgress)

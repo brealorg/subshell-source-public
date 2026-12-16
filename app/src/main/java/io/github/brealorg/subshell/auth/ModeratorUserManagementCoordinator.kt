@@ -1154,6 +1154,7 @@ internal class ModeratorUserManagementCoordinator(
                     failureKind = ModeratorUserManagementFailureKind.PROTOCOL,
                     failureDetails = null,
                     failureSection = ModeratorUserManagementFailureSection.BANNED,
+                    failedPageSection = ModeratorUserManagementFailureSection.BANNED,
                 )
             AuthenticatedRedditBannedUsersResult.AuthorizationRequired -> latest.withFailureClearedFor(ModeratorUserManagementFailureSection.BANNED).copy(
                 loading = false,
@@ -1166,6 +1167,7 @@ internal class ModeratorUserManagementCoordinator(
                 failureKind = result.kind,
                 failureDetails = result.details,
                 failureSection = ModeratorUserManagementFailureSection.BANNED,
+                failedPageSection = ModeratorUserManagementFailureSection.BANNED,
                 failureRetryable = result.retryable,
                 failureHttpStatusCode = result.httpStatusCode,
             )
@@ -1199,6 +1201,7 @@ internal class ModeratorUserManagementCoordinator(
                     failureKind = ModeratorUserManagementFailureKind.PROTOCOL,
                     failureDetails = null,
                     failureSection = ModeratorUserManagementFailureSection.APPROVED,
+                    failedPageSection = ModeratorUserManagementFailureSection.APPROVED,
                 )
             AuthenticatedRedditApprovedUsersResult.AuthorizationRequired -> latest.withFailureClearedFor(ModeratorUserManagementFailureSection.APPROVED).copy(
                 approvedLoading = false,
@@ -1211,6 +1214,7 @@ internal class ModeratorUserManagementCoordinator(
                 failureKind = result.kind,
                 failureDetails = result.details,
                 failureSection = ModeratorUserManagementFailureSection.APPROVED,
+                failedPageSection = ModeratorUserManagementFailureSection.APPROVED,
                 failureRetryable = result.retryable,
                 failureHttpStatusCode = result.httpStatusCode,
             )
@@ -1244,6 +1248,7 @@ internal class ModeratorUserManagementCoordinator(
                     failureKind = ModeratorUserManagementFailureKind.PROTOCOL,
                     failureDetails = null,
                     failureSection = ModeratorUserManagementFailureSection.MUTED,
+                    failedPageSection = ModeratorUserManagementFailureSection.MUTED,
                 )
             AuthenticatedRedditMutedUsersResult.AuthorizationRequired -> latest.withFailureClearedFor(ModeratorUserManagementFailureSection.MUTED).copy(
                 mutedLoading = false,
@@ -1256,6 +1261,7 @@ internal class ModeratorUserManagementCoordinator(
                 failureKind = result.kind,
                 failureDetails = result.details,
                 failureSection = ModeratorUserManagementFailureSection.MUTED,
+                failedPageSection = ModeratorUserManagementFailureSection.MUTED,
                 failureRetryable = result.retryable,
                 failureHttpStatusCode = result.httpStatusCode,
             )
@@ -1288,5 +1294,6 @@ private fun ModeratorUserManagementUiState.withFailureClearedFor(
             failureRetryable = false,
             failureHttpStatusCode = null,
             failureSection = null,
+            failedPageSection = null,
         )
     }

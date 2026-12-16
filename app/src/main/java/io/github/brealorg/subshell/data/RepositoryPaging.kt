@@ -264,10 +264,14 @@ internal fun redditAccountHistoryQueryKey(
     accountStableId: String,
     username: String,
     kind: RedditAccountHistoryKind,
+    // REFINE03_A_PROFILES_COMMENTS_ARE_SORTED_AS_ITS_POSTS_V1: New keeps the key every earlier
+    // version stored under; another order is its own list.
+    order: RedditProfilePostsOrder = RedditProfilePostsOrder.DEFAULT,
 ): RepositoryQueryKey = RepositoryQueryKey(
     "profile01a6|history|" +
         encodeRepositoryQueryToken(normalizeRedditUsername(username)) +
-        "|${kind.queryToken}",
+        "|${kind.queryToken}" +
+        if (order.isDefault) "" else "|order|${order.sort.apiValue}|${order.effectiveTimePeriod.apiValue}",
 ).scopedToAccount(
     stableId = accountStableId,
     source = AccountSessionSource.AUTHENTICATED,

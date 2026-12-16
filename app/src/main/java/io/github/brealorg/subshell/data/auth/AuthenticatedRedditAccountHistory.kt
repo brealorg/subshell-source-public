@@ -2,6 +2,7 @@ package io.github.brealorg.subshell.data.auth
 
 import io.github.brealorg.subshell.data.error.FailureDetails
 import io.github.brealorg.subshell.data.RedditAccountHistoryKind
+import io.github.brealorg.subshell.data.RedditProfilePostsOrder
 import io.github.brealorg.subshell.data.RepositoryLoadOperation
 import io.github.brealorg.subshell.data.RepositoryQueryKey
 
@@ -50,12 +51,14 @@ internal interface AuthenticatedRedditAccountHistoryCommentLoader {
         accountStableId: String,
         username: String,
         kind: RedditAccountHistoryKind,
+        order: RedditProfilePostsOrder = RedditProfilePostsOrder.DEFAULT,
     ): AuthenticatedRedditAccountHistoryCommentResult
 
     suspend fun synchronize(
         accountStableId: String,
         username: String,
         kind: RedditAccountHistoryKind,
+        order: RedditProfilePostsOrder = RedditProfilePostsOrder.DEFAULT,
     ): AuthenticatedRedditAccountHistoryCommentResult
 
     suspend fun append(
@@ -63,6 +66,7 @@ internal interface AuthenticatedRedditAccountHistoryCommentLoader {
         username: String,
         kind: RedditAccountHistoryKind,
         after: String,
+        order: RedditProfilePostsOrder = RedditProfilePostsOrder.DEFAULT,
     ): AuthenticatedRedditAccountHistoryCommentResult
 
     suspend fun resolveTargetPost(
@@ -78,6 +82,7 @@ internal interface AuthenticatedRedditAccountHistoryCommentLoader {
         accountStableId: String,
         username: String,
         kind: RedditAccountHistoryKind,
+        order: RedditProfilePostsOrder = RedditProfilePostsOrder.DEFAULT,
     ): kotlinx.coroutines.flow.Flow<List<io.github.brealorg.subshell.model.ProfileCommentFixture>> =
         kotlinx.coroutines.flow.emptyFlow()
 

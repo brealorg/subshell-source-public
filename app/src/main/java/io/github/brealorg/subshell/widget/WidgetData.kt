@@ -1,5 +1,7 @@
 package io.github.brealorg.subshell.widget
 
+import io.github.brealorg.subshell.ui.DefaultSubshellSettings
+import io.github.brealorg.subshell.ui.SubredditLabelStyle
 import android.content.Context
 import androidx.core.content.edit
 import io.github.brealorg.subshell.applock.AppLockSettingsStore
@@ -143,6 +145,7 @@ internal object SubshellWidgetData {
                 showNsfwPosts = preferences.getBoolean(SubshellSettings.SHOW_NSFW_POSTS, false),
                 hiddenCommunities = postsWidgetLeftOutCommunities(source, hidden = hidden, muted = muted),
                 readerHides = widgetReaderHides(preferences, signedIn.username),
+                updatedEpochMs = snapshot?.lastSuccessfulRefreshEpochMs,
             )
         }
     }
@@ -257,3 +260,10 @@ internal object PostsWidgetSourceStore {
         }
     }
 }
+
+/** REFINE01_THE_LABEL_STYLE_IS_FOLLOWED_OUTSIDE_THE_SCREENS_V1: the reader's r/name, /r/name or name. */
+internal fun widgetLabelStyle(context: Context): SubredditLabelStyle =
+    runCatching {
+        SealedKeysPreferences.of(context).getString(SubshellSettings.SUBREDDIT_LABEL_STYLE, null)
+            ?.let { stored -> SubredditLabelStyle.entries.firstOrNull { it.name == stored } }
+    }.getOrNull() ?: DefaultSubshellSettings.subredditLabelStyle
