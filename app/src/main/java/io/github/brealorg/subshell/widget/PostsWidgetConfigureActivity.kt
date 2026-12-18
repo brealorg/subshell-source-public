@@ -31,6 +31,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -138,7 +139,12 @@ class PostsWidgetConfigureActivity : FragmentActivity() {
                 palette = io.github.brealorg.subshell.ui.theme.ThemePalette(theme.themeColour, theme.themeStyle, theme.themeContrast),
             ) {
                 var communities by remember { mutableStateOf<List<String>?>(null) }
+                // WIDGETPICTURES01_A_WIDGET_HAS_ITS_OWN_SETUP_V1
+                var look by remember { mutableStateOf<WidgetLook?>(null) }
                 LaunchedEffect(Unit) {
+                    look = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        WidgetLookStore.read(applicationContext, appWidgetId)
+                    }
                     communities = SubshellWidgetData.joinedCommunities(applicationContext)
                         .map { community -> community.name.removePrefix("r/") }
                 }
@@ -146,6 +152,12 @@ class PostsWidgetConfigureActivity : FragmentActivity() {
                     current = PostsWidgetSourceStore.read(applicationContext, appWidgetId),
                     communities = communities,
                     onPick = { source -> choose(appWidgetId, source) },
+                    look = look,
+                    onLookChange = { changed ->
+                        look = changed
+                        storeWidgetLook(appWidgetId, changed) { PostsWidget() }
+                    },
+                    onDone = { choose(appWidgetId, PostsWidgetSourceStore.read(applicationContext, appWidgetId)) },
                 )
             }
         }
@@ -226,14 +238,33 @@ internal fun PostsWidgetSourcePicker(
     current: PostsWidgetSource,
     communities: List<String>?,
     onPick: (PostsWidgetSource) -> Unit,
+    look: WidgetLook? = null,
+    onLookChange: (WidgetLook) -> Unit = {},
+    onDone: () -> Unit = {},
 ) {
     var filter by rememberSaveable { mutableStateOf("") }
     val pickerContext = LocalContext.current
     val labelStyle = remember(pickerContext) { widgetLabelStyle(pickerContext) }
     Scaffold(
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.sw_show_posts_from)) }) },
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.widget_setup_title)) },
+                actions = { TextButton(onClick = onDone) { Text(stringResource(R.string.widget_setup_done)) } },
+            )
+        },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
+            // WIDGETPICTURES01_A_WIDGET_HAS_ITS_OWN_SETUP_V1: the look first, then the place.
+            if (look != null) {
+                WidgetLookSection(look, offersPictures = true, onChange = onLookChange)
+                HorizontalDivider()
+            }
+            Text(
+                text = stringResource(R.string.sw_show_posts_from),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+            )
             OutlinedTextField(
                 value = filter,
                 onValueChange = { value -> filter = value },

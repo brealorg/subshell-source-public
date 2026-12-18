@@ -23,6 +23,8 @@ internal data class InboxWidgetRow(
     val preview: String,
     val unread: Boolean,
     val createdEpochSeconds: Long?,
+    // WIDGETPICTURES01_AN_INBOX_ROW_SHOWS_ITS_KIND_V1: the Inbox screen's icon for the kind.
+    val kind: ActivityKind = ActivityKind.MESSAGE,
 )
 
 internal sealed interface InboxWidgetContent {
@@ -60,6 +62,8 @@ internal data class PostsWidgetRow(
     val score: Int,
     val comments: Int,
     val link: String,
+    // WIDGETPICTURES01_A_POST_ROW_SHOWS_ITS_PICTURE_V1
+    val picture: WidgetPicture? = null,
 )
 
 internal sealed interface PostsWidgetContent {
@@ -103,6 +107,7 @@ internal fun inboxWidgetContent(
                 preview = item.preview,
                 unread = item.isUnread(),
                 createdEpochSeconds = item.createdEpochSeconds,
+                kind = item.kind,
             )
         },
     )
@@ -140,6 +145,7 @@ internal fun postsWidgetContent(
                 score = post.score,
                 comments = post.comments,
                 link = communityPostLink(community, post),
+                picture = post.widgetPicture(),
             )
         }
         .toList()

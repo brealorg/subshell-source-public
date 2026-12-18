@@ -189,6 +189,16 @@ enum class CommentSwipeAction(@androidx.annotation.StringRes val labelRes: Int) 
     DOWNVOTE( io.github.brealorg.subshell.R.string.comment_swipe_action_downvote),
 }
 
+// INBOXSWIPE01_AN_INBOX_ROW_IS_SWIPED_AS_A_POST_IS_V1 (owner 2026-12-16): Inbox rows (Activity,
+// Messages, the Mod queue and Modmail) take a swipe as posts and comments do. READ marks a row
+// read, or unread where that exists (Modmail on Reddit, the queue on this phone); SET_ASIDE
+// dismisses an Activity row and archives a Modmail conversation (nothing in Messages or the queue).
+enum class InboxSwipeAction(@androidx.annotation.StringRes val labelRes: Int) {
+    NONE(io.github.brealorg.subshell.R.string.inbox_swipe_action_none),
+    READ(io.github.brealorg.subshell.R.string.inbox_swipe_action_read),
+    SET_ASIDE(io.github.brealorg.subshell.R.string.inbox_swipe_action_set_aside),
+}
+
 // NOTIFY02_ON_BY_DEFAULT_IN_THE_MAIN_APP_V1 (owner, 2026-10-06): inbox
 // notifications are on unless the reader turned them off — in the main app
 // only; the dev1/dev2 lane builds keep them off so several installed builds do
@@ -243,6 +253,9 @@ data class SubshellSettings(
     val postSwipeRightAction: PostSwipeAction = PostSwipeAction.DOWNVOTE,
     val commentSwipeLeftAction: CommentSwipeAction = CommentSwipeAction.UPVOTE,
     val commentSwipeRightAction: CommentSwipeAction = CommentSwipeAction.DOWNVOTE,
+    // INBOXSWIPE01_AN_INBOX_ROW_IS_SWIPED_AS_A_POST_IS_V1: on with the other swipes (Gmail's pattern).
+    val inboxSwipeLeftAction: InboxSwipeAction = InboxSwipeAction.READ,
+    val inboxSwipeRightAction: InboxSwipeAction = InboxSwipeAction.SET_ASIDE,
     val swipeDistance: SwipeDistance = SwipeDistance.STANDARD,
     val commentPictureLoading: CommentPictureLoading = CommentPictureLoading.ALWAYS,
     val highlightNewComments: Boolean = true,
@@ -366,6 +379,8 @@ data class SubshellSettings(
         POST_SWIPE_RIGHT_ACTION to postSwipeRightAction.name,
         COMMENT_SWIPE_LEFT_ACTION to commentSwipeLeftAction.name,
         COMMENT_SWIPE_RIGHT_ACTION to commentSwipeRightAction.name,
+        INBOX_SWIPE_LEFT_ACTION to inboxSwipeLeftAction.name,
+        INBOX_SWIPE_RIGHT_ACTION to inboxSwipeRightAction.name,
         SWIPE_DISTANCE to swipeDistance.name,
         COMMENT_PICTURE_LOADING to commentPictureLoading.name,
         HIGHLIGHT_NEW_COMMENTS to highlightNewComments.toString(),
@@ -466,6 +481,8 @@ data class SubshellSettings(
         const val POST_SWIPE_RIGHT_ACTION = "post_swipe_right_action"
         const val COMMENT_SWIPE_LEFT_ACTION = "comment_swipe_left_action"
         const val COMMENT_SWIPE_RIGHT_ACTION = "comment_swipe_right_action"
+        const val INBOX_SWIPE_LEFT_ACTION = "inbox_swipe_left_action"
+        const val INBOX_SWIPE_RIGHT_ACTION = "inbox_swipe_right_action"
         const val SWIPE_DISTANCE = "swipe_distance"
         const val COMMENT_PICTURE_LOADING = "comment_picture_loading"
         const val HIGHLIGHT_NEW_COMMENTS = "highlight_new_comments"
@@ -591,6 +608,8 @@ data class SubshellSettings(
             POST_SWIPE_RIGHT_ACTION,
             COMMENT_SWIPE_LEFT_ACTION,
             COMMENT_SWIPE_RIGHT_ACTION,
+            INBOX_SWIPE_LEFT_ACTION,
+            INBOX_SWIPE_RIGHT_ACTION,
             SWIPE_DISTANCE,
             COMMENT_PICTURE_LOADING,
             HIGHLIGHT_NEW_COMMENTS,
@@ -817,6 +836,8 @@ data class SubshellSettings(
                     compatibleValues,
                     CommentSwipeAction.entries,
                 ),
+                inboxSwipeLeftAction = enumValue(INBOX_SWIPE_LEFT_ACTION, compatibleValues, InboxSwipeAction.entries),
+                inboxSwipeRightAction = enumValue(INBOX_SWIPE_RIGHT_ACTION, compatibleValues, InboxSwipeAction.entries),
                 swipeDistance = enumValue(SWIPE_DISTANCE, compatibleValues, SwipeDistance.entries),
                 commentPictureLoading = enumValue(
                     COMMENT_PICTURE_LOADING,

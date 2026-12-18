@@ -7,6 +7,7 @@ AddLink	add_link	-	-
 AddToHomeScreen	add_to_home_screen	mirror	-
 AdminPanelSettings	admin_panel_settings	-	-
 AlternateEmail	alternate_email	-	-
+Archive	archive	-	-
 ArrowBack	arrow_back	mirror	-
 ArrowCircleDown	arrow_circle_down	-	filled
 ArrowCircleUp	arrow_circle_up	-	filled
@@ -79,6 +80,7 @@ Link	link	-	-
 Lock	lock	-	-
 LockOpen	lock_open	-	-
 Mail	mail	-	-
+MarkEmailUnread	mark_email_unread	-	-
 MenuBook	menu_book	mirror	-
 MoreHoriz	more_horiz	-	-
 MoreVert	more_vert	-	-
@@ -131,6 +133,7 @@ ThumbUp	thumb_up	-	filled
 TouchApp	touch_app	-	-
 TrendingUp	trending_up	mirror	-
 Tune	tune	-	-
+Unarchive	unarchive	-	-
 Undo	undo	mirror	-
 UnfoldMore	unfold_more	-	-
 UploadFile	upload_file	-	-
@@ -143,5 +146,6 @@ VisibilityOff	visibility_off	-	-
 VolumeOff	volume_off	mirror	-
 VolumeUp	volume_up	mirror	-
 VpnKey	vpn_key	-	-
+Warning	warning	-	-
 Wifi	wifi	-	-
 ZoomIn	zoom_in	-	-

@@ -931,6 +931,16 @@ fun rememberSubshellState(
                 io.github.brealorg.subshell.ui.CommentSwipeAction.entries,
                 DefaultSubshellSettings.commentSwipeRightAction,
             ),
+            initialInboxSwipeLeftAction = enumValue(
+                SubshellSettings.INBOX_SWIPE_LEFT_ACTION,
+                io.github.brealorg.subshell.ui.InboxSwipeAction.entries,
+                DefaultSubshellSettings.inboxSwipeLeftAction,
+            ),
+            initialInboxSwipeRightAction = enumValue(
+                SubshellSettings.INBOX_SWIPE_RIGHT_ACTION,
+                io.github.brealorg.subshell.ui.InboxSwipeAction.entries,
+                DefaultSubshellSettings.inboxSwipeRightAction,
+            ),
             initialSwipeDistance = enumValue(
                 SubshellSettings.SWIPE_DISTANCE,
                 io.github.brealorg.subshell.ui.SwipeDistance.entries,

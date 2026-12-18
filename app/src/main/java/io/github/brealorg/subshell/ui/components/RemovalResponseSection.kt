@@ -26,11 +26,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.text.style.TextOverflow
 import io.github.brealorg.subshell.data.moderation.ModeratorSavedResponse
@@ -38,7 +34,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -65,6 +60,7 @@ import io.github.brealorg.subshell.ui.symbols.Symbols
  */
 internal class RemovalResponseDraft(
     initialType: RedditRemovalMessageType = RedditRemovalMessageType.PRIVATE,
+    private val placeholders: RemovalPlaceholderValues = RemovalPlaceholderValues.NONE,
 ) {
     var enabled by mutableStateOf(false)
         private set
@@ -94,13 +90,13 @@ internal class RemovalResponseDraft(
     }
 
     fun prefillFrom(reason: RedditRemovalReason?) {
-        body = removalResponsePrefill(reason = reason, current = body, edited = edited)
+        body = removalResponsePrefill(reason = reason, current = body, edited = edited, placeholders = placeholders)
         // A message the moderator wrote or picked stays as they left it.
         if (!setByModerator && !edited) enabled = reason != null && body.isNotBlank()
     }
 
     fun useTemplate(text: String) {
-        body = text.take(RedditRemovalMessage.MAX_REMOVAL_MESSAGE_BODY_CHARS)
+        body = fillRemovalPlaceholders(text, placeholders).take(RedditRemovalMessage.MAX_REMOVAL_MESSAGE_BODY_CHARS)
         edited = true
     }
 
@@ -116,7 +112,8 @@ internal fun removalResponsePrefill(
     reason: RedditRemovalReason?,
     current: String,
     edited: Boolean,
-): String = if (edited) current else reason?.message.orEmpty()
+    placeholders: RemovalPlaceholderValues = RemovalPlaceholderValues.NONE,
+): String = if (edited) current else fillRemovalPlaceholders(reason?.message.orEmpty(), placeholders)
 
 internal fun removalResponseMessageOrNull(
     enabled: Boolean,
@@ -256,11 +253,6 @@ internal fun RemovalResponseEditor(
     savedResponses: SavedResponseActions?,
     onDone: () -> Unit,
 ) {
-    var saveTitle by remember(draft) { mutableStateOf<String?>(null) }
-    var pickerOpen by remember(draft) { mutableStateOf(false) }
-    // LOWUI6_SAVED_RESPONSE_DELETE_IS_CONFIRMED_V1 (OCB-163): the trash sits
-    // next to the row that applies the response, and a delete is final.
-    var pendingDelete by remember(draft) { mutableStateOf<ModeratorSavedResponse?>(null) }
     var typeMenuOpen by remember(draft) { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
     // COMPOSE01A1_SHARED_EDITOR_V1: the shared Markdown field/dock edit a
@@ -372,26 +364,15 @@ internal fun RemovalResponseEditor(
                     }
                 }
                 if (savedResponses != null) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        TextButton(
-                            onClick = { pickerOpen = true },
-                            enabled = savedResponses.responses.isNotEmpty(),
-                        ) {
-                            Text(
-                                if (savedResponses.responses.isEmpty()) stringResource(R.string.all_no_saved_responses) else stringResource(R.string.all_use_saved_response),
-                            )
-                        }
-                        TextButton(
-                            onClick = { saveTitle = "" },
-                            enabled = draft.body.isNotBlank(),
-                        ) {
-                            Text(stringResource(R.string.comp_save_as_response))
-                        }
-                    }
+                    // SAVEDRESPONSES01: the same controls as Modmail replies and ban messages.
+                    SavedResponseControls(
+                        savedResponses = savedResponses,
+                        currentText = draft.body,
+                        onUse = { text ->
+                            draft.useTemplate(text)
+                            editor.edit { replace(0, length, draft.body) }
+                        },
+                    )
                 }
                 PostStyleComposerEditor(
                     state = editor,
@@ -431,74 +412,6 @@ internal fun RemovalResponseEditor(
     }
     LaunchedEffect(Unit) {
         focusRequester.requestFocus()
-    }
-    if (savedResponses != null && pickerOpen) {
-        AlertDialog(
-            onDismissRequest = { pickerOpen = false },
-            title = { Text(stringResource(R.string.comp_saved_responses)) },
-            text = {
-                LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
-                    items(savedResponses.responses, key = { it.id }) { response ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    draft.useTemplate(response.body)
-                                    editor.edit { replace(0, length, draft.body) }
-                                    pickerOpen = false
-                                }
-                                .padding(vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(response.title, style = MaterialTheme.typography.bodyMedium)
-                                Text(
-                                    response.body,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            IconButton(onClick = { pendingDelete = response }) {
-                                Icon(Symbols.Delete, contentDescription = stringResource(R.string.comp_delete, response.title))
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { pickerOpen = false }) { Text(stringResource(R.string.comp_close)) }
-            },
-        )
-    }
-    val deleting = pendingDelete
-    if (savedResponses != null && deleting != null) {
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text(stringResource(R.string.comp_delete_2, deleting.title)) },
-            text = { Text(stringResource(R.string.comp_this_saved_response_is_removed_from_this)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        savedResponses.onDelete(deleting.id)
-                        pendingDelete = null
-                    },
-                ) { Text(stringResource(R.string.comp_delete_3)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text(stringResource(R.string.comp_cancel)) }
-            },
-        )
-    }
-    if (savedResponses != null && saveTitle != null) {
-        SaveAsResponseDialog(
-            title = saveTitle.orEmpty(),
-            onTitleChange = { saveTitle = it },
-            body = draft.body,
-            savedResponses = savedResponses,
-            onClose = { saveTitle = null },
-        )
     }
 }
 

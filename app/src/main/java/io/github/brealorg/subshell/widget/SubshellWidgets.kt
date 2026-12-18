@@ -22,6 +22,16 @@ import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.LocalSize
+import androidx.glance.ColorFilter
+import androidx.glance.layout.ContentScale
+import androidx.glance.layout.size
+import androidx.glance.unit.ColorProvider
+import android.graphics.Bitmap
+import io.github.brealorg.subshell.model.ActivityKind
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
@@ -42,6 +52,7 @@ import androidx.glance.layout.padding
 import androidx.glance.layout.width
 import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
+import androidx.glance.semantics.testTag
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -56,7 +67,7 @@ import kotlinx.coroutines.launch
 
 /**
  * ISSUE267_INBOX_AND_POSTS_WIDGETS_V1 (#267): two home-screen widgets, built
- * with Google's Glance and the launcher's Material You colours.
+ * with Google's Glance, in the reader's theme (WIDGETTHEME01, #326).
  * - Inbox: the unread count and the newest Inbox items; an item opens as its
  *   notification would (same launch key, same account rules), the header
  *   opens the Inbox.
@@ -68,6 +79,11 @@ import kotlinx.coroutines.launch
  */
 internal object SubshellWidgets {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** Work that must outlive the screen that started it (a widget setup's last change). */
+    fun launch(block: suspend () -> Unit) {
+        scope.launch { block() }
+    }
 
     fun requestRefresh(context: Context) {
         val appContext = context.applicationContext
@@ -105,6 +121,11 @@ internal object SubshellWidgets {
 
 class InboxWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = InboxWidget()
+
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        super.onDeleted(context, appWidgetIds)
+        WidgetLookStore.forget(context, appWidgetIds)
+    }
 }
 
 class PostsWidgetReceiver : GlanceAppWidgetReceiver() {
@@ -113,41 +134,86 @@ class PostsWidgetReceiver : GlanceAppWidgetReceiver() {
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         super.onDeleted(context, appWidgetIds)
         PostsWidgetSourceStore.forget(context, appWidgetIds)
+        WidgetLookStore.forget(context, appWidgetIds)
     }
 }
 
 internal class InboxWidget : GlanceAppWidget() {
+    // WIDGETPICTURES01_A_NARROW_WIDGET_SHOWS_TEXT_ALONE_V1: drawn for the size it has.
+    override val sizeMode: SizeMode = SizeMode.Exact
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
         val firstRevision = SubshellWidgets.revision.value
-        val first = InboxWidgetDraw(SubshellWidgetData.inbox(context), System.currentTimeMillis() / 1_000)
+        val first = InboxWidgetDraw(
+            SubshellWidgetData.inbox(context),
+            System.currentTimeMillis() / 1_000,
+            storedWidgetColours(context),
+            WidgetLookStore.read(context, appWidgetId),
+        )
         val actions = InboxWidgetActions(context)
         provideContent {
             // OFFLINEAUDIT01_A_RUNNING_WIDGET_READS_ITS_DATA_AGAIN_V1
+            // WIDGETTHEME01_THE_WIDGETS_WEAR_THE_READERS_COLOURS_V1: the theme is read again with the data.
             val draw = rememberWidgetData(first, firstRevision, SubshellWidgets.revision) {
-                InboxWidgetDraw(SubshellWidgetData.inbox(context), System.currentTimeMillis() / 1_000)
+                InboxWidgetDraw(
+                    SubshellWidgetData.inbox(context),
+                    System.currentTimeMillis() / 1_000,
+                    storedWidgetColours(context),
+                    WidgetLookStore.read(context, appWidgetId),
+                )
             }
-            GlanceTheme {
-                InboxWidgetBody(draw.content, draw.nowEpochSeconds, actions)
+            SubshellWidgetTheme(draw.colours) {
+                InboxWidgetBody(draw.content, draw.nowEpochSeconds, actions, draw.look)
             }
         }
     }
 }
 
-private class InboxWidgetDraw(val content: InboxWidgetContent, val nowEpochSeconds: Long)
+private class InboxWidgetDraw(
+    val content: InboxWidgetContent,
+    val nowEpochSeconds: Long,
+    val colours: androidx.glance.color.ColorProviders?,
+    val look: WidgetLook,
+)
+
+private class PostsWidgetDraw(
+    val content: PostsWidgetContent,
+    val colours: androidx.glance.color.ColorProviders?,
+    val look: WidgetLook,
+    val pictures: Map<String, Bitmap>,
+)
+
+/** The widget's look, its colours, and the rows' pictures when the reader wants them. */
+private suspend fun postsWidgetDraw(context: Context, appWidgetId: Int): PostsWidgetDraw {
+    val content = SubshellWidgetData.posts(context, PostsWidgetSourceStore.read(context, appWidgetId))
+    val look = WidgetLookStore.read(context, appWidgetId)
+    val pictures = if (look.pictures && content is PostsWidgetContent.Shown) {
+        widgetPictures(context, content.rows.mapNotNull { row -> row.picture?.let { row.id to it } }.toMap())
+    } else {
+        emptyMap()
+    }
+    return PostsWidgetDraw(content, storedWidgetColours(context), look, pictures)
+}
 
 internal class PostsWidget : GlanceAppWidget() {
+    // WIDGETPICTURES01_A_NARROW_WIDGET_SHOWS_TEXT_ALONE_V1
+    override val sizeMode: SizeMode = SizeMode.Exact
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
         val firstRevision = SubshellWidgets.revision.value
-        val first = SubshellWidgetData.posts(context, PostsWidgetSourceStore.read(context, appWidgetId))
+        val first = postsWidgetDraw(context, appWidgetId)
         val actions = PostsWidgetActions(context)
         provideContent {
             // OFFLINEAUDIT01_A_RUNNING_WIDGET_READS_ITS_DATA_AGAIN_V1: the source is read again too.
-            val content = rememberWidgetData(first, firstRevision, SubshellWidgets.revision) {
-                SubshellWidgetData.posts(context, PostsWidgetSourceStore.read(context, appWidgetId))
+            // WIDGETTHEME01_THE_WIDGETS_WEAR_THE_READERS_COLOURS_V1: and the theme.
+            // WIDGETPICTURES01_A_WIDGET_HAS_ITS_OWN_SETUP_V1: and its look and pictures.
+            val draw = rememberWidgetData(first, firstRevision, SubshellWidgets.revision) {
+                postsWidgetDraw(context, appWidgetId)
             }
-            GlanceTheme {
-                PostsWidgetBody(content, actions)
+            SubshellWidgetTheme(draw.colours) {
+                PostsWidgetBody(draw.content, actions, draw.look, draw.pictures)
             }
         }
     }
@@ -224,25 +290,31 @@ internal fun InboxWidgetBody(
     content: InboxWidgetContent,
     nowEpochSeconds: Long,
     actions: InboxWidgetActions,
+    look: WidgetLook = WidgetLook(),
 ) {
     val context = LocalContext.current
+    val wide = LocalSize.current.width.value >= WIDGET_PICTURES_MIN_WIDTH_DP
     when (content) {
         InboxWidgetContent.SignedOut -> WidgetMessage(
+            look = look,
             title = context.getString(R.string.widget_inbox_title),
             message = context.getString(R.string.widget_inbox_signed_out),
             onClick = actionStartActivity(actions.openApp()),
         )
         InboxWidgetContent.Locked -> WidgetMessage(
+            look = look,
             title = context.getString(R.string.app_name),
             message = context.getString(R.string.widget_inbox_locked),
             onClick = actionStartActivity(actions.openApp()),
         )
         is InboxWidgetContent.NotStored -> WidgetMessage(
+            look = look,
             title = context.getString(R.string.widget_inbox_title),
             message = context.getString(R.string.widget_inbox_not_stored),
             onClick = actionStartActivity(actions.openInbox(content.accountStableId)),
         )
         is InboxWidgetContent.Shown -> WidgetFrame(
+            look = look,
             title = context.getString(R.string.widget_inbox_title),
             badge = content.unreadCount.takeIf { count -> count > 0 }?.let { count -> context.getString(R.string.widget_inbox_unread_count, count) },
             onHeaderClick = actionStartActivity(actions.openInbox(content.accountStableId)),
@@ -254,6 +326,8 @@ internal fun InboxWidgetBody(
                     items(content.rows, itemId = { row -> row.id.hashCode().toLong() }) { row ->
                         InboxWidgetRowView(
                             row = row,
+                            look = look,
+                            showIcon = wide,
                             age = widgetAge(row.createdEpochSeconds, nowEpochSeconds)?.let { age -> shortAgeText(age, context.resources) },
                             onClick = actionStartActivity(actions.openItem(content.accountStableId, row.id)),
                         )
@@ -268,25 +342,32 @@ internal fun InboxWidgetBody(
 internal fun PostsWidgetBody(
     content: PostsWidgetContent,
     actions: PostsWidgetActions,
+    look: WidgetLook = WidgetLook(),
+    pictures: Map<String, Bitmap> = emptyMap(),
 ) {
     val context = LocalContext.current
+    val wide = LocalSize.current.width.value >= WIDGET_PICTURES_MIN_WIDTH_DP
     when (content) {
         PostsWidgetContent.SignedOut -> WidgetMessage(
+            look = look,
             title = context.getString(R.string.widget_posts_title),
             message = context.getString(R.string.widget_posts_signed_out),
             onClick = actionStartActivity(actions.openApp()),
         )
         PostsWidgetContent.Locked -> WidgetMessage(
+            look = look,
             title = context.getString(R.string.app_name),
             message = context.getString(R.string.widget_posts_locked),
             onClick = actionStartActivity(actions.openApp()),
         )
         is PostsWidgetContent.NotStored -> WidgetMessage(
+            look = look,
             title = content.source.label(context),
             message = context.getString(R.string.widget_posts_not_stored, content.source.label(context)),
             onClick = actionStartActivity(actions.openSource(content.source)),
         )
         is PostsWidgetContent.Shown -> WidgetFrame(
+            look = look,
             title = content.source.label(context),
             badge = null,
             onHeaderClick = actionStartActivity(actions.openSource(content.source)),
@@ -303,6 +384,8 @@ internal fun PostsWidgetBody(
                     items(content.rows, itemId = { row -> row.id.hashCode().toLong() }) { row ->
                         PostsWidgetRowView(
                             row = row,
+                            look = look,
+                            picture = if (wide && look.pictures) pictures[row.id] else null,
                             showCommunity = content.source.community == null,
                             onClick = actionStartActivity(actions.openLink(row.link)),
                         )
@@ -315,6 +398,7 @@ internal fun PostsWidgetBody(
 
 @Composable
 private fun WidgetFrame(
+    look: WidgetLook,
     title: String,
     badge: String?,
     onHeaderClick: Action,
@@ -326,7 +410,7 @@ private fun WidgetFrame(
             .fillMaxSize()
             .appWidgetBackground()
             .cornerRadius(24.dp)
-            .background(GlanceTheme.colors.widgetBackground)
+            .background(look.frameColour())
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Row(
@@ -371,13 +455,13 @@ private fun WidgetFrame(
 }
 
 @Composable
-private fun WidgetMessage(title: String, message: String, onClick: Action) {
+private fun WidgetMessage(look: WidgetLook, title: String, message: String, onClick: Action) {
     Column(
         GlanceModifier
             .fillMaxSize()
             .appWidgetBackground()
             .cornerRadius(24.dp)
-            .background(GlanceTheme.colors.widgetBackground)
+            .background(look.frameColour())
             .padding(16.dp)
             .clickable(onClick),
     ) {
@@ -406,14 +490,14 @@ private fun WidgetHint(text: String) {
 }
 
 @Composable
-private fun InboxWidgetRowView(row: InboxWidgetRow, age: String?, onClick: Action) {
+private fun InboxWidgetRowView(row: InboxWidgetRow, look: WidgetLook, showIcon: Boolean, age: String?, onClick: Action) {
     val unreadPrefix = LocalContext.current.getString(R.string.widget_inbox_unread_prefix)
     val title = if (row.title == WIDGET_UNTITLED_MESSAGE) LocalContext.current.getString(R.string.widget_message) else row.title
     Column(GlanceModifier.fillMaxWidth().padding(bottom = 4.dp)) {
-        Column(
+        Row(
             GlanceModifier
                 .fillMaxWidth()
-                .background(GlanceTheme.colors.surface)
+                .background(look.rowColour())
                 .cornerRadius(16.dp)
                 .padding(horizontal = 12.dp, vertical = 8.dp)
                 .clickable(onClick)
@@ -424,57 +508,91 @@ private fun InboxWidgetRowView(row: InboxWidgetRow, age: String?, onClick: Actio
                     }
                 },
         ) {
-            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (row.unread) {
-                    Box(
-                        GlanceModifier
-                            .width(8.dp)
-                            .height(8.dp)
-                            .cornerRadius(4.dp)
-                            .background(GlanceTheme.colors.primary),
-                    ) {}
-                    Spacer(GlanceModifier.width(6.dp))
-                }
-                Text(
-                    text = row.sender,
-                    style = TextStyle(
-                        color = GlanceTheme.colors.onSurface,
-                        fontSize = 14.sp,
-                        fontWeight = if (row.unread) FontWeight.Bold else FontWeight.Medium,
-                    ),
-                    maxLines = 1,
-                    modifier = GlanceModifier.defaultWeight(),
-                )
-                if (age != null) {
-                    Text(
-                        text = age,
-                        style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp),
-                        maxLines = 1,
+            // WIDGETPICTURES01_AN_INBOX_ROW_SHOWS_ITS_KIND_V1: the Inbox screen's icon, in a tinted
+            // circle; the row's description already says what it is.
+            if (showIcon) {
+                Box(
+                    GlanceModifier
+                        .size(32.dp)
+                        .cornerRadius(16.dp)
+                        .background(GlanceTheme.colors.secondaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        provider = ImageProvider(inboxWidgetKindIcon(row.kind)),
+                        contentDescription = null,
+                        modifier = GlanceModifier.size(18.dp).semantics { testTag = WIDGET_KIND_ICON_TAG },
+                        colorFilter = ColorFilter.tint(GlanceTheme.colors.onSecondaryContainer),
                     )
                 }
+                Spacer(GlanceModifier.width(10.dp))
             }
-            Text(
-                text = title,
-                style = TextStyle(
-                    color = GlanceTheme.colors.onSurface,
-                    fontSize = 13.sp,
-                    fontWeight = if (row.unread) FontWeight.Medium else FontWeight.Normal,
-                ),
-                maxLines = 1,
-            )
-            if (row.preview.isNotBlank()) {
+            Column(GlanceModifier.defaultWeight()) {
+                Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    if (row.unread) {
+                        Box(
+                            GlanceModifier
+                                .width(8.dp)
+                                .height(8.dp)
+                                .cornerRadius(4.dp)
+                                .background(GlanceTheme.colors.primary),
+                        ) {}
+                        Spacer(GlanceModifier.width(6.dp))
+                    }
+                    Text(
+                        text = row.sender,
+                        style = TextStyle(
+                            color = GlanceTheme.colors.onSurface,
+                            fontSize = 14.sp,
+                            fontWeight = if (row.unread) FontWeight.Bold else FontWeight.Medium,
+                        ),
+                        maxLines = 1,
+                        modifier = GlanceModifier.defaultWeight(),
+                    )
+                    if (age != null) {
+                        Text(
+                            text = age,
+                            style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp),
+                            maxLines = 1,
+                        )
+                    }
+                }
                 Text(
-                    text = row.preview,
-                    style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 13.sp),
-                    maxLines = 2,
+                    text = title,
+                    style = TextStyle(
+                        color = GlanceTheme.colors.onSurface,
+                        fontSize = 13.sp,
+                        fontWeight = if (row.unread) FontWeight.Medium else FontWeight.Normal,
+                    ),
+                    maxLines = 1,
                 )
+                if (row.preview.isNotBlank()) {
+                    Text(
+                        text = row.preview,
+                        style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 13.sp),
+                        maxLines = 2,
+                    )
+                }
             }
         }
     }
 }
 
+internal const val WIDGET_PICTURE_TAG = "widget-picture"
+internal const val WIDGET_KIND_ICON_TAG = "widget-kind-icon"
+
+/** WIDGETPICTURES01_AN_INBOX_ROW_SHOWS_ITS_KIND_V1: as the Inbox screen's `kindIcon`. */
+internal fun inboxWidgetKindIcon(kind: ActivityKind): Int = when (kind) {
+    ActivityKind.REPLY, ActivityKind.POST_REPLY -> R.drawable.ic_widget_inbox_reply
+    ActivityKind.MENTION -> R.drawable.ic_widget_inbox_mention
+    ActivityKind.MESSAGE -> R.drawable.ic_widget_inbox_message
+    ActivityKind.MOD -> R.drawable.ic_widget_inbox_mod
+    ActivityKind.COMMUNITY_POSTS -> R.drawable.ic_widget_inbox_community_posts
+    ActivityKind.COMMUNITY_COMMENTS -> R.drawable.ic_widget_inbox_community_comments
+}
+
 @Composable
-private fun PostsWidgetRowView(row: PostsWidgetRow, showCommunity: Boolean, onClick: Action) {
+private fun PostsWidgetRowView(row: PostsWidgetRow, look: WidgetLook, picture: Bitmap?, showCommunity: Boolean, onClick: Action) {
     val resources = LocalContext.current.resources
     val meta = buildString {
         if (showCommunity) append(communityLabelIn(widgetLabelStyle(LocalContext.current), row.community, keepCase = true)).append(" · ")
@@ -483,29 +601,60 @@ private fun PostsWidgetRowView(row: PostsWidgetRow, showCommunity: Boolean, onCl
         append(resources.getQuantityString(R.plurals.comments_compact, row.comments, widgetCount(row.comments)))
     }
     Column(GlanceModifier.fillMaxWidth().padding(bottom = 4.dp)) {
-        Column(
+        Row(
             GlanceModifier
                 .fillMaxWidth()
-                .background(GlanceTheme.colors.surface)
+                .background(look.rowColour())
                 .cornerRadius(16.dp)
                 .padding(horizontal = 12.dp, vertical = 8.dp)
                 .clickable(onClick),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = row.title,
-                style = TextStyle(
-                    color = GlanceTheme.colors.onSurface,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                ),
-                maxLines = 3,
-            )
-            Spacer(GlanceModifier.height(2.dp))
-            Text(
-                text = meta,
-                style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp),
-                maxLines = 2,
-            )
+            Column(GlanceModifier.defaultWeight()) {
+                Text(
+                    text = row.title,
+                    style = TextStyle(
+                        color = GlanceTheme.colors.onSurface,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    maxLines = 3,
+                )
+                Spacer(GlanceModifier.height(2.dp))
+                Text(
+                    text = meta,
+                    style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp),
+                    maxLines = 2,
+                )
+            }
+            // WIDGETPICTURES01_A_POST_ROW_SHOWS_ITS_PICTURE_V1: beside the text, as a feed's compact
+            // card; the title already names the post, so the picture is not read out.
+            if (picture != null) {
+                Spacer(GlanceModifier.width(10.dp))
+                Image(
+                    provider = ImageProvider(picture),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = GlanceModifier.size(WIDGET_PICTURE_DP.dp).cornerRadius(12.dp).semantics { testTag = WIDGET_PICTURE_TAG },
+                )
+            }
         }
     }
+}
+
+/**
+ * WIDGETPICTURES01_A_WIDGET_HAS_ITS_OWN_SETUP_V1: Theme is Google's widget background (the
+ * secondary container, rows on the surface); Neutral is the plain background with rows a step
+ * above it.
+ */
+@Composable
+private fun WidgetLook.frameColour(): ColorProvider = when (background) {
+    WidgetBackground.THEME -> GlanceTheme.colors.widgetBackground
+    WidgetBackground.NEUTRAL -> GlanceTheme.colors.background
+}
+
+@Composable
+private fun WidgetLook.rowColour(): ColorProvider = when (background) {
+    WidgetBackground.THEME -> GlanceTheme.colors.surface
+    WidgetBackground.NEUTRAL -> GlanceTheme.colors.surfaceVariant
 }

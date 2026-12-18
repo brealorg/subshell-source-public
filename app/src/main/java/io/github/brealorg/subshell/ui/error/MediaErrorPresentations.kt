@@ -88,6 +88,8 @@ internal fun videoPlaybackFailureDetails(errorCode: Int?): FailureDetails {
 }
 
 private fun videoPlaybackCodeLabel(errorCode: Int): String = when (errorCode) {
+    // DIAGDETAIL01: an unexpected exception inside the player (read with the exception and its place).
+    1004 -> "Failed runtime check"
     1002 -> "Behind live window"
     1003 -> "Playback timeout"
     2001 -> "Network connection failed"
@@ -124,7 +126,12 @@ internal fun videoPlaybackErrorPresentation(
     // LOWUI4_VIDEO_FAILURE_KEEPS_ITS_DETAILS_V1 (OCB-169): the diagnostics get
     // the media code and HTTP status; the visible text stays the copy above.
     val details = videoPlaybackFailureDetails(failure?.finalSource?.media3ErrorCode ?: state.errorCode)
-        .copy(httpStatusCode = failure?.finalSource?.httpStatusCode)
+        .copy(
+            httpStatusCode = failure?.finalSource?.httpStatusCode,
+            // DIAGDETAIL01_A_FAILURE_SAYS_WHERE_IT_HAPPENED_V1
+            exceptionClass = failure?.finalSource?.exceptionClass,
+            diagnosticDetail = failure?.finalSource?.diagnosticDetail,
+        )
     return ErrorPresentation(
         kind = ErrorPresentationKind.DEGRADED,
         title = copy.title,

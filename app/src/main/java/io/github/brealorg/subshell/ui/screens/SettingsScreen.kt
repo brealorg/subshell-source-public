@@ -254,7 +254,10 @@ internal fun SettingsScreen(
     val navigationPreviewContext = when (expandedSwipeActionsTarget) {
         SwipeActionSettingsTarget.POSTS -> NavigationPreviewContext.POST_SWIPE
         SwipeActionSettingsTarget.COMMENTS -> NavigationPreviewContext.COMMENT_SWIPE
-        null -> navigationPreviewBaseContext
+        // INBOXSWIPE01: the preview has no Inbox; it keeps what it showed.
+        SwipeActionSettingsTarget.INBOX,
+        null,
+        -> navigationPreviewBaseContext
     }
     val destination = remember(destinationName) { SettingsDestination.fromName(destinationName) }
     val returnDestination = remember(returnDestinationName) {
@@ -1599,7 +1602,8 @@ internal fun SettingsScreen(
                         SettingsDestinationRow(
                             icon = settingsDestinationIcon(target),
                             title = stringResource(target.titleRes),
-                            description = target.descriptionRes?.let { stringResource(it) } ?: "",
+                            description = settingsDestinationStatus(target)
+                                ?: target.descriptionRes?.let { stringResource(it) } ?: "",
                             selected = paneRole == SettingsPaneRole.LIST &&
                                 selectedDestinationName == target.name,
                             onClick = {
@@ -2365,7 +2369,9 @@ internal fun SettingsScreen(
                     searchResult.isItemVisible("post-swipe-left") ||
                     searchResult.isItemVisible("post-swipe-right") ||
                     searchResult.isItemVisible("comment-swipe-left") ||
-                    searchResult.isItemVisible("comment-swipe-right")
+                    searchResult.isItemVisible("comment-swipe-right") ||
+                    searchResult.isItemVisible("inbox-swipe-left") ||
+                    searchResult.isItemVisible("inbox-swipe-right")
                 ) {
                     item("swipe-actions-summary") {
                         SwipeActionsSettingsSummary(
@@ -2383,6 +2389,10 @@ internal fun SettingsScreen(
                             onPostRightActionChange = state::updatePostSwipeRightAction,
                             onCommentLeftActionChange = state::updateCommentSwipeLeftAction,
                             onCommentRightActionChange = state::updateCommentSwipeRightAction,
+                            inboxLeftAction = state.inboxSwipeLeftAction,
+                            inboxRightAction = state.inboxSwipeRightAction,
+                            onInboxLeftActionChange = state::updateInboxSwipeLeftAction,
+                            onInboxRightActionChange = state::updateInboxSwipeRightAction,
                         )
                     }
                 }
@@ -3583,6 +3593,23 @@ internal fun SettingsScreen(
                 }
             }
         }
+    }
+}
+
+/**
+ * DIAGDETAIL02_ALWAYS_ON_IS_NEVER_FORGOTTEN_V1: while the detailed log is on, the Diagnostics row
+ * says so in place of its description, so a log left always on is seen every time Settings opens.
+ */
+@Composable
+private fun settingsDestinationStatus(destination: SettingsDestination): String? {
+    if (destination != SettingsDestination.DIAGNOSTICS) return null
+    val state = io.github.brealorg.subshell.data.diagnostics.DetailedDiagnostics.lastKnownState
+    return when (state.mode) {
+        io.github.brealorg.subshell.data.diagnostics.DetailedLogMode.OFF -> null
+        io.github.brealorg.subshell.data.diagnostics.DetailedLogMode.DAY ->
+            if ((state.untilEpochMs ?: 0L) <= System.currentTimeMillis()) return null else stringResource(R.string.diag_detailed_settings_until, detailedLogTime(state.untilEpochMs))
+        io.github.brealorg.subshell.data.diagnostics.DetailedLogMode.ALWAYS ->
+            stringResource(R.string.diag_detailed_settings_always)
     }
 }
 

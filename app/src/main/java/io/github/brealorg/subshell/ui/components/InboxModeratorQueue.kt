@@ -62,20 +62,25 @@ internal fun InboxModeratorQueueItemCard(
     item: RedditModeratorQueueItem,
     actionUiState: RedditModeratorActionUiState,
     onOpen: () -> Unit,
+    // INBOXSWIPE01: the swipe surface takes the outer padding and moves the card.
+    modifier: Modifier = Modifier,
     // ISSUE301_QUEUE_CARD_SHOWS_WHY_AND_WHAT_V1
     thumbnail: (@Composable (Modifier) -> Unit)? = null,
     authorTag: io.github.brealorg.subshell.ui.UserTag? = null,
+    // INBOXSWIPE01_A_QUEUE_ITEM_CAN_BE_MARKED_READ_V1: not marked read on this phone (as Modmail's rows).
+    unread: Boolean = false,
 ) {
     val itemInProgress = actionUiState.inProgressFor(item.fullname)
     Surface(
-        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = if (unread) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column {
             ModeratorQueueItemSummary(
                 item = item,
                 inProgress = itemInProgress,
+                unread = unread,
                 modifier = Modifier.clickable(enabled = !itemInProgress, onClick = onOpen),
                 thumbnail = thumbnail,
                 authorTag = authorTag,

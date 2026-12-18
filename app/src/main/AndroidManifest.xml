@@ -255,6 +255,17 @@
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
         </activity>
+        <!-- WIDGETPICTURES01_THE_INBOX_WIDGET_HAS_A_SETUP_V1: started by the launcher (Android 12+);
+             acts only on this app's own Inbox widgets. -->
+        <activity
+            android:name=".widget.InboxWidgetConfigureActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
         <!-- UPDATE01A1A_PACKAGE_REPLACED_INSTALL_MARKER_V1 -->
         <receiver
             android:name=".update.UpdatePackageReplacedReceiver"

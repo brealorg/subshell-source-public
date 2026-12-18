@@ -20,6 +20,10 @@ data class ModmailEntryPoints(
         { _, _, _, _, _ -> },
     val onSetRedditModmailArchived: (String, String, Boolean) -> Unit = { _, _, _ -> },
     val onSetRedditModmailUnread: (String, String, Boolean) -> Unit = { _, _, _ -> },
+    // INBOXSWIPE01: from the list, without opening the conversation.
+    val onRefreshRedditModmailUnreadCounts: (String) -> Unit = {},
+    val onSetRedditModmailReadFromList: (String, List<String>, Boolean) -> Unit = { _, _, _ -> },
+    val onSetRedditModmailArchivedFromList: (String, String, Boolean) -> Unit = { _, _, _ -> },
     val onVerifyRedditModmailReadState: (String, String) -> Unit = { _, _ -> },
     val onApplyRedditModmailTriage: (String, String, RedditModmailTriageAction) -> Unit =
         { _, _, _ -> },

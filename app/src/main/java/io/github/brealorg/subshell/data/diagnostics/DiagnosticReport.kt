@@ -36,6 +36,10 @@ internal data class DiagnosticReportEnvironment(
     // DIAGNOISE01_A_PREVIEW_ANDROID_SAYS_SO_V1: a preview (Android 18 Beta 1 reports
     // release 17, API 37) is named by its codename; "REL" on a released Android.
     val androidCodename: String = "REL",
+    // DIAGDETAIL01_THE_ANDROID_BUILD_IS_NAMED_V1: Android's public build ID and security patch
+    // level, so a report from a beta says which beta.
+    val androidBuildId: String = "",
+    val androidSecurityPatch: String = "",
 )
 
 internal data class StagedDiagnosticReport(
@@ -85,6 +89,8 @@ internal fun diagnosticReportEnvironment(context: Context): DiagnosticReportEnvi
         androidApi = Build.VERSION.SDK_INT,
         androidRelease = safeEnvironmentText(Build.VERSION.RELEASE.orEmpty()),
         androidCodename = safeEnvironmentText(Build.VERSION.CODENAME.orEmpty()).ifBlank { "REL" },
+        androidBuildId = safeEnvironmentText(Build.ID.orEmpty()),
+        androidSecurityPatch = safeEnvironmentText(Build.VERSION.SECURITY_PATCH.orEmpty()),
         deviceManufacturer = safeEnvironmentText(Build.MANUFACTURER.orEmpty()),
         deviceModel = safeEnvironmentText(Build.MODEL.orEmpty()),
         screenWidthDp = configuration.screenWidthDp.coerceAtLeast(0),
@@ -109,6 +115,11 @@ internal fun buildDiagnosticReport(
     rateLimit: RedditRateLimitSnapshot? = null,
     // REDDITCHECK01: null (never checked) leaves the [reddit_access_check] section out.
     redditAccessCheck: RedditAccessCheckRecord? = null,
+    // DIAGDETAIL01_MEDIA_COUNTS_GIVE_THE_FAILURE_RATE_V1: null leaves [media_counts] out.
+    mediaCounts: List<MediaOutcomeDay>? = null,
+    // DIAGDETAIL01_THE_REPORT_SAYS_A_DETAILED_LOG_EXISTS_V1: the mode and how many entries; the
+    // entries themselves are never part of this report.
+    detailedLog: DetailedLogStatus? = null,
 ): String = buildString {
     appendLine("subshell diagnostic report")
     appendLine("schema=DIAG01A1_V1")
@@ -122,6 +133,8 @@ internal fun buildDiagnosticReport(
     appendLine("android_api=${environment.androidApi}")
     appendLine("android_release=${environment.androidRelease}")
     if (environment.androidCodename != "REL") appendLine("android_preview=${environment.androidCodename}")
+    if (environment.androidBuildId.isNotBlank()) appendLine("android_build=${environment.androidBuildId}")
+    if (environment.androidSecurityPatch.isNotBlank()) appendLine("security_patch=${environment.androidSecurityPatch}")
     appendLine("device=${environment.deviceManufacturer} ${environment.deviceModel}".trim())
     appendLine("screen_width_dp=${environment.screenWidthDp}")
     appendLine("screen_height_dp=${environment.screenHeightDp}")
@@ -145,10 +158,15 @@ internal fun buildDiagnosticReport(
     // CRASH01_CRASHES_ARE_RECORDED_LOCALLY_V1
     appendLine("exception_messages=not_collected")
     appendLine("crash_details=exception_classes_and_code_locations_only")
+    detailedLog?.let { status ->
+        appendLine("detailed_log=${status.mode.token}")
+        appendLine("detailed_log_entries=${status.entries} (never in this report; shared separately)")
+    }
     appendNotificationDiagnostics(notifications, inboxStatus)
     appendRedditRefusals(oauthClientMode, redditRefusals)
     appendRedditReads(redditReads, rateLimit)
     appendRedditAccessCheck(redditAccessCheck)
+    appendMediaCounts(mediaCounts, generatedAtEpochMs)
     appendLine()
     appendLine("[crashes]")
     crashes.forEach { crash ->
@@ -189,6 +207,8 @@ internal fun buildDiagnosticReport(
 
 private fun diagnosticEventLine(event: DiagnosticEvent): String = buildString {
     append(formatUtcTimestamp(event.timestampEpochMs))
+    // DIAGDETAIL01_EACH_EVENT_SAYS_ITS_VERSION_V1
+    event.appVersionCode?.let { append(" version=$it") }
     append(" level=${event.level.name.lowercase(Locale.ROOT)}")
     append(" subsystem=${event.subsystem.name.lowercase(Locale.ROOT)}")
     append(" operation=${event.operation.name.lowercase(Locale.ROOT)}")
@@ -201,6 +221,8 @@ private fun diagnosticEventLine(event: DiagnosticEvent): String = buildString {
     event.frames?.let { append(" frames=$it") }
     event.jankFrames?.let { append(" jank_frames=$it") }
     event.worstFrameMs?.let { append(" worst_frame_ms=$it") }
+    event.worstFrameScreen?.let { append(" worst_frame_screen=$it") }
+    event.worstFrameAtStart?.let { append(" worst_frame_at_start=$it") }
     event.popularCommunities?.let { append(" popular_communities=$it") }
     event.searchedCommunities?.let { append(" searched_communities=$it") }
     event.accountOver18?.let { append(" account_over_18=$it") }
@@ -214,6 +236,11 @@ private fun diagnosticEventLine(event: DiagnosticEvent): String = buildString {
         failure.jsonPath?.let { append(" json_path=$it") }
         failure.localKind?.let { append(" local=$it") }
         failure.exceptionClass?.let { append(" exception=$it") }
+        failure.codeLocation?.let { append(" at=$it") }
+        failure.mediaErrorType?.let { append(" media_error_type=$it") }
+        failure.mediaDecoder?.let { append(" decoder=$it") }
+        failure.mediaMime?.let { append(" mime=$it") }
+        failure.mediaHost?.let { append(" media_host=$it") }
         failure.providerCode?.let { append(" provider_code=${reportToken(it)}") }
         failure.mediaCode?.let { append(" media_code=${reportToken(it)}") }
         failure.networkValidated?.let { append(" network_validated=$it") }
@@ -226,6 +253,8 @@ internal fun stageDiagnosticReport(
     context: Context,
     reportText: String,
     generatedAtEpochMs: Long = System.currentTimeMillis(),
+    // DIAGDETAIL02: the detailed log is staged the same way under its own name.
+    namePrefix: String = "subshell-diagnostic",
 ): StagedDiagnosticReport = synchronized(DiagnosticReportStaging) {
     val directory = File(context.applicationContext.cacheDir, DIAGNOSTIC_REPORT_DIRECTORY)
     if (!directory.exists() && !directory.mkdirs()) {
@@ -261,7 +290,7 @@ internal fun stageDiagnosticReport(
     if (!folder.mkdirs()) throw IllegalStateException("Unable to create diagnostic report directory")
     val file = File(
         folder,
-        "subshell-diagnostic-${formatFileTimestamp(generatedAtEpochMs)}.txt",
+        "$namePrefix-${formatFileTimestamp(generatedAtEpochMs)}.txt",
     )
     FileOutputStream(file).use { output ->
         output.write(reportText.toByteArray(Charsets.UTF_8))
@@ -302,17 +331,18 @@ internal fun copyDiagnosticReport(
 internal fun shareDiagnosticReport(
     context: Context,
     report: StagedDiagnosticReport,
+    subject: String = "subshell diagnostic report",
 ): Boolean {
     val uri = diagnosticReportUri(context, report) ?: return false
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
-        putExtra(Intent.EXTRA_SUBJECT, "subshell diagnostic report")
+        putExtra(Intent.EXTRA_SUBJECT, subject)
         putExtra(Intent.EXTRA_STREAM, uri)
-        clipData = ClipData.newUri(context.contentResolver, "subshell diagnostic report", uri)
+        clipData = ClipData.newUri(context.contentResolver, subject, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     return runCatching {
-        context.startActivity(Intent.createChooser(send, "Share diagnostic report"))
+        context.startActivity(Intent.createChooser(send, subject))
         true
     }.getOrDefault(false)
 }
@@ -468,7 +498,7 @@ private fun formatFileTimestamp(epochMs: Long): String =
         timeZone = TimeZone.getTimeZone("UTC")
     }.format(Date(epochMs.coerceAtLeast(0L)))
 
-private const val DIAGNOSTIC_REPORT_DIRECTORY = "diagnostics_reports"
+internal const val DIAGNOSTIC_REPORT_DIRECTORY = "diagnostics_reports"
 internal const val DIAGNOSTIC_REPORT_EVENT_WINDOW_DAYS = 14
 internal const val DIAGNOSTIC_REPORT_EVENT_WINDOW_MS = DIAGNOSTIC_REPORT_EVENT_WINDOW_DAYS * 24L * 60L * 60L * 1000L
 // GitHub refuses an issue body over 65 536 characters; the form's other fields need some room.
@@ -482,3 +512,23 @@ private const val MAX_ENVIRONMENT_TEXT_LENGTH = 96
 private val GITHUB_OWNER_PATTERN = Regex("[A-Za-z0-9-]{1,100}")
 private val GITHUB_REPOSITORY_PATTERN = Regex("[A-Za-z0-9._-]{1,100}")
 private val SUPPORT_EMAIL_PATTERN = Regex("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")
+
+/** DIAGDETAIL01_MEDIA_COUNTS_GIVE_THE_FAILURE_RATE_V1: one line a day, counts only. */
+private fun StringBuilder.appendMediaCounts(days: List<MediaOutcomeDay>?, generatedAtEpochMs: Long) {
+    days ?: return
+    val firstDay = utcDay(generatedAtEpochMs - DIAGNOSTIC_REPORT_EVENT_WINDOW_MS)
+    appendLine()
+    appendLine("[media_counts]")
+    val shown = days.filter { it.day >= firstDay }.sortedBy { it.day }
+    if (shown.isEmpty()) {
+        appendLine("days=none")
+        return
+    }
+    shown.forEach { day ->
+        appendLine(
+            "${day.day} video_started=${day.videoStarted} video_failed=${day.videoFailed} " +
+                "image_loaded=${day.imageLoaded} image_failed=${day.imageFailed} " +
+                "gif_loaded=${day.gifLoaded} gif_failed=${day.gifFailed}",
+        )
+    }
+}

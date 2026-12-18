@@ -2,6 +2,21 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "versionCode": 274,
+      "versionName": "1.0.15",
+      "date": "2026-12-18",
+      "headline": "Subshell 1.0.15: widgets with pictures and your theme, swipe in the Inbox, and better tools for moderators",
+      "highlights": [
+        "The Inbox and Posts widgets wear your theme colours, a Posts row shows its picture, and each widget has its own setup for pictures and background (Android 12+).",
+        "Inbox rows swipe like posts: left marks read, right dismisses or archives (Settings › Swipe actions › Inbox). The mod queue and Modmail can be marked read at once.",
+        "Removal reasons fill in their placeholders, such as {{author}} and the post's title, and saved responses now work in Modmail replies and ban messages too.",
+        "Diagnostics say what failed, where and in which version. An optional detailed log (off by default) stays sealed on the phone and is shared only if you choose.",
+        "Fixes: the Mod badges showed 0 until the Mod tab was opened; they now count the queue and Modmail from the start."
+      ],
+      "notes": [],
+      "releaseUrl": "https://github.com/brealorg/subshell/releases/tag/v1.0.15"
+    },
+    {
       "versionCode": 273,
       "versionName": "1.0.14",
       "date": "2026-12-14",

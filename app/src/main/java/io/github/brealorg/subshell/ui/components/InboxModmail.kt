@@ -117,14 +117,15 @@ import androidx.compose.ui.semantics.role
 @Composable
 fun InboxModmailConversationRow(
     conversation: RedditModmailConversation,
+    onOpen: () -> Unit,
+    // INBOXSWIPE01: the swipe surface takes the outer padding and moves the row.
+    modifier: Modifier = Modifier,
     communityIconUri: String? = null,
     selected: Boolean = false,
-    onOpen: () -> Unit,
 ) {
     Surface(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 4.dp)
             // STEP3_MODMAIL_ROW_SAYS_IT_IS_SELECTED_V1 (owner-approved): the
             // open conversation is announced as selected, not only coloured.
             .semantics { this.selected = selected },
@@ -1180,6 +1181,30 @@ fun InboxModmailComposer(
                 )
             }
 
+            // SAVEDRESPONSES01_EVERY_MODERATOR_MESSAGE_HAS_SAVED_RESPONSES_V1: a
+            // reply takes a saved response, its placeholders filled.
+            LocalSavedResponses.current?.let { responses ->
+                SavedResponseControls(
+                    savedResponses = responses,
+                    currentText = body.text.toString(),
+                    enabled = !sendInProgress,
+                    onUse = { text ->
+                        val filled = fillRemovalPlaceholders(
+                            text,
+                            RemovalPlaceholderValues(
+                                author = placeholderAuthor(conversation.participantName),
+                                community = conversation.communityName,
+                            ),
+                        ).take(MODMAIL_REPLY_MAX_CHARS)
+                        body.edit {
+                            replace(0, length, filled)
+                            selection = TextRange(filled.length)
+                        }
+                    },
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+            }
+
             CompactReplyComposer(
                 state = body,
                 media = null,
@@ -1216,7 +1241,7 @@ fun InboxModmailComposer(
                     stringResource(R.string.comp_modmail_reply_in, conversation.communityName)
                 },
                 interactionActionsAtStart = true,
-                maxCharacters = 10_000,
+                maxCharacters = MODMAIL_REPLY_MAX_CHARS,
                 sendContentDescription = when {
                     sendInProgress && mode == InboxModmailComposeMode.INTERNAL_NOTE ->
                         stringResource(R.string.all_adding_internal_note)
@@ -1261,3 +1286,5 @@ internal fun modmailRelativeAgeLabel(
         else -> "${seconds / 604_800L}w"
     }
 }
+
+private const val MODMAIL_REPLY_MAX_CHARS = 10_000

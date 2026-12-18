@@ -106,6 +106,8 @@ import io.github.brealorg.subshell.inbox.canonicalInboxTarget
 import io.github.brealorg.subshell.inbox.hiddenByActivityLifecycle
 import io.github.brealorg.subshell.inbox.isCommunityActivity
 import io.github.brealorg.subshell.inbox.inboxActivitySection
+import io.github.brealorg.subshell.inbox.readMark
+import io.github.brealorg.subshell.inbox.unreadQueueItems
 import io.github.brealorg.subshell.model.ActivityKind
 import io.github.brealorg.subshell.model.InboxItem
 import io.github.brealorg.subshell.model.Post
@@ -212,6 +214,9 @@ fun InboxScreen(
         { _, _, _, _, _ -> },
     onSetRedditModmailArchived: (String, String, Boolean) -> Unit = { _, _, _ -> },
     onSetRedditModmailUnread: (String, String, Boolean) -> Unit = { _, _, _ -> },
+    // INBOXSWIPE01: a Modmail row marked or archived from the list.
+    onSetRedditModmailReadFromList: (String, List<String>, Boolean) -> Unit = { _, _, _ -> },
+    onSetRedditModmailArchivedFromList: (String, String, Boolean) -> Unit = { _, _, _ -> },
     onVerifyRedditModmailReadState: (String, String) -> Unit = { _, _ -> },
     onApplyRedditModmailTriage: (String, String, RedditModmailTriageAction) -> Unit =
         { _, _, _ -> },
@@ -482,6 +487,9 @@ fun InboxScreen(
     } else {
         emptyList()
     }
+    // INBOXSWIPE01_THE_QUEUE_COUNTS_WHAT_IS_NOT_MARKED_READ_V1
+    val modQueueReadMarks = rememberModQueueReadMarks()
+    val modQueueUnread = rememberModQueueUnread(accountStableId, authenticated, redditModerationState)
     val moderationQueueLoading = selectedTab == InboxPrimaryTab.MOD &&
         (!aggregateQueueMatches || redditModerationState.queueLoading)
     val moderationQueueFailure = redditModerationState.queueFailureKind
@@ -668,11 +676,22 @@ fun InboxScreen(
         clearActivitySelection()
     }
 
+    // INBOXSWIPE01_A_DISMISSED_ROW_LEAVES_NO_COUNT_BEHIND_V1: a dismissed row is no longer shown,
+    // but an unread one stayed in the Inbox badge with no row left to read it from; it is marked
+    // read as it goes (Undo brings the row back, read).
+    fun dismissActivityItem(item: InboxItem) {
+        markInboxItemsRead(listOf(item))
+        state.dismissInboxActivityItems(accountStableId, setOf(item.id))
+        undoDismissedIdList = ArrayList(listOf(item.id))
+        showUndoClear = false
+    }
+
     fun dismissSelectedActivity() {
         if (selectedActivityItems.isEmpty()) {
             clearActivitySelection()
             return
         }
+        markInboxItemsRead(selectedActivityItems)
         val allCurrentActivityIds = visibleActivity.map(InboxItem::id).toSet()
         if (
             allCurrentActivityIds.isNotEmpty() &&
@@ -1106,8 +1125,10 @@ fun InboxScreen(
                     } else {
                         0
                     }
+                    // INBOXSWIPE01_THE_QUEUE_COUNTS_WHAT_IS_NOT_MARKED_READ_V1: the queue's items
+                    // not marked read (all of them counted before, and only once the tab was open).
                     val moderationAttentionCount = (
-                        moderationItems.size.toLong() +
+                        modQueueUnread.count.toLong() +
                             liveModmailUnreadCount.toLong()
                         )
                         .coerceAtMost(Int.MAX_VALUE.toLong())
@@ -1135,6 +1156,7 @@ fun InboxScreen(
                         Column {
                             InboxWorkspaceModerationNavigation(
                                 selectedSection = selectedModSection,
+                                queueUnreadCount = modQueueUnread.count,
                                 modmailUnreadCount = liveModmailUnreadCount,
                                 onSelect = { section ->
                                     selectedModSectionName = section.name
@@ -1183,6 +1205,28 @@ fun InboxScreen(
                                                 stringResource(R.string.all_enable_modmail)
                                             },
                                         )
+                                    }
+                                }
+                                // INBOXSWIPE01_THE_QUEUE_AND_MODMAIL_CAN_BE_MARKED_READ_AT_ONCE_V1
+                                if (selectedModSection == InboxModSection.QUEUE && modQueueUnread.count > 0) {
+                                    IconButton(
+                                        onClick = {
+                                            modQueueReadMarks.setRead(accountStableId, modQueueUnread.unread + unreadQueueItems(moderationItems, modQueueUnread.marks), true)
+                                        },
+                                    ) {
+                                        Icon(Symbols.DoneAll, contentDescription = stringResource(R.string.inbox_mark_whole_queue_read))
+                                    }
+                                }
+                                val modmailUnreadIds = modmailConversations.filter { it.unread }.map { it.id }
+                                if (
+                                    selectedModSection == InboxModSection.MODMAIL &&
+                                    modmailUnreadIds.isNotEmpty() &&
+                                    !modmailAuthorizationRequired
+                                ) {
+                                    IconButton(
+                                        onClick = { onSetRedditModmailReadFromList(accountStableId, modmailUnreadIds, false) },
+                                    ) {
+                                        Icon(Symbols.DoneAll, contentDescription = stringResource(R.string.inbox_mark_all_modmail_read))
                                     }
                                 }
                                 IconButton(
@@ -1332,8 +1376,28 @@ fun InboxScreen(
                             items(sectionItems, key = InboxItem::id) { item ->
                                 val read = !item.unread || item.id in locallySeenIds
                                 val communityGroup = communityGroupsById[item.id]
+                                // INBOXSWIPE01_AN_INBOX_ROW_IS_SWIPED_AS_A_POST_IS_V1: Reddit's inbox has
+                                // no "unread" here, so a read row offers only Dismiss.
+                                val readChoice = if (read) {
+                                    null
+                                } else {
+                                    InboxSwipeChoice(UiText.Resource(R.string.all_mark_read), Symbols.DoneAll) {
+                                        markInboxItemsRead(listOf(item))
+                                    }
+                                }
+                                val dismissChoice = InboxSwipeChoice(
+                                    UiText.Resource(R.string.inbox_swipe_dismiss),
+                                    Symbols.VisibilityOff,
+                                ) { dismissActivityItem(item) }
                                 if (communityGroup != null) {
                                     OpeningTargetOverlay(opening = item.id in openingTargetKeys) {
+                                        InboxSwipeSurface(
+                                            state = state,
+                                            read = readChoice,
+                                            setAside = dismissChoice,
+                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                                            enabled = !selectionMode,
+                                        ) { swipeModifier ->
                                         CommunityActivityRow(
                                             state = state,
                                             group = communityGroup,
@@ -1344,12 +1408,22 @@ fun InboxScreen(
                                             onToggleSelected = { toggleActivitySelection(item.id) },
                                             onOpen = { openItem(item) },
                                             onLongPress = { if (activitySelectionEnabled) selectedActivityIds = selectedActivityIds + item.id },
+                                            modifier = swipeModifier,
                                         )
+                                        }
                                     }
                                     return@items
                                 }
                                 OpeningTargetOverlay(opening = item.id in openingTargetKeys) {
+                                  InboxSwipeSurface(
+                                    state = state,
+                                    read = readChoice,
+                                    setAside = dismissChoice,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                                    enabled = !selectionMode,
+                                  ) { swipeModifier ->
                                     ActivityRow(
+                                        modifier = swipeModifier,
                                         state = state,
                                         item = item,
                                         read = read,
@@ -1366,6 +1440,7 @@ fun InboxScreen(
                                             }
                                         },
                                     )
+                                  }
                                 }
                             }
                         }
@@ -1392,12 +1467,28 @@ fun InboxScreen(
                                 )
                             }
                             items(sectionItems, key = InboxItem::id) { item ->
-                                InboxMessageRow(
+                                val read = !item.unread || item.id in locallySeenIds
+                                // INBOXSWIPE01: a message can be marked read; it is never dismissed.
+                                InboxSwipeSurface(
                                     state = state,
-                                    item = item,
-                                    read = !item.unread || item.id in locallySeenIds,
-                                    onOpen = { openItem(item) },
-                                )
+                                    read = if (read) {
+                                        null
+                                    } else {
+                                        InboxSwipeChoice(UiText.Resource(R.string.all_mark_read), Symbols.DoneAll) {
+                                            markInboxItemsRead(listOf(item))
+                                        }
+                                    },
+                                    setAside = null,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                                ) { swipeModifier ->
+                                    InboxMessageRow(
+                                        state = state,
+                                        item = item,
+                                        read = read,
+                                        onOpen = { openItem(item) },
+                                        modifier = swipeModifier,
+                                    )
+                                }
                             }
                         }
                     }
@@ -1456,16 +1547,32 @@ fun InboxScreen(
                             items = moderationItems,
                             key = RedditModeratorQueueItem::fullname,
                         ) { item ->
+                            // INBOXSWIPE01_A_QUEUE_ITEM_CAN_BE_MARKED_READ_V1: read or unread on this
+                            // phone only; Approve and Remove stay buttons (a stray swipe is not a
+                            // moderator action).
+                            val itemUnread = item.readMark() !in modQueueUnread.marks
                             OpeningTargetOverlay(opening = item.fullname in openingTargetKeys) {
-                                InboxModeratorQueueItemCard(
-                                    item = item,
-                                    actionUiState = moderationActionState,
-                                    onOpen = { openModeratorItem(item) },
-                                    authorTag = state.userTagFor(item.author),
-                                    thumbnail = { thumbnailModifier ->
-                                        ModeratorQueueItemThumbnail(item, state, thumbnailModifier)
-                                    },
-                                )
+                                InboxSwipeSurface(
+                                    state = state,
+                                    read = InboxSwipeChoice(
+                                        UiText.Resource(if (itemUnread) R.string.all_mark_read else R.string.all_mark_unread),
+                                        if (itemUnread) Symbols.DoneAll else Symbols.MarkEmailUnread,
+                                    ) { modQueueReadMarks.setRead(accountStableId, listOf(item), itemUnread) },
+                                    setAside = null,
+                                    modifier = Modifier.padding(bottom = 8.dp),
+                                ) { swipeModifier ->
+                                    InboxModeratorQueueItemCard(
+                                        item = item,
+                                        actionUiState = moderationActionState,
+                                        onOpen = { openModeratorItem(item) },
+                                        authorTag = state.userTagFor(item.author),
+                                        thumbnail = { thumbnailModifier ->
+                                            ModeratorQueueItemThumbnail(item, state, thumbnailModifier)
+                                        },
+                                        unread = itemUnread,
+                                        modifier = swipeModifier,
+                                    )
+                                }
                             }
                         }
 
@@ -1572,21 +1679,42 @@ fun InboxScreen(
                                     items = modmailConversations,
                                     key = { conversation -> conversation.id },
                                 ) { conversation ->
-                                    InboxModmailConversationRow(
-                                        conversation = conversation,
-                                        communityIconUri = state
-                                            .communityIdentityFor(conversation.communityName)
-                                            .iconImageUri,
-                                        selected = modmailStateMatches &&
-                                            redditModmailState.selectedConversationId ==
-                                            conversation.id,
-                                        onOpen = {
-                                            onOpenRedditModmailConversation(
-                                                accountStableId,
-                                                conversation.id,
-                                            )
+                                    // INBOXSWIPE01_A_MODMAIL_ROW_IS_MARKED_FROM_THE_LIST_V1 and
+                                    // _IS_ARCHIVED_FROM_THE_LIST_V1: Reddit's own read and archive.
+                                    val archivedList = redditModmailState.listMode == RedditModmailListMode.ARCHIVED
+                                    InboxSwipeSurface(
+                                        state = state,
+                                        read = InboxSwipeChoice(
+                                            UiText.Resource(if (conversation.unread) R.string.all_mark_read else R.string.all_mark_unread),
+                                            if (conversation.unread) Symbols.DoneAll else Symbols.MarkEmailUnread,
+                                        ) {
+                                            onSetRedditModmailReadFromList(accountStableId, listOf(conversation.id), !conversation.unread)
                                         },
-                                    )
+                                        setAside = InboxSwipeChoice(
+                                            UiText.Resource(if (archivedList) R.string.all_unarchive else R.string.all_archive),
+                                            if (archivedList) Symbols.Unarchive else Symbols.Archive,
+                                        ) {
+                                            onSetRedditModmailArchivedFromList(accountStableId, conversation.id, !archivedList)
+                                        },
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                                    ) { swipeModifier ->
+                                        InboxModmailConversationRow(
+                                            conversation = conversation,
+                                            communityIconUri = state
+                                                .communityIdentityFor(conversation.communityName)
+                                                .iconImageUri,
+                                            selected = modmailStateMatches &&
+                                                redditModmailState.selectedConversationId ==
+                                                conversation.id,
+                                            onOpen = {
+                                                onOpenRedditModmailConversation(
+                                                    accountStableId,
+                                                    conversation.id,
+                                                )
+                                            },
+                                            modifier = swipeModifier,
+                                        )
+                                    }
                                 }
 
                                 if (
@@ -1821,6 +1949,7 @@ private fun InboxWorkspaceModerationNavigation(
     selectedSection: InboxModSection,
     modmailUnreadCount: Int,
     onSelect: (InboxModSection) -> Unit,
+    queueUnreadCount: Int = 0,
 ) {
     InboxTabRow(
         labels = InboxModSection.entries.map { stringResource(it.labelRes) },
@@ -1831,7 +1960,10 @@ private fun InboxWorkspaceModerationNavigation(
             InboxTab(
                 label = stringResource(section.labelRes),
                 icon = section.workspaceIcon(),
-                count = if (section == InboxModSection.MODMAIL) modmailUnreadCount else 0,
+                count = when (section) {
+                    InboxModSection.QUEUE -> queueUnreadCount
+                    InboxModSection.MODMAIL -> modmailUnreadCount
+                },
                 selected = selectedSection == section,
                 onClick = { onSelect(section) },
             )
@@ -1961,6 +2093,8 @@ private fun ActivityRow(
     onToggleSelected: () -> Unit,
     onOpen: () -> Unit,
     onLongPress: () -> Unit,
+    // INBOXSWIPE01: the swipe surface takes the outer padding and moves the row.
+    modifier: Modifier = Modifier,
 ) {
     val readStateLabel = stringResource(if (read) R.string.scr_inbox_read else R.string.scr_inbox_unread)
     val hapticFeedback = LocalHapticFeedback.current
@@ -1971,9 +2105,8 @@ private fun ActivityRow(
         ?.takeIf(String::isNotEmpty)
 
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 4.dp),
+        modifier = modifier
+            .fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         color = when {
             selectionMode && selected -> MaterialTheme.colorScheme.surfaceContainerHigh
@@ -2203,6 +2336,8 @@ private fun InboxMessageRow(
     item: InboxItem,
     read: Boolean,
     onOpen: () -> Unit,
+    // INBOXSWIPE01: the swipe surface takes the outer padding and moves the row.
+    modifier: Modifier = Modifier,
 ) {
     val readStateLabel = stringResource(if (read) R.string.scr_inbox_read else R.string.scr_inbox_unread)
     val user = state.userFor(item.sender)
@@ -2211,13 +2346,12 @@ private fun InboxMessageRow(
         ?.takeIf(String::isNotEmpty)
 
     Surface(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             // A11Y01A1_INBOX_MESSAGE_READ_STATE_SEMANTICS_V1
             .semantics {
                 stateDescription = readStateLabel
-            }
-            .padding(horizontal = 4.dp, vertical = 4.dp),
+            },
         shape = MaterialTheme.shapes.large,
         color = if (read) {
             MaterialTheme.colorScheme.surfaceContainerLow

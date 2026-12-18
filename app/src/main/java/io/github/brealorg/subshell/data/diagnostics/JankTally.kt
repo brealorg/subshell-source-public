@@ -11,14 +11,34 @@ internal class JankTally {
     private var frames = 0
     private var jankFrames = 0
     private var worstFrameNanos = 0L
+    private var worstFrameScreen: String? = null
+    private var worstFrameAtStart = false
     private val jankByScreen = linkedMapOf<String, Int>()
 
-    fun add(durationNanos: Long, isJank: Boolean, screen: String?) {
+    /**
+     * [screen] is JankStats' frame state; [fallbackScreen] the last screen the app said was in
+     * front (DIAGDETAIL01_THE_WORST_FRAME_SAYS_WHERE_V1: a third of the slow frames in a two-week
+     * report had no state and read "unknown"). [atStart]: the frame came in the first seconds
+     * after the process started.
+     */
+    fun add(
+        durationNanos: Long,
+        isJank: Boolean,
+        screen: String?,
+        fallbackScreen: String? = null,
+        atStart: Boolean = false,
+    ) {
         frames += 1
         if (!isJank) return
         jankFrames += 1
-        if (durationNanos > worstFrameNanos) worstFrameNanos = durationNanos
-        val token = screen?.takeIf { it.matches(SCREEN_TOKEN) } ?: UNKNOWN_SCREEN
+        val token = screen?.takeIf { it.matches(SCREEN_TOKEN) }
+            ?: fallbackScreen?.takeIf { it.matches(SCREEN_TOKEN) }
+            ?: UNKNOWN_SCREEN
+        if (durationNanos > worstFrameNanos) {
+            worstFrameNanos = durationNanos
+            worstFrameScreen = token
+            worstFrameAtStart = atStart
+        }
         jankByScreen[token] = (jankByScreen[token] ?: 0) + 1
     }
 
@@ -42,11 +62,15 @@ internal class JankTally {
                 jankFrames = jankFrames,
                 worstFrameMs = worstFrameNanos / 1_000_000,
                 worstScreen = jankByScreen.maxByOrNull { (_, count) -> count }?.key ?: UNKNOWN_SCREEN,
+                worstFrameScreen = worstFrameScreen,
+                worstFrameAtStart = worstFrameAtStart,
             )
         }
         frames = 0
         jankFrames = 0
         worstFrameNanos = 0L
+        worstFrameScreen = null
+        worstFrameAtStart = false
         jankByScreen.clear()
         return summary
     }
@@ -65,4 +89,7 @@ internal data class JankSummary(
     val worstFrameMs: Long,
     /** The screen type with the most slow frames. */
     val worstScreen: String,
+    /** DIAGDETAIL01_THE_WORST_FRAME_SAYS_WHERE_V1 */
+    val worstFrameScreen: String? = null,
+    val worstFrameAtStart: Boolean? = null,
 )

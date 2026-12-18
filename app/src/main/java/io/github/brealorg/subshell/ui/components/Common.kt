@@ -1334,6 +1334,7 @@ fun PostCard(
                     ),
                     onDismissMenu = { overflowExpanded = false },
                     author = post.author,
+                    postTitle = post.title,
                     onChangeFlair = {
                         if (onModeratePost != null) {
                             onModeratePost()

@@ -297,6 +297,179 @@ internal class ModmailCoordinator(
         )
     }
 
+    /**
+     * INBOXSWIPE01_A_MODMAIL_ROW_IS_MARKED_FROM_THE_LIST_V1: a swipe on a row, or "mark all read",
+     * marks conversations read or unread without opening them (setUnread only acts on the open
+     * one). Several may be under way at once (the writer sends them in turn); one already under way
+     * is not sent again. Reddit's answer is applied to the rows, then the list and its counts are
+     * read again (the badge counts from them); an unclear answer is only read back, never resent.
+     */
+    suspend fun setReadFromList(
+        accountStableId: String,
+        rawConversationIds: List<String>,
+        unread: Boolean,
+    ) {
+        val account = accountStableId.trim()
+        val current = mutableUiState.value
+        if (account.isEmpty() || activeAccountStableId()?.trim() != account || !current.matches(account)) return
+        val listed = current.conversations.associateBy { it.id }
+        val ids = rawConversationIds
+            .mapNotNull { raw -> runCatching { normalizeRedditModmailId(raw) }.getOrNull() }
+            .distinct()
+            .filter { id -> listed[id]?.unread == !unread }
+            .filter { id -> synchronized(listWritesInFlight) { listWritesInFlight.add(id) } }
+        if (ids.isEmpty()) return
+        try {
+            val configuredWriter = writer ?: run {
+                mutableUiState.value = current.copy(
+                    failureKind = RedditModmailUiFailureKind.CONFIGURATION,
+                    failedAction = RedditModmailFailedAction.READ_STATE,
+                )
+                return
+            }
+            val result = try {
+                configuredWriter.setReadState(
+                    AuthenticatedRedditModmailReadStateRequest(
+                        accountStableId = account,
+                        conversationId = ids.first(),
+                        unread = unread,
+                        otherConversationIds = ids.drop(1),
+                    ),
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                AuthenticatedRedditModmailReadStateResult.Failed(
+                    kind = AuthenticatedRedditModmailFailureKind.TRANSPORT,
+                    outcomeUnknown = true,
+                )
+            }
+            val latest = mutableUiState.value
+            if (!latest.matches(account)) return
+            when (result) {
+                AuthenticatedRedditModmailReadStateResult.Applied -> {
+                    val changed = ids.toSet()
+                    mutableUiState.value = latest.copy(
+                        conversations = latest.conversations.map { conversation ->
+                            if (conversation.id in changed) conversation.withUnread(unread) else conversation
+                        },
+                        thread = latest.thread?.let { thread ->
+                            if (thread.conversation.id in changed) {
+                                thread.copy(conversation = thread.conversation.withUnread(unread))
+                            } else {
+                                thread
+                            }
+                        },
+                        contentRevision = latest.contentRevision + 1L,
+                    )
+                }
+                AuthenticatedRedditModmailReadStateResult.AuthorizationRequired ->
+                    mutableUiState.value = latest.copy(authorizationRequired = true)
+                is AuthenticatedRedditModmailReadStateResult.Failed ->
+                    mutableUiState.value = latest.copy(
+                        failureKind = result.kind.toUiFailureKind(),
+                        failedAction = RedditModmailFailedAction.READ_STATE,
+                        failureRetryable = false,
+                        failureHttpStatusCode = result.httpStatusCode,
+                        failureDetails = result.failureDetails,
+                    )
+            }
+            if (result !is AuthenticatedRedditModmailReadStateResult.AuthorizationRequired) {
+                refreshSelectedQueueAndUnreadCounts(account)
+            }
+        } finally {
+            synchronized(listWritesInFlight) { listWritesInFlight.removeAll(ids.toSet()) }
+        }
+    }
+
+    /**
+     * INBOXSWIPE01_A_MODMAIL_ROW_IS_ARCHIVED_FROM_THE_LIST_V1: a swipe archives a conversation (or
+     * takes it out of the archive in the Archived list) without opening it. The list is read again
+     * afterwards, whatever Reddit answered, so the row goes only when Reddit has moved it.
+     */
+    suspend fun setArchivedFromList(
+        accountStableId: String,
+        rawConversationId: String,
+        archived: Boolean,
+    ) {
+        val account = accountStableId.trim()
+        val conversationId = runCatching { normalizeRedditModmailId(rawConversationId) }.getOrNull() ?: return
+        val current = mutableUiState.value
+        if (account.isEmpty() || activeAccountStableId()?.trim() != account || !current.matches(account)) return
+        if (current.conversations.none { it.id == conversationId }) return
+        if (!synchronized(listWritesInFlight) { listWritesInFlight.add(conversationId) }) return
+        try {
+            val configuredWriter = writer ?: run {
+                mutableUiState.value = current.copy(
+                    failureKind = RedditModmailUiFailureKind.CONFIGURATION,
+                    failedAction = RedditModmailFailedAction.ARCHIVE,
+                )
+                return
+            }
+            val result = try {
+                configuredWriter.setArchived(
+                    AuthenticatedRedditModmailArchiveRequest(account, conversationId, archived),
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                AuthenticatedRedditModmailArchiveResult.Failed(
+                    kind = AuthenticatedRedditModmailFailureKind.TRANSPORT,
+                    outcomeUnknown = true,
+                )
+            }
+            val latest = mutableUiState.value
+            if (!latest.matches(account)) return
+            when (result) {
+                AuthenticatedRedditModmailArchiveResult.Applied -> Unit
+                AuthenticatedRedditModmailArchiveResult.AuthorizationRequired -> {
+                    mutableUiState.value = latest.copy(authorizationRequired = true)
+                    return
+                }
+                is AuthenticatedRedditModmailArchiveResult.Failed ->
+                    mutableUiState.value = latest.copy(
+                        failureKind = result.kind.toUiFailureKind(),
+                        failedAction = RedditModmailFailedAction.ARCHIVE,
+                        failureRetryable = false,
+                        failureHttpStatusCode = result.httpStatusCode,
+                        failureDetails = result.failureDetails,
+                    )
+            }
+            refreshSelectedQueueAndUnreadCounts(account)
+        } finally {
+            synchronized(listWritesInFlight) { listWritesInFlight.remove(conversationId) }
+        }
+    }
+
+    /**
+     * INBOXSWIPE01_THE_MODMAIL_COUNT_IS_KNOWN_BEFORE_MODMAIL_OPENS_V1: only Reddit's unread counts,
+     * for the badges when the reader comes back to the app; the list and an open conversation are
+     * left as they are. A failure keeps the counts it had and shows nothing (the badge is a hint).
+     */
+    suspend fun refreshUnreadCounts(accountStableId: String) {
+        val account = accountStableId.trim()
+        if (account.isEmpty() || activeAccountStableId()?.trim() != account) return
+        val current = mutableUiState.value
+        if (!current.matches(account) || current.loading) return
+        val configuredLoader = loader ?: return
+        val result = try {
+            configuredLoader.loadUnreadCounts(account)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return
+        }
+        val latest = mutableUiState.value
+        if (result is io.github.brealorg.subshell.data.auth.AuthenticatedRedditModmailUnreadCountsResult.Loaded &&
+            latest.matches(account)
+        ) {
+            mutableUiState.value = latest.copy(unreadCounts = result.counts)
+        }
+    }
+
+    // INBOXSWIPE01: the conversations a list write is sending now.
+    private val listWritesInFlight = HashSet<String>()
+
     suspend fun verifyReadState(
         accountStableId: String,
         rawConversationId: String,

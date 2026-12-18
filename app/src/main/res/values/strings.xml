@@ -4831,7 +4831,7 @@
     <!-- Used in: Settings03SwipeActionsSheet -->
     <string name="all_horizontal_shortcuts_side_menu_opens_from_the">Horizontal shortcuts · side menu opens from the menu button</string>
     <!-- Used in: Settings03SwipeActionsSheet -->
-    <string name="all_horizontal_shortcuts_for_posts_and_comments">Horizontal shortcuts for posts and comments</string>
+    <string name="all_horizontal_shortcuts_for_posts_and_comments">Horizontal shortcuts for posts, comments and Inbox</string>
     <!-- Used in: Settings03SwipeActionsSheet -->
     <string name="all_collapse">Collapse</string>
     <!-- Used in: Settings03SwipeActionsSheet -->
@@ -8629,4 +8629,95 @@
     <string name="viewer_saved_of">%1$d of %2$d saved in %3$s</string>
     <string name="widget_posts_updated">Updated %1$s</string>
     <string name="widget_posts_all_left_out">Every post here is hidden or filtered.</string>
+    <!-- INBOXSWIPE01: Inbox swipe actions and mark-all for the queue and Modmail -->
+    <string name="inbox_swipe_action_none">None</string>
+    <string name="inbox_swipe_action_read">Mark read or unread</string>
+    <string name="inbox_swipe_action_set_aside">Dismiss or archive</string>
+    <string name="set_inbox_swipe_left">Inbox · swipe left</string>
+    <string name="set_inbox_swipe_right">Inbox · swipe right</string>
+    <string name="inbox_swipe_dismiss">Dismiss</string>
+    <string name="inbox_mark_whole_queue_read">Mark the whole queue as read</string>
+    <string name="inbox_mark_all_modmail_read">Mark all modmail as read</string>
+    <!-- Used in: WidgetSetup -->
+    <string name="widget_setup_title">Widget settings</string>
+    <!-- Used in: WidgetSetup -->
+    <string name="widget_setup_pictures">Show pictures</string>
+    <!-- Used in: WidgetSetup -->
+    <string name="widget_setup_pictures_summary">A small picture beside each post that has one</string>
+    <!-- Used in: WidgetSetup -->
+    <string name="widget_setup_background">Background</string>
+    <!-- Used in: WidgetSetup -->
+    <string name="widget_setup_background_theme">Theme colour</string>
+    <!-- Used in: WidgetSetup -->
+    <string name="widget_setup_background_neutral">Neutral</string>
+    <!-- Used in: WidgetSetup -->
+    <string name="widget_setup_done">Done</string>
+    <!-- Used in: DetailedLogging -->
+    <string name="diag_detailed_title">Detailed logging</string>
+    <!-- Used in: DetailedLogging -->
+    <string name="diag_detailed_off_body">Keeps web addresses, post IDs, community names, error texts and full error traces, so a problem can be found faster. Off unless you turn it on.</string>
+    <!-- Used in: DetailedLogging -->
+    <string name="diag_detailed_turn_on_day">Turn on for 24 hours</string>
+    <!-- Used in: DetailedLogging -->
+    <string name="diag_detailed_keep_on">Always on</string>
+    <!-- Used in: DetailedLogging -->
+    <string name="diag_detailed_on_until">On until %1$s</string>
+    <!-- Used in: DetailedLogging -->
+    <string name="diag_detailed_always_on">Always on. Not recommended unless you are troubleshooting.</string>
+    <!-- Used in: DetailedLogging -->
+    <string name="diag_detailed_entries">Entries kept: %1$d</string>
+    <!-- Used in: DetailedLogging -->
+    <string name="diag_detailed_share">Share detailed log</string>
+    <!-- Used in: DetailedLogging -->
+    <string name="diag_detailed_turn_off">Turn off and delete</string>
+    <!-- Used in: DetailedLogging -->
+    <string name="diag_detailed_enable_title">Turn on detailed logging?</string>
+    <!-- Used in: DetailedLogging -->
+    <string name="diag_detailed_enable_body">For the next 24 hours Subshell keeps a log of what goes wrong, with the web addresses, post IDs and community names involved, error texts and full error traces. Together these show what you have read.\n\nThe log stays on this phone, sealed, and is shared only when you choose to. Passwords, tokens and the content of messages are never kept. After 24 hours it turns itself off and is deleted.</string>
+    <!-- Used in: DetailedLogging -->
+    <string name="diag_detailed_enable_confirm">Turn on</string>
+    <!-- Used in: DetailedLogging -->
+    <string name="diag_detailed_cancel">Cancel</string>
+    <!-- Used in: DetailedLogging -->
+    <string name="diag_detailed_always_title">Keep detailed logging always on?</string>
+    <!-- Used in: DetailedLogging -->
+    <string name="diag_detailed_always_body">Not recommended. This is meant for someone troubleshooting their own app, not for everyday use.\n\nThe log keeps growing over the next 14 days and shows what you read in the app: web addresses, post IDs and community names. It stays on this phone, sealed, until you turn it off.</string>
+    <!-- Used in: DetailedLogging -->
+    <string name="diag_detailed_always_check">I understand that this keeps a record of what I read</string>
+    <!-- Used in: DetailedLogging -->
+    <string name="diag_detailed_always_confirm">Keep on anyway</string>
+    <!-- Used in: DetailedLogging -->
+    <string name="diag_detailed_share_title">Share detailed log?</string>
+    <!-- Used in: DetailedLogging -->
+    <string name="diag_detailed_share_body">This log shows what you have read in the app. A GitHub issue is public: send it only to someone you trust, for example by email.</string>
+    <!-- Used in: DetailedLogging -->
+    <string name="diag_detailed_share_contains">This log contains:</string>
+    <!-- Used in: DetailedLogging -->
+    <string name="diag_detailed_count_entries">Entries</string>
+    <!-- Used in: DetailedLogging -->
+    <string name="diag_detailed_count_addresses">Web addresses</string>
+    <!-- Used in: DetailedLogging -->
+    <string name="diag_detailed_count_communities">Community names</string>
+    <!-- Used in: DetailedLogging -->
+    <string name="diag_detailed_count_posts">Post IDs</string>
+    <!-- Used in: DetailedLogging -->
+    <string name="diag_detailed_count_traces">Full error traces</string>
+    <!-- Used in: DetailedLogging -->
+    <string name="diag_detailed_show">Show what is sent</string>
+    <!-- Used in: DetailedLogging -->
+    <string name="diag_detailed_hide">Hide</string>
+    <!-- Used in: DetailedLogging -->
+    <string name="diag_detailed_share_check">I understand that this shows what I have read</string>
+    <!-- Used in: DetailedLogging -->
+    <string name="diag_detailed_share_confirm">Share anyway</string>
+    <!-- Used in: DetailedLogging -->
+    <string name="diag_detailed_empty">Nothing has been logged yet.</string>
+    <!-- Used in: Settings -->
+    <string name="diag_detailed_settings_always">Detailed logging is always on</string>
+    <!-- Used in: Settings -->
+    <string name="diag_detailed_settings_until">Detailed logging is on until %1$s</string>
+    <!-- Used in: DetailedLogging -->
+    <string name="diag_detailed_share_failed">No app is available to share the log</string>
+    <!-- Used in: DetailedLogging -->
+    <string name="diag_detailed_turned_off">Detailed logging turned off. The log is deleted.</string>
 </resources>

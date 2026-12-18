@@ -496,6 +496,8 @@ scaffoldPadding = padding,
                                 onSendRedditModmailMessage,
                             onSetRedditModmailArchived = onSetRedditModmailArchived,
                             onSetRedditModmailUnread = onSetRedditModmailUnread,
+                            onSetRedditModmailReadFromList = redditModmail.onSetRedditModmailReadFromList,
+                            onSetRedditModmailArchivedFromList = redditModmail.onSetRedditModmailArchivedFromList,
                             onVerifyRedditModmailReadState =
                                 onVerifyRedditModmailReadState,
                             onApplyRedditModmailTriage = onApplyRedditModmailTriage,

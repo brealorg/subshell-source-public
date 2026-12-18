@@ -224,6 +224,13 @@ internal class AuthConnectViewModel internal constructor(
                 }
             }
         }
+        // DIAGDETAIL02_THE_LOG_IS_SEALED_AND_LOCAL_V1: the detailed log shows what was read; it goes
+        // with a logout (the reader's on/off choice stays).
+        withContext(Dispatchers.IO) {
+            io.github.brealorg.subshell.bestEffort {
+                io.github.brealorg.subshell.data.diagnostics.DetailedDiagnosticLog.of(application).clearEntries()
+            }
+        }
         // SECHARDEN03_A_LOGOUT_STOPS_THE_ACCOUNTS_EXPORT_V1 (security audit run 1, h08/h12): an
         // export started before the logout no longer runs on with the old token.
         io.github.brealorg.subshell.bestEffort {

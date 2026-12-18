@@ -570,4 +570,6 @@ internal fun forgetCommunityPostNotificationsForAccount(context: Context, accoun
     bestEffort { CommunityActivityStore(context).forgetAccount(account) }
     bestEffort { PostMentionSeenStore(context).forgetAccount(account) }
     bestEffort { FollowedPostStore(context).forgetAccount(account) }
+    // INBOXSWIPE01_A_QUEUE_ITEM_CAN_BE_MARKED_READ_V1: the queue items this account marked read.
+    bestEffort { io.github.brealorg.subshell.inbox.ModQueueReadMarks.get(context).forget(account) }
 }

@@ -89,6 +89,9 @@ internal data class AuthenticatedRedditModmailReadStateRequest(
     val accountStableId: String,
     val conversationId: String,
     val unread: Boolean,
+    // INBOXSWIPE01_ALL_MODMAIL_IS_MARKED_READ_IN_ONE_REQUEST_V1: Reddit's read and unread take a
+    // list of conversations; "mark all read" sends the others with the first.
+    val otherConversationIds: List<String> = emptyList(),
 )
 
 internal sealed interface AuthenticatedRedditModmailReadStateResult {
@@ -460,7 +463,11 @@ internal class ConfiguredRedditModmailWriter(
             when (
                 val result = client.postFormStatus(
                     redditModmailReadStateFormRequest(
-                        conversationIds = listOf(conversationId),
+                        conversationIds = (
+                            listOf(conversationId) + request.otherConversationIds.mapNotNull { other ->
+                                runCatching { normalizeRedditModmailId(other) }.getOrNull()
+                            }
+                            ).distinct().take(REDDIT_MODMAIL_READ_STATE_MAX_CONVERSATIONS),
                         unread = request.unread,
                     ),
                 )

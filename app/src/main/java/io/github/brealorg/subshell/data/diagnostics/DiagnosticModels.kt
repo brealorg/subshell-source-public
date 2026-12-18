@@ -92,8 +92,16 @@ internal data class DiagnosticFailureSnapshot(
     val networkValidated: Boolean? = null,
     val networkMetered: Boolean? = null,
     val deviceIdle: Boolean? = null,
+    /** DIAGDETAIL01_A_FAILURE_SAYS_WHERE_IT_HAPPENED_V1: no content, see [FailureDiagnosticDetail]. */
+    val codeLocation: String? = null,
+    val mediaErrorType: String? = null,
+    val mediaDecoder: String? = null,
+    val mediaMime: String? = null,
+    val mediaHost: String? = null,
 ) {
     init {
+        // Checked by FailureDiagnosticDetail's own rules.
+        FailureDiagnosticDetail(codeLocation, mediaErrorType, mediaDecoder, mediaMime, mediaHost)
         require(httpStatusCode == null || httpStatusCode in 100..599)
         require(retryAfterMs == null || retryAfterMs >= 0L)
         listOf(transportKind, protocolKind, localKind).filterNotNull().forEach { token ->
@@ -119,6 +127,11 @@ internal data class DiagnosticFailureSnapshot(
                 localKind = details.localKind?.name?.lowercase(Locale.ROOT),
                 jsonPath = details.jsonPath?.value?.let(::sanitizeJsonFieldPath),
                 exceptionClass = details.exceptionClass?.takeIf { it.matches(SAFE_EXCEPTION_CLASS_PATTERN) },
+                codeLocation = details.diagnosticDetail?.codeLocation,
+                mediaErrorType = details.diagnosticDetail?.mediaErrorType,
+                mediaDecoder = details.diagnosticDetail?.mediaDecoder,
+                mediaMime = details.diagnosticDetail?.mediaMime,
+                mediaHost = details.diagnosticDetail?.mediaHost,
             // LOW_DIAG_EMPTY_SNAPSHOT_IS_NONE_V1 (OCB-529): a snapshot with
             // nothing stored is no snapshot, as it reads back from the file,
             // so a repeat of the same event is deduplicated.
@@ -166,8 +179,22 @@ internal data class DiagnosticEvent(
     val searchedCommunities: Int? = null,
     val accountOver18: Boolean? = null,
     val accountSearchOver18: Boolean? = null,
+    /**
+     * DIAGDETAIL01_EACH_EVENT_SAYS_ITS_VERSION_V1: the version code that wrote the event, so a
+     * two-week report says which release each line came from (lines from before read null).
+     */
+    val appVersionCode: Long? = null,
+    /**
+     * DIAGDETAIL01_THE_WORST_FRAME_SAYS_WHERE_V1: on [DiagnosticOperation.UI_JANK_OBSERVED], the
+     * screen type of the slowest frame and whether it came in the first seconds after the app
+     * was started.
+     */
+    val worstFrameScreen: String? = null,
+    val worstFrameAtStart: Boolean? = null,
 ) {
     init {
+        require(appVersionCode == null || appVersionCode >= 0L)
+        require(worstFrameScreen == null || worstFrameScreen.matches(SAFE_ENUM_TOKEN_PATTERN))
         require(id.matches(DIAGNOSTIC_EVENT_ID_PATTERN))
         require(timestampEpochMs >= 0L)
         require(scopeFingerprint == null || scopeFingerprint.matches(SCOPE_FINGERPRINT_PATTERN))
@@ -286,7 +313,7 @@ internal object DiagnosticEvents {
             details = details,
         ),
         subsystem = subsystem,
-        operation = presentationKind.toDiagnosticOperation(),
+        operation = presentationKind.diagnosticOperation(),
         outcome = DiagnosticOutcome.FAILED,
         failure = DiagnosticFailureSnapshot.from(details),
         scopeFingerprint = scopeFingerprint,
@@ -358,6 +385,8 @@ internal object DiagnosticEvents {
         frames = summary.frames,
         jankFrames = summary.jankFrames,
         worstFrameMs = summary.worstFrameMs,
+        worstFrameScreen = summary.worstFrameScreen,
+        worstFrameAtStart = summary.worstFrameAtStart,
     )
 
     /** ISSUE263_NO_NSFW_COMMUNITY_OFFERED_IS_RECORDED_V1 */
@@ -432,7 +461,7 @@ internal fun diagnosticLevelForPresentedFailure(
 internal fun diagnosticLevelForOperationalFailure(details: FailureDetails?): DiagnosticLevel =
     if (details?.retryable == false) DiagnosticLevel.ERROR else DiagnosticLevel.WARNING
 
-private fun DiagnosticPresentationKind.toDiagnosticOperation(): DiagnosticOperation = when (this) {
+internal fun DiagnosticPresentationKind.diagnosticOperation(): DiagnosticOperation = when (this) {
     DiagnosticPresentationKind.BLOCKING -> DiagnosticOperation.BLOCKING_ERROR_PRESENTED
     DiagnosticPresentationKind.DEGRADED -> DiagnosticOperation.DEGRADED_ERROR_PRESENTED
     DiagnosticPresentationKind.INLINE -> DiagnosticOperation.INLINE_ERROR_PRESENTED

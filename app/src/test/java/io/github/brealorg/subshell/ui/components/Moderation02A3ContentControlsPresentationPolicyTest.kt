@@ -25,8 +25,9 @@ class Moderation02A3ContentControlsPresentationPolicyTest {
         val row = source("ModeratorQuickActions").substringAfter("internal fun ModeratorQueueItemActions(")
         assertTrue(row.contains("Text(\"Approve\")"))
         assertTrue(row.contains("Text(\"Remove\")"))
-        // REFINE03: the sheet also gets the author, for Ban and Mute.
-        assertTrue(row.contains("entries.openSheet(target, null, item.author)"))
+        // REFINE03: the sheet also gets the author, for Ban and Mute;
+        // REMOVALFILL01: and the post's title, for the removal message.
+        assertTrue(row.contains("entries.openSheet(target, null, item.author, item.removalSubject().postTitle)"))
         val sheet = source("ModeratorQuickActions").substringAfter("internal fun ModeratorActionsSheet(")
         assertTrue(sheet.contains("\"Lock or distinguish…\""))
         assertTrue(sheet.contains("\"Reports…\""))

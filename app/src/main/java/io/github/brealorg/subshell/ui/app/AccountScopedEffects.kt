@@ -32,6 +32,8 @@ internal fun AccountScopedEffects(
     // ISSUE257_COLD_START_LANDS_ON_CACHED_SUBSCRIPTIONS_V1: the account the app
     // was composed with (null once another account became active).
     coldStartAccountId: String? = null,
+    redditModeration: ModerationQueueEntryPoints = ModerationQueueEntryPoints(),
+    redditModmail: ModmailEntryPoints = ModmailEntryPoints(),
 ) {
     val onLoadRedditModeratorCommunities = moderatorTools.onLoadRedditModeratorCommunities
     val redditSubscriptionsState = redditFeed.redditSubscriptionsState
@@ -53,6 +55,53 @@ internal fun AccountScopedEffects(
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
         if (state.activeAccountIsAuthenticated) {
             onLoadRedditModeratorCommunities(state.activeAccountId, false)
+        }
+    }
+    // INBOXSWIPE01_THE_COUNTS_ARE_READ_BEFORE_THE_MOD_TAB_OPENS_V1 (owner 2026-12-16): the queue
+    // and Modmail were read only when their tab opened, so the Inbox, Mod, Queue and Modmail
+    // badges said nothing until then (22 and 14 appeared on the tap). Once the account is known to
+    // moderate, both are read as the tab would read them (nothing happens when already read), on a
+    // main screen only: a community's own queue shares the moderation state and is never replaced.
+    // Coming back after MOD_COUNTS_REFRESH_AFTER_MILLIS reads Modmail's counts alone (an open
+    // conversation and the list stay) and, outside the Inbox, the queue again.
+    val moderationState = redditModeration.redditModerationState
+    val accountModerates = state.activeAccountIsAuthenticated &&
+        moderationState.matchesAccount(state.activeAccountId) &&
+        moderationState.directoryLoaded &&
+        moderationState.moderatedCommunities.isNotEmpty()
+    // REVIEW114_A_RECREATION_IS_NOT_A_RETURN_V1 (review of everything since 1.0.14): the time was a
+    // plain remember, so a rotation or a theme change started again at 0 and the ON_RESUME the new
+    // observer is handed at once sent a forced queue reload and a Modmail count read every time.
+    // It survives the recreation, and starts at the composing moment: the first ON_RESUME is the
+    // one the observer is handed, not a return (the LaunchedEffect below reads the counts then).
+    val modCountsReadAt = androidx.compose.runtime.saveable.rememberSaveable(state.activeAccountId) {
+        androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis())
+    }
+    LaunchedEffect(state.activeAccountId, accountModerates) {
+        if (accountModerates && state.currentNavigationRoute is io.github.brealorg.subshell.ui.SubshellRoute.Main) {
+            modCountsReadAt.longValue = System.currentTimeMillis()
+            redditModeration.onLoadRedditModQueue(
+                state.activeAccountId,
+                io.github.brealorg.subshell.data.account.REDDIT_MODERATION_AGGREGATE_QUEUE,
+                false,
+            )
+            redditModmail.onLoadRedditModmail(state.activeAccountId, false)
+        }
+    }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        val now = System.currentTimeMillis()
+        if (!accountModerates || now - modCountsReadAt.longValue < MOD_COUNTS_REFRESH_AFTER_MILLIS) return@LifecycleEventEffect
+        modCountsReadAt.longValue = now
+        redditModmail.onRefreshRedditModmailUnreadCounts(state.activeAccountId)
+        val route = state.currentNavigationRoute
+        if (route is io.github.brealorg.subshell.ui.SubshellRoute.Main &&
+            route.destination != io.github.brealorg.subshell.ui.MainDestination.INBOX
+        ) {
+            redditModeration.onLoadRedditModQueue(
+                state.activeAccountId,
+                io.github.brealorg.subshell.data.account.REDDIT_MODERATION_AGGREGATE_QUEUE,
+                true,
+            )
         }
     }
     // LOWUI8_ACCOUNT_RESETS_ONLY_ON_A_CHANGE_V1 (OCB-109): the inbox tab is
@@ -133,3 +182,6 @@ internal fun AccountScopedEffects(
         }
     }
 }
+
+/** INBOXSWIPE01: how old the queue and Modmail counts may be when the reader comes back. */
+internal const val MOD_COUNTS_REFRESH_AFTER_MILLIS = 15L * 60L * 1000L

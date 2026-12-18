@@ -4869,6 +4869,7 @@ private fun CommentRow(
                         postHint = post.id,
                     ),
                     moderatorTargetAuthor = comment.author,
+                    moderatorTargetPostTitle = post.title,
                 )
                 if (copySheetVisible) {
                     CopySheet(
@@ -5209,6 +5210,7 @@ private fun CommentActionRow(
     replyEnabled: Boolean,
     moderatorReportTarget: ModeratorReportTarget? = null,
     moderatorTargetAuthor: String? = null,
+    moderatorTargetPostTitle: String? = null,
 ) {
     val actions: @Composable () -> Unit = {
         VoteControl(
@@ -5328,6 +5330,7 @@ private fun CommentActionRow(
                     target = moderatorReportTarget,
                     onDismissMenu = { moreMenuExpanded = false },
                     author = moderatorTargetAuthor,
+                    postTitle = moderatorTargetPostTitle,
                 )
                 if (showReportAction) {
                     DropdownMenuItem(

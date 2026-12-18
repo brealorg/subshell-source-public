@@ -1,6 +1,8 @@
 package io.github.brealorg.subshell.data.error
 
+import io.github.brealorg.subshell.data.diagnostics.diagnosticCodeLocation
 import io.github.brealorg.subshell.data.diagnostics.diagnosticExceptionClass
+import io.github.brealorg.subshell.data.diagnostics.diagnosticRootExceptionClass
 import io.github.brealorg.subshell.data.network.NetworkProtocolFailureKind
 import io.github.brealorg.subshell.data.network.NetworkResult
 import io.github.brealorg.subshell.data.network.JSON_FIELD_PATH_MAX_CHARS
@@ -49,6 +51,11 @@ data class FailureDetails(
      * exception's simple class name (never its message); diagnostics only.
      */
     val exceptionClass: String? = null,
+    /**
+     * DIAGDETAIL01_A_FAILURE_SAYS_WHERE_IT_HAPPENED_V1: where a local failure happened (code
+     * location, and for media what Media3 said); diagnostics only, names no content.
+     */
+    val diagnosticDetail: io.github.brealorg.subshell.data.diagnostics.FailureDiagnosticDetail? = null,
 ) {
     init {
         require(httpStatusCode == null || isHttpStatusCodeInRange(httpStatusCode))
@@ -68,6 +75,21 @@ data class FailureDetails(
 
     fun withExceptionClass(error: Throwable): FailureDetails =
         copy(exceptionClass = error.diagnosticExceptionClass())
+
+    /**
+     * DIAGDETAIL01_A_FAILURE_SAYS_WHERE_IT_HAPPENED_V1: the deepest cause's class and the code
+     * location it was thrown at, beside any media detail already set.
+     */
+    internal fun withThrowableLocation(error: Throwable): FailureDetails = copy(
+        exceptionClass = error.diagnosticRootExceptionClass() ?: exceptionClass,
+        diagnosticDetail = io.github.brealorg.subshell.data.diagnostics.FailureDiagnosticDetail.safe(
+            codeLocation = error.diagnosticCodeLocation(),
+            mediaErrorType = diagnosticDetail?.mediaErrorType,
+            mediaDecoder = diagnosticDetail?.mediaDecoder,
+            mediaMime = diagnosticDetail?.mediaMime,
+            mediaHost = diagnosticDetail?.mediaHost,
+        ),
+    )
 
     fun withMediaCode(code: String?): FailureDetails = copy(
         mediaCode = SafeFailureText.fromUntrusted(

@@ -230,6 +230,11 @@ class MainActivity : FragmentActivity(), LegacyStorageWritePermissionRequester {
         }
 
         override fun onStop(owner: LifecycleOwner) {
+            // DIAGDETAIL01_MEDIA_COUNTS_GIVE_THE_FAILURE_RATE_V1: the day's counts are written when
+            // the app leaves the front.
+            lifecycleScope.launch(Dispatchers.IO) {
+                bestEffort { io.github.brealorg.subshell.data.diagnostics.MediaOutcomeCounts.flush() }
+            }
             val summary = jankTally.drain() ?: return
             val appContext = applicationContext
             lifecycleScope.launch(Dispatchers.IO) {
@@ -983,6 +988,9 @@ class MainActivity : FragmentActivity(), LegacyStorageWritePermissionRequester {
                             moderationViewModel::sendRedditModmailMessage,
                         onSetRedditModmailArchived = moderationViewModel::setRedditModmailArchived,
                         onSetRedditModmailUnread = moderationViewModel::setRedditModmailUnread,
+                        onSetRedditModmailReadFromList = moderationViewModel::setRedditModmailReadFromList,
+                        onRefreshRedditModmailUnreadCounts = moderationViewModel::refreshRedditModmailUnreadCounts,
+                        onSetRedditModmailArchivedFromList = moderationViewModel::setRedditModmailArchivedFromList,
                         onVerifyRedditModmailReadState =
                             moderationViewModel::verifyRedditModmailReadState,
                         onApplyRedditModmailTriage = moderationViewModel::applyRedditModmailTriage,
@@ -1163,6 +1171,9 @@ class MainActivity : FragmentActivity(), LegacyStorageWritePermissionRequester {
                     durationNanos = frame.frameDurationUiNanos,
                     isJank = frame.isJank,
                     screen = frame.states.firstOrNull { state -> state.key == JANK_SCREEN_STATE }?.value,
+                    fallbackScreen = io.github.brealorg.subshell.ui.app.JankScreens.current,
+                    atStart = android.os.SystemClock.elapsedRealtime() -
+                        android.os.Process.getStartElapsedRealtime() < JANK_AT_START_MS,
                 )
             }
             lifecycle.addObserver(jankLifecycleObserver)
@@ -1825,3 +1836,5 @@ internal fun appLockHidesRecentsWithSecureFlag(
 private val APP_LOCK_SETTINGS_WRITES = Dispatchers.IO.limitedParallelism(1)
 
 private const val LAUNCH_INTENT_HELD_STATE_KEY = "subshell_launch_intent_held"
+// DIAGDETAIL01_THE_WORST_FRAME_SAYS_WHERE_V1: a slow frame this soon after the process started is "at start".
+private const val JANK_AT_START_MS = 10_000L

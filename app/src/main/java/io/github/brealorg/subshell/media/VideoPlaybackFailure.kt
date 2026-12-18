@@ -18,6 +18,12 @@ data class VideoSourceFailure(
     val media3ErrorCode: Int,
     val httpStatusCode: Int? = null,
     val transportKind: VideoFailureTransportKind = VideoFailureTransportKind.OTHER,
+    /**
+     * DIAGDETAIL01_A_FAILURE_SAYS_WHERE_IT_HAPPENED_V1: the deepest cause's class and where Media3
+     * says the error came from (no address: the host is a kind from a fixed list).
+     */
+    val exceptionClass: String? = null,
+    val diagnosticDetail: io.github.brealorg.subshell.data.diagnostics.FailureDiagnosticDetail? = null,
 )
 
 enum class VideoFailureTransportKind {

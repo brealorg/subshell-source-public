@@ -20,6 +20,10 @@ class SubshellApplication : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         AfterTheRename.runOnceInTheBackground(this)
+        // DIAGDETAIL02_A_DETAILED_LOG_IS_A_CHOICE_V1: the mode is read off the main thread; nothing
+        // is recorded until it says on. DIAGDETAIL01_MEDIA_COUNTS_GIVE_THE_FAILURE_RATE_V1.
+        io.github.brealorg.subshell.data.diagnostics.DetailedDiagnostics.install(this)
+        io.github.brealorg.subshell.data.diagnostics.MediaOutcomeCounts.install(this)
         // WIKI03_SUBSHELL_STEPS_ASIDE_WHILE_THE_BROWSER_OPENS_V1
         io.github.brealorg.subshell.ui.components.restoreRedditLinkHandling(this)
         // ISSUE314_IMAGE_MEMORY_CACHES_FOLLOW_THE_DEVICE_V1

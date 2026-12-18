@@ -512,11 +512,26 @@ fun SubshellApp(
                     redditModeration.onModerateRedditQueueItem(request)
                 }
         },
-        requestRemoval = { target -> moderatorQuickActionsState.pendingRemoval = target },
-        openSheet = { target, changeFlair, author ->
+        requestRemoval = { target, subject ->
+            moderatorQuickActionsState.pendingRemovalSubject = subject
+            moderatorQuickActionsState.pendingRemoval = target
+        },
+        openSheet = { target, changeFlair, author, postTitle ->
             moderatorQuickActionsState.sheetChangeFlair = changeFlair
             moderatorQuickActionsState.sheetAuthor = author
+            moderatorQuickActionsState.sheetPostTitle = postTitle
             moderatorQuickActionsState.sheetTarget = target
+        },
+    )
+    // SAVEDRESPONSES01: one set of saved responses for removal messages,
+    // Modmail replies and ban messages.
+    val savedResponseActions = io.github.brealorg.subshell.ui.components.SavedResponseActions(
+        responses = state.moderatorSavedResponses,
+        onSave = state::saveModeratorResponse,
+        onDelete = state::deleteModeratorResponse,
+        initialType = state.moderatorRemovalMessageType(state.activeAccountId),
+        onTypeUsed = { type ->
+            state.rememberModeratorRemovalMessageType(state.activeAccountId, type)
         },
     )
     ProvideVideoPlaybackCoordinator(
@@ -524,6 +539,8 @@ fun SubshellApp(
         coordinator = videoPlaybackCoordinator,
     ) {
         CompositionLocalProvider(
+            io.github.brealorg.subshell.ui.components.LocalSavedResponses provides
+                savedResponseActions.takeIf { state.activeAccountIsAuthenticated },
             io.github.brealorg.subshell.ui.components.LocalCleanLinks provides state.cleanLinks,
             io.github.brealorg.subshell.ui.components.LocalSwipeDistance provides state.swipeDistance,
             io.github.brealorg.subshell.ui.components.LocalCommentMediaPolicy provides
@@ -665,15 +682,7 @@ fun SubshellApp(
                 onAuthorizeRemovalReasons = redditModeration.onAuthorizeRedditRemovalReasons,
                 onModerate = redditModeration.onModerateRedditQueueItem,
                 onAuthorize = redditModeration.onAuthorizeRedditModerationAction,
-                savedResponses = io.github.brealorg.subshell.ui.components.SavedResponseActions(
-                    responses = state.moderatorSavedResponses,
-                    onSave = state::saveModeratorResponse,
-                    onDelete = state::deleteModeratorResponse,
-                    initialType = state.moderatorRemovalMessageType(state.activeAccountId),
-                    onTypeUsed = { type ->
-                        state.rememberModeratorRemovalMessageType(state.activeAccountId, type)
-                    },
-                ),
+                savedResponses = savedResponseActions,
                 notices = viewportErrorHostState,
                 onRetry = redditModeration.onRetryRedditModerationAction,
                 // ISSUE295_REMOVED_POST_IS_MARKED_V1
@@ -847,6 +856,8 @@ fun SubshellApp(
             activeCustomFeedPath = activeCustomFeedPath,
             pendingAuthenticatedLandingAccountIdState = pendingAuthenticatedLandingAccountIdState,
             coldStartAccountId = coldStartAccountId,
+            redditModeration = redditModeration,
+            redditModmail = redditModmail,
         )
 
         AppEffectsBridge(
@@ -1058,10 +1069,17 @@ fun SubshellApp(
             dismissedIds = state.dismissedInboxActivityIds(state.activeAccountId),
             clearBoundaryEpochSeconds = state.inboxActivityClearBoundary(state.activeAccountId),
         )
+        // INBOXSWIPE01_THE_QUEUE_COUNTS_WHAT_IS_NOT_MARKED_READ_V1: the mod queue's items not marked read.
+        val modQueueUnreadCount = io.github.brealorg.subshell.ui.screens.rememberModQueueUnread(
+            accountStableId = state.activeAccountId,
+            authenticated = state.activeAccountIsAuthenticated,
+            moderationState = redditModeration.redditModerationState,
+        ).count
         val inboxUnreadCount = (
             redditInboxUnreadCount.toLong() +
                 redditModmailUnreadCount.toLong() +
-                communityActivityUnreadCount.toLong()
+                communityActivityUnreadCount.toLong() +
+                modQueueUnreadCount.toLong()
             )
             .coerceAtMost(Int.MAX_VALUE.toLong())
             .toInt()

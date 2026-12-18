@@ -779,6 +779,8 @@ class SubshellState(
     initialPostSwipeRightAction: PostSwipeAction = DefaultSubshellSettings.postSwipeRightAction,
     initialCommentSwipeLeftAction: CommentSwipeAction = DefaultSubshellSettings.commentSwipeLeftAction,
     initialCommentSwipeRightAction: CommentSwipeAction = DefaultSubshellSettings.commentSwipeRightAction,
+    initialInboxSwipeLeftAction: InboxSwipeAction = DefaultSubshellSettings.inboxSwipeLeftAction,
+    initialInboxSwipeRightAction: InboxSwipeAction = DefaultSubshellSettings.inboxSwipeRightAction,
     initialSwipeDistance: SwipeDistance = DefaultSubshellSettings.swipeDistance,
     initialCommentPictureLoading: CommentPictureLoading = DefaultSubshellSettings.commentPictureLoading,
     initialHighlightNewComments: Boolean = true,
@@ -1125,6 +1127,8 @@ class SubshellState(
         initialPostSwipeRightAction = initialPostSwipeRightAction,
         initialCommentSwipeLeftAction = initialCommentSwipeLeftAction,
         initialCommentSwipeRightAction = initialCommentSwipeRightAction,
+        initialInboxSwipeLeftAction = initialInboxSwipeLeftAction,
+        initialInboxSwipeRightAction = initialInboxSwipeRightAction,
         initialSwipeDistance = initialSwipeDistance,
         initialCommentPictureLoading = initialCommentPictureLoading,
         initialHighlightNewComments = initialHighlightNewComments,
@@ -1306,6 +1310,10 @@ class SubshellState(
     var commentSwipeLeftAction by settings::commentSwipeLeftAction
         private set
     var commentSwipeRightAction by settings::commentSwipeRightAction
+        private set
+    var inboxSwipeLeftAction by settings::inboxSwipeLeftAction
+        private set
+    var inboxSwipeRightAction by settings::inboxSwipeRightAction
         private set
     var swipeDistance by settings::swipeDistance
         private set
@@ -6355,6 +6363,14 @@ class SubshellState(
         settings.updateCommentSwipeRightAction(action)
     }
 
+    fun updateInboxSwipeLeftAction(action: InboxSwipeAction) {
+        settings.updateInboxSwipeLeftAction(action)
+    }
+
+    fun updateInboxSwipeRightAction(action: InboxSwipeAction) {
+        settings.updateInboxSwipeRightAction(action)
+    }
+
     fun updateThemePalette(palette: io.github.brealorg.subshell.ui.theme.ThemePalette) {
         settings.updateThemePalette(palette)
     }
@@ -6885,6 +6901,8 @@ class SubshellState(
         postSwipeRightAction = postSwipeRightAction,
         commentSwipeLeftAction = commentSwipeLeftAction,
         commentSwipeRightAction = commentSwipeRightAction,
+        inboxSwipeLeftAction = inboxSwipeLeftAction,
+        inboxSwipeRightAction = inboxSwipeRightAction,
         swipeDistance = swipeDistance,
         commentPictureLoading = commentPictureLoading,
         highlightNewComments = highlightNewComments,
@@ -6989,6 +7007,8 @@ class SubshellState(
         postSwipeRightAction = settings.postSwipeRightAction
         commentSwipeLeftAction = settings.commentSwipeLeftAction
         commentSwipeRightAction = settings.commentSwipeRightAction
+        inboxSwipeLeftAction = settings.inboxSwipeLeftAction
+        inboxSwipeRightAction = settings.inboxSwipeRightAction
         swipeDistance = settings.swipeDistance
         commentPictureLoading = settings.commentPictureLoading
         highlightNewComments = settings.highlightNewComments

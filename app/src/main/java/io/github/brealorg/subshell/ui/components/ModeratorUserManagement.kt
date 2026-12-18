@@ -1102,6 +1102,7 @@ private fun ModeratorBanUserEditor(
     var banReason by rememberSaveable { mutableStateOf("") }
     var moderatorNote by rememberSaveable { mutableStateOf("") }
     var messageToUser by rememberSaveable { mutableStateOf("") }
+    val savedResponses = LocalSavedResponses.current
 
     val normalizedLookup = username
         .trim()
@@ -1313,6 +1314,24 @@ private fun ModeratorBanUserEditor(
                 maxLines = 4,
                 modifier = Modifier.fillMaxWidth(),
             )
+        }
+
+        // SAVEDRESPONSES01_EVERY_MODERATOR_MESSAGE_HAS_SAVED_RESPONSES_V1: the
+        // ban message takes a saved response, its placeholders filled.
+        savedResponses?.let { responses ->
+            item("ban-editor-saved-responses") {
+                SavedResponseControls(
+                    savedResponses = responses,
+                    currentText = messageToUser,
+                    enabled = !busy,
+                    onUse = { text ->
+                        messageToUser = fillRemovalPlaceholders(
+                            text,
+                            RemovalPlaceholderValues(author = placeholderAuthor(normalizedUsername), community = communityName),
+                        ).take(MODERATOR_BAN_MESSAGE_MAX_CHARS)
+                    },
+                )
+            }
         }
 
         item("ban-editor-actions") {

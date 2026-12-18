@@ -203,6 +203,15 @@ internal fun rememberSystemContrastLevel(): Double {
     return level.toDouble().coerceIn(0.0, 1.0)
 }
 
+/**
+ * Android's contrast level now, outside a composition (the widgets, WIDGETTHEME01, are drawn
+ * again rather than listening).
+ */
+internal fun systemContrastLevel(context: Context): Double =
+    ((context.getSystemService(Context.UI_MODE_SERVICE) as UiModeManager?)?.contrastLevel() ?: 0f)
+        .toDouble()
+        .coerceIn(0.0, 1.0)
+
 private fun UiModeManager.contrastLevel(): Float =
     if (systemContrastSupported()) contrast else 0f
 

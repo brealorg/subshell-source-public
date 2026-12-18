@@ -62,9 +62,11 @@ import io.github.brealorg.subshell.ui.symbols.Symbols
 internal data class ModeratorQuickActionsEntryPoints(
     val canModerate: (String) -> Boolean,
     val moderate: (ModeratorReportTarget, RedditModeratorAction) -> Unit,
-    val requestRemoval: (ModeratorReportTarget) -> Unit,
-    // REFINE03_THE_MODERATE_SHEET_BANS_OR_MUTES_THE_AUTHOR_V1: the item's author, for Ban and Mute.
-    val openSheet: (ModeratorReportTarget, (() -> Unit)?, String?) -> Unit = { _, _, _ -> },
+    // REMOVALFILL01: the author and post title fill the removal message's placeholders.
+    val requestRemoval: (ModeratorReportTarget, ModeratorRemovalSubject) -> Unit,
+    // REFINE03_THE_MODERATE_SHEET_BANS_OR_MUTES_THE_AUTHOR_V1: the item's author, for Ban and Mute;
+    // REMOVALFILL01: the post's title, for the removal message.
+    val openSheet: (ModeratorReportTarget, (() -> Unit)?, String?, String?) -> Unit = { _, _, _, _ -> },
 )
 
 internal val LocalModeratorQuickActions =
@@ -80,7 +82,11 @@ internal class ModeratorQuickActionsState {
 
     /** REFINE03_THE_MODERATE_SHEET_BANS_OR_MUTES_THE_AUTHOR_V1: the open sheet's author. */
     var sheetAuthor by mutableStateOf<String?>(null)
+
+    /** REMOVALFILL01: the open sheet's post title. */
+    var sheetPostTitle by mutableStateOf<String?>(null)
     var pendingRemoval by mutableStateOf<ModeratorReportTarget?>(null)
+    var pendingRemovalSubject by mutableStateOf(ModeratorRemovalSubject())
 
     /** ISSUE295_SPAM_ASKS_FROM_THE_SHEET_TOO_V1: the spam question waiting for an answer. */
     var pendingSpam by mutableStateOf<RedditModeratorActionRequest?>(null)
@@ -113,6 +119,7 @@ internal fun ModeratorMenuItem(
     onDismissMenu: () -> Unit,
     onChangeFlair: (() -> Unit)? = null,
     author: String? = null,
+    postTitle: String? = null,
 ) {
     val entries = LocalModeratorQuickActions.current ?: return
     val resolved = target ?: return
@@ -123,7 +130,7 @@ internal fun ModeratorMenuItem(
         leadingIcon = { Icon(Symbols.AdminPanelSettings, contentDescription = null) },
         onClick = {
             onDismissMenu()
-            entries.openSheet(resolved, onChangeFlair, author)
+            entries.openSheet(resolved, onChangeFlair, author, postTitle)
         },
     )
 }
@@ -255,8 +262,14 @@ internal fun ModeratorQuickActionsHost(
             quickActions.sheetTarget = null
             quickActions.sheetChangeFlair = null
             quickActions.sheetAuthor = null
+            quickActions.sheetPostTitle = null
         }
         val manageUsers = community?.takeIf(userManagement.canInspect)
+        // REMOVALFILL01: read while the sheet is open; it closes before its action runs.
+        val removalSubject = ModeratorRemovalSubject(
+            author = quickActions.sheetAuthor,
+            postTitle = quickActions.sheetPostTitle,
+        )
         ModeratorActionsSheet(
             target = target,
             onModerate = { action ->
@@ -269,7 +282,10 @@ internal fun ModeratorQuickActionsHost(
                     }
                 }
             },
-            onRemove = { quickActions.pendingRemoval = target },
+            onRemove = {
+                quickActions.pendingRemovalSubject = removalSubject
+                quickActions.pendingRemoval = target
+            },
             onOpenReports = { reports?.open?.invoke(target) },
             onOpenContentControls = { contentControls?.open?.invoke(target) },
             onDismiss = closeSheet,
@@ -342,6 +358,7 @@ internal fun ModeratorQuickActionsHost(
                 },
                 onDismiss = { quickActions.pendingRemoval = null },
                 savedResponses = savedResponses,
+                placeholders = removalPlaceholderValues(target, quickActions.pendingRemovalSubject),
             )
         }
     }
@@ -461,7 +478,7 @@ internal fun ModeratorQueueItemActions(
         }
         TextButton(
             modifier = Modifier.heightIn(min = 48.dp),
-            onClick = { entries.requestRemoval(target) },
+            onClick = { entries.requestRemoval(target, item.removalSubject()) },
             enabled = !inProgress,
         ) {
             ModeratorActionIcon(Symbols.Block)
@@ -469,7 +486,7 @@ internal fun ModeratorQueueItemActions(
             Text(stringResource(R.string.comp_remove))
         }
         Spacer(Modifier.weight(1f))
-        IconButton(onClick = { entries.openSheet(target, null, item.author) }) {
+        IconButton(onClick = { entries.openSheet(target, null, item.author, item.removalSubject().postTitle) }) {
             Icon(Symbols.MoreVert, contentDescription = stringResource(R.string.comp_more_moderator_actions))
         }
     }
@@ -478,3 +495,12 @@ internal fun ModeratorQueueItemActions(
 /** ISSUE295_REMOVED_POST_IS_MARKED_V1: a removed post is marked for a moderator of its community. */
 internal fun postShowsRemoved(post: io.github.brealorg.subshell.model.Post, entries: ModeratorQuickActionsEntryPoints?): Boolean =
     post.removed && entries?.canModerate?.invoke(post.community) == true
+
+/** REMOVALFILL01: a queue item's author and the title of its post. */
+internal fun RedditModeratorQueueItem.removalSubject(): ModeratorRemovalSubject = ModeratorRemovalSubject(
+    author = author,
+    postTitle = when (kind) {
+        RedditModeratorQueueKind.POST -> details.post?.title ?: summary
+        RedditModeratorQueueKind.COMMENT -> details.linkTitle ?: details.post?.title
+    },
+)

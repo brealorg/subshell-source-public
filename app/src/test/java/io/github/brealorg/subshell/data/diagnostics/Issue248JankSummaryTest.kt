@@ -21,7 +21,15 @@ class Issue248JankSummaryTest {
         tally.add(durationNanos = 20_000_000, isJank = true, screen = "Some Title With Spaces")
 
         assertEquals(
-            JankSummary(frames = 104, jankFrames = 4, worstFrameMs = 90, worstScreen = "post"),
+            // DIAGDETAIL01_THE_WORST_FRAME_SAYS_WHERE_V1: the slowest frame's screen and start mark too.
+            JankSummary(
+                frames = 104,
+                jankFrames = 4,
+                worstFrameMs = 90,
+                worstScreen = "post",
+                worstFrameScreen = "post",
+                worstFrameAtStart = false,
+            ),
             tally.drain(),
         )
         assertNull(tally.drain())

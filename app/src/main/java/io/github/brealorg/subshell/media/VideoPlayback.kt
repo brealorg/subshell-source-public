@@ -38,6 +38,8 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.text.Cue
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
+import io.github.brealorg.subshell.data.diagnostics.diagnosticCodeLocation
+import io.github.brealorg.subshell.data.diagnostics.diagnosticRootExceptionClass
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
@@ -527,6 +529,12 @@ class VideoPlaybackCoordinator internal constructor(context: Context) {
             // first frame posted by the previous item before attach switched
             // media does not mark the new video as rendered.
             if (player.currentMediaItem?.mediaId != activeMedia?.mediaId) return
+            // DIAGDETAIL01_MEDIA_COUNTS_GIVE_THE_FAILURE_RATE_V1: a video counts once as started.
+            if (renderedMediaId != activeMedia?.mediaId) {
+                io.github.brealorg.subshell.data.diagnostics.MediaOutcomeCounts.count(
+                    io.github.brealorg.subshell.data.diagnostics.MediaOutcome.VIDEO_STARTED,
+                )
+            }
             renderedMediaId = activeMedia?.mediaId
             MediaPerformanceTrace.mark(
                 event = "first_frame_rendered",
@@ -604,8 +612,22 @@ class VideoPlaybackCoordinator internal constructor(context: Context) {
                     transportKind = VideoFailureTransportKind.OTHER,
                 )
             }
+            // DIAGDETAIL01_A_FAILURE_SAYS_WHERE_IT_HAPPENED_V1: what Media3 says about the error,
+            // in the private report (no address); the address and the whole trace go only into a
+            // detailed log the reader turned on (DIAGDETAIL02).
+            val sourceUri = media.sources.getOrNull(activeSourceIndex)?.uri
+            val located = sourceFailure.copy(
+                exceptionClass = error.diagnosticRootExceptionClass(),
+                diagnosticDetail = media3FailureDetail(error, sourceUri),
+            )
+            io.github.brealorg.subshell.data.diagnostics.DetailedDiagnostics.record(
+                kind = "video_error code=${error.errorCode} source_index=$activeSourceIndex",
+                url = sourceUri,
+                detail = "media=${media.mediaId} kind=${media.sources.getOrNull(activeSourceIndex)?.kind}",
+                error = error,
+            )
             videoSourceFailures.removeAll { it.sourceIndex == activeSourceIndex }
-            videoSourceFailures += sourceFailure
+            videoSourceFailures += located
             MediaPerformanceTrace.mark(
                 event = "player_error",
                 mediaId = media.mediaId,
@@ -631,6 +653,9 @@ class VideoPlaybackCoordinator internal constructor(context: Context) {
                     mediaId = media.mediaId,
                     attemptId = videoFailureAttemptId,
                     sources = videoSourceFailures.toList(),
+                )
+                io.github.brealorg.subshell.data.diagnostics.MediaOutcomeCounts.count(
+                    io.github.brealorg.subshell.data.diagnostics.MediaOutcome.VIDEO_FAILED,
                 )
                 terminalErrorCode = error.errorCode
                 playRequested = false
@@ -2024,4 +2049,38 @@ internal tailrec fun Context.findLifecycleOwner(): LifecycleOwner? = when (this)
     is LifecycleOwner -> this
     is ContextWrapper -> baseContext.findLifecycleOwner()
     else -> null
+}
+
+/**
+ * DIAGDETAIL01_A_FAILURE_SAYS_WHERE_IT_HAPPENED_V1: where Media3 says [error] came from (source,
+ * renderer, unexpected, remote), the decoder that failed, the sample format and the kind of host.
+ * Media3's 1004 (ERROR_CODE_FAILED_RUNTIME_CHECK) is an unexpected exception inside the player;
+ * its class and code location are what say which one.
+ */
+@AndroidxOptIn(UnstableApi::class)
+internal fun media3FailureDetail(
+    error: androidx.media3.common.PlaybackException,
+    sourceUri: String?,
+): io.github.brealorg.subshell.data.diagnostics.FailureDiagnosticDetail? {
+    val exo = error as? androidx.media3.exoplayer.ExoPlaybackException
+    val type = when (exo?.type) {
+        androidx.media3.exoplayer.ExoPlaybackException.TYPE_SOURCE -> "source"
+        androidx.media3.exoplayer.ExoPlaybackException.TYPE_RENDERER -> "renderer"
+        androidx.media3.exoplayer.ExoPlaybackException.TYPE_UNEXPECTED -> "unexpected"
+        androidx.media3.exoplayer.ExoPlaybackException.TYPE_REMOTE -> "remote"
+        else -> null
+    }
+    val decoder = generateSequence<Throwable>(error) { it.cause }.take(8).firstNotNullOfOrNull { cause ->
+        (cause as? androidx.media3.exoplayer.mediacodec.MediaCodecRenderer.DecoderInitializationException)
+            ?.codecInfo?.name
+            ?: (cause as? androidx.media3.exoplayer.mediacodec.MediaCodecDecoderException)?.codecInfo?.name
+    }
+    val format = exo?.rendererFormat
+    return io.github.brealorg.subshell.data.diagnostics.FailureDiagnosticDetail.safe(
+        codeLocation = error.diagnosticCodeLocation(),
+        mediaErrorType = type,
+        mediaDecoder = decoder,
+        mediaMime = format?.sampleMimeType ?: format?.containerMimeType,
+        mediaHost = io.github.brealorg.subshell.data.diagnostics.diagnosticMediaHost(sourceUri),
+    )
 }

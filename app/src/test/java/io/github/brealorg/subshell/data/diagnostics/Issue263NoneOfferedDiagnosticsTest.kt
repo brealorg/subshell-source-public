@@ -49,7 +49,8 @@ class Issue263NoneOfferedDiagnosticsTest {
         val log = File(directory, "events-v1.log")
         val lines = log.readLines()
         val eventLine = lines.single { it.startsWith("E|") }
-        assertEquals(31, eventLine.split('|').size)
+        // DIAGDETAIL01 appended eight fields after these (39 now); this test pins the 27-field line.
+        assertTrue(eventLine.split('|').size >= 31)
         log.writeText(listOf(lines.first(), eventLine.split('|').take(27).joinToString("|")).joinToString("\n", postfix = "\n"))
 
         val snapshot = store().snapshot()

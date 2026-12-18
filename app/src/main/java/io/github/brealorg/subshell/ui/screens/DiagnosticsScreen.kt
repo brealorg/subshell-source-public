@@ -1,5 +1,14 @@
 package io.github.brealorg.subshell.ui.screens
 
+import io.github.brealorg.subshell.R
+import io.github.brealorg.subshell.data.diagnostics.DetailedDiagnostics
+import io.github.brealorg.subshell.data.diagnostics.DetailedLogState
+import io.github.brealorg.subshell.data.diagnostics.DetailedLogSummary
+import io.github.brealorg.subshell.data.diagnostics.MediaOutcomeCounts
+import io.github.brealorg.subshell.data.diagnostics.detailedLogSummary
+import io.github.brealorg.subshell.data.diagnostics.renderDetailedLog
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.horizontalScroll
@@ -139,6 +148,20 @@ internal fun DiagnosticsScreen(
     var accessCheck by remember { mutableStateOf<RedditAccessCheckRecord?>(null) }
     var accessCheckBusy by remember { mutableStateOf(false) }
     var privateData by remember { mutableStateOf<PrivateDataStatus?>(null) }
+    // DIAGDETAIL02_A_DETAILED_LOG_IS_A_CHOICE_V1
+    var detailedState by remember { mutableStateOf(DetailedLogState()) }
+    var detailedEntries by remember { mutableIntStateOf(0) }
+    var detailedDialogName by rememberSaveable { mutableStateOf(DetailedLoggingDialog.NONE.name) }
+    var detailedShare by remember { mutableStateOf<Pair<DetailedLogSummary, String>?>(null) }
+    suspend fun reloadDetailed() {
+        val (state, entries) = withContext(Dispatchers.IO) {
+            val state = DetailedDiagnostics.refresh()
+            state to (DetailedDiagnostics.log()?.status()?.entries ?: 0)
+        }
+        detailedState = state
+        detailedEntries = entries
+    }
+    LaunchedEffect(appContext) { reloadDetailed() }
     LaunchedEffect(appContext) {
         privateData = withContext(Dispatchers.IO) {
             runCatching { SealedKeysPreferences.statusOf(appContext) }.getOrNull()
@@ -185,6 +208,10 @@ internal fun DiagnosticsScreen(
                             .RedditReadDiagnostics.rateLimitSnapshot(),
                         // REDDITCHECK01_CHECK_REDDIT_ACCESS_V1
                         redditAccessCheck = accessCheckStore.read(),
+                        // DIAGDETAIL01_MEDIA_COUNTS_GIVE_THE_FAILURE_RATE_V1
+                        mediaCounts = MediaOutcomeCounts.read(),
+                        // DIAGDETAIL01_THE_REPORT_SAYS_A_DETAILED_LOG_EXISTS_V1
+                        detailedLog = DetailedDiagnostics.log()?.status(),
                     )
                     val staged = stageDiagnosticReport(appContext, reportText)
                     updated to staged
@@ -271,10 +298,15 @@ internal fun DiagnosticsScreen(
                                 io.github.brealorg.subshell.data.diagnostics.RedditRefusalStore(appContext).clear()
                                 io.github.brealorg.subshell.data.diagnostics.RedditReadEventStore(appContext).clear()
                                 accessCheckStore.clear()
+                                // DIAGDETAIL02_THE_LOG_IS_SEALED_AND_LOCAL_V1: Clear takes the detailed
+                                // entries and the media counts too (the on/off choice stays).
+                                DetailedDiagnostics.log()?.clearEntries()
+                                MediaOutcomeCounts.clear()
                                 io.github.brealorg.subshell.data.diagnostics.clearStagedDiagnosticReports(appContext)
                                 store.snapshot()
                             }
                             accessCheck = null
+                            reloadDetailed()
                             showMessage("Diagnostic history cleared")
                         }
                     },
@@ -288,6 +320,59 @@ internal fun DiagnosticsScreen(
                 }
             },
         )
+    }
+
+    // DIAGDETAIL02_EVERY_WAY_IN_PASSES_A_WARNING_V1
+    when (DetailedLoggingDialog.valueOf(detailedDialogName)) {
+        DetailedLoggingDialog.DAY, DetailedLoggingDialog.ALWAYS -> {
+            val always = detailedDialogName == DetailedLoggingDialog.ALWAYS.name
+            DetailedLoggingEnableDialog(
+                always = always,
+                onConfirm = {
+                    detailedDialogName = DetailedLoggingDialog.NONE.name
+                    coroutineScope.launch {
+                        withContext(Dispatchers.IO) {
+                            DetailedDiagnostics.log()?.let { log ->
+                                if (always) {
+                                    log.keepOn()
+                                    io.github.brealorg.subshell.data.diagnostics.DetailedLogExpiry.cancel(appContext)
+                                } else {
+                                    log.turnOnForADay().untilEpochMs?.let { until ->
+                                        io.github.brealorg.subshell.data.diagnostics.DetailedLogExpiry.schedule(appContext, until)
+                                    }
+                                }
+                            }
+                        }
+                        reloadDetailed()
+                    }
+                },
+                onDismiss = { detailedDialogName = DetailedLoggingDialog.NONE.name },
+            )
+        }
+        // A recreation keeps the dialog's name but not the text it showed: it closes, and Share is
+        // pressed again.
+        DetailedLoggingDialog.SHARE -> detailedShare?.let { (summary, text) ->
+            val shareFailed = stringResource(R.string.diag_detailed_share_failed)
+            DetailedLogShareDialog(
+                summary = summary,
+                text = text,
+                onShare = {
+                    detailedDialogName = DetailedLoggingDialog.NONE.name
+                    coroutineScope.launch {
+                        val staged = withContext(Dispatchers.IO) {
+                            runCatching {
+                                stageDiagnosticReport(appContext, text, namePrefix = io.github.brealorg.subshell.data.diagnostics.DetailedDiagnosticLog.STAGED_NAME_PREFIX)
+                            }.getOrNull()
+                        }
+                        val shared = staged != null &&
+                            shareDiagnosticReport(context, staged, subject = "subshell detailed diagnostic log")
+                        if (!shared) showMessage(shareFailed)
+                    }
+                },
+                onDismiss = { detailedDialogName = DetailedLoggingDialog.NONE.name },
+            )
+        } ?: LaunchedEffect(Unit) { detailedDialogName = DetailedLoggingDialog.NONE.name }
+        DetailedLoggingDialog.NONE -> Unit
     }
 
     if (subsystemSheetVisible) {
@@ -540,6 +625,39 @@ internal fun DiagnosticsScreen(
                             modifier = Modifier.padding(bottom = 12.dp),
                         )
                     }
+                }
+
+                item("diagnostics-detailed-logging") {
+                    val turnedOff = stringResource(R.string.diag_detailed_turned_off)
+                    DetailedLoggingCard(
+                        state = detailedState,
+                        entries = detailedEntries,
+                        onTurnOnForADay = { detailedDialogName = DetailedLoggingDialog.DAY.name },
+                        onKeepOn = { detailedDialogName = DetailedLoggingDialog.ALWAYS.name },
+                        onTurnOff = {
+                            coroutineScope.launch {
+                                withContext(Dispatchers.IO) {
+                                    DetailedDiagnostics.log()?.turnOff()
+                                    io.github.brealorg.subshell.data.diagnostics.DetailedLogExpiry.cancel(appContext)
+                                }
+                                reloadDetailed()
+                                showMessage(turnedOff)
+                            }
+                        },
+                        onShare = {
+                            coroutineScope.launch {
+                                detailedShare = withContext(Dispatchers.IO) {
+                                    val entries = DetailedDiagnostics.log()?.entries().orEmpty()
+                                    detailedLogSummary(entries) to renderDetailedLog(
+                                        entries,
+                                        diagnosticReportEnvironment(appContext),
+                                    )
+                                }
+                                detailedDialogName = DetailedLoggingDialog.SHARE.name
+                            }
+                        },
+                        modifier = Modifier.padding(bottom = 12.dp),
+                    )
                 }
 
                 item("diagnostics-privacy") {

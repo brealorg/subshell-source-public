@@ -10,6 +10,15 @@ import io.github.brealorg.subshell.ui.SubshellState
 internal const val JANK_SCREEN_STATE = "screen"
 
 /**
+ * DIAGDETAIL01_THE_WORST_FRAME_SAYS_WHERE_V1: the last screen type put in front, for a frame that
+ * carries no JankStats state (it read "unknown").
+ */
+internal object JankScreens {
+    @Volatile
+    var current: String? = null
+}
+
+/**
  * ISSUE248_JANK_SUMMARY_PER_FOREGROUND_SESSION_V1 (#248): tells JankStats which
  * screen type is in front, so a slow frame is counted against it. The token is
  * the route's kind (home, post, settings …), never an ID, name or text.
@@ -19,6 +28,7 @@ internal fun JankScreenStateEffect(state: SubshellState) {
     val view = LocalView.current
     val token = jankScreenToken(state.currentNavigationRoute)
     DisposableEffect(view, token) {
+        JankScreens.current = token
         val holder = PerformanceMetricsState.getHolderForHierarchy(view)
         holder.state?.putState(JANK_SCREEN_STATE, token)
         onDispose { holder.state?.removeState(JANK_SCREEN_STATE) }

@@ -181,6 +181,9 @@ internal object CrashRecorder {
     ): Thread.UncaughtExceptionHandler = Thread.UncaughtExceptionHandler { thread, throwable ->
         try {
             store.record(crashRecordOf(throwable))
+            // DIAGDETAIL02_A_DETAILED_LOG_IS_A_CHOICE_V1: the whole trace, with its texts, only
+            // when the reader turned the detailed log on.
+            DetailedDiagnostics.recordNow("crash", throwable)
         } catch (_: Throwable) {
             // Recording must never stand between the crash and Android.
         } finally {

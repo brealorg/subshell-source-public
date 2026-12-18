@@ -78,6 +78,8 @@ internal class SettingsState(
     initialPostSwipeRightAction: PostSwipeAction,
     initialCommentSwipeLeftAction: CommentSwipeAction,
     initialCommentSwipeRightAction: CommentSwipeAction,
+    initialInboxSwipeLeftAction: io.github.brealorg.subshell.ui.InboxSwipeAction = io.github.brealorg.subshell.ui.InboxSwipeAction.READ,
+    initialInboxSwipeRightAction: io.github.brealorg.subshell.ui.InboxSwipeAction = io.github.brealorg.subshell.ui.InboxSwipeAction.SET_ASIDE,
     initialSwipeDistance: io.github.brealorg.subshell.ui.SwipeDistance =
         io.github.brealorg.subshell.ui.SwipeDistance.STANDARD,
     initialCommentPictureLoading: io.github.brealorg.subshell.ui.CommentPictureLoading =
@@ -187,6 +189,11 @@ internal class SettingsState(
     var commentSwipeLeftAction by mutableStateOf(initialCommentSwipeLeftAction)
         internal set
     var commentSwipeRightAction by mutableStateOf(initialCommentSwipeRightAction)
+        internal set
+    // INBOXSWIPE01_AN_INBOX_ROW_IS_SWIPED_AS_A_POST_IS_V1
+    var inboxSwipeLeftAction by mutableStateOf(initialInboxSwipeLeftAction)
+        internal set
+    var inboxSwipeRightAction by mutableStateOf(initialInboxSwipeRightAction)
         internal set
     // SWIPEDISTANCE01_THE_READER_PICKS_HOW_FAR_A_SWIPE_GOES_V1
     var swipeDistance by mutableStateOf(initialSwipeDistance)
@@ -405,6 +412,16 @@ internal class SettingsState(
     fun updateCommentSwipeRightAction(action: CommentSwipeAction) {
         commentSwipeRightAction = action
         persistPreference(SubshellSettings.COMMENT_SWIPE_RIGHT_ACTION, action.name)
+    }
+
+    fun updateInboxSwipeLeftAction(action: io.github.brealorg.subshell.ui.InboxSwipeAction) {
+        inboxSwipeLeftAction = action
+        persistPreference(SubshellSettings.INBOX_SWIPE_LEFT_ACTION, action.name)
+    }
+
+    fun updateInboxSwipeRightAction(action: io.github.brealorg.subshell.ui.InboxSwipeAction) {
+        inboxSwipeRightAction = action
+        persistPreference(SubshellSettings.INBOX_SWIPE_RIGHT_ACTION, action.name)
     }
 
     fun updateSwipeDistance(distance: io.github.brealorg.subshell.ui.SwipeDistance) {

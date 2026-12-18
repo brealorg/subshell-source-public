@@ -1,6 +1,7 @@
 package io.github.brealorg.subshell.data.diagnostics
 
 import android.content.Context
+import io.github.brealorg.subshell.BuildConfig
 import io.github.brealorg.subshell.bestEffort
 import java.io.File
 import java.io.IOException
@@ -16,6 +17,8 @@ internal class DiagnosticEventStore private constructor(
     private val maxBytes: Int,
     // DIAG04_NETWORK_STATE_V1: read when a background failure is recorded without one.
     private val networkState: () -> DiagnosticNetworkState?,
+    // DIAGDETAIL01_EACH_EVENT_SAYS_ITS_VERSION_V1: stamped on every event this store writes.
+    private val versionCode: Long = BuildConfig.VERSION_CODE.toLong(),
 ) {
     // STRICTMODE02_DIAGNOSTIC_FOLDER_RESOLVED_ON_FIRST_USE_V1 (#243): every
     // error report on screen makes a store in composition, and resolving
@@ -28,7 +31,9 @@ internal class DiagnosticEventStore private constructor(
         maxEvents: Int = DEFAULT_MAX_DIAGNOSTIC_EVENTS,
         maxBytes: Int = DEFAULT_MAX_DIAGNOSTIC_BYTES,
         networkState: () -> DiagnosticNetworkState? = { null },
-    ) : this({ directory }, maxEvents, maxBytes, networkState)
+        // 0 stamps nothing (tests that compare the events they recorded).
+        versionCode: Long = 0L,
+    ) : this({ directory }, maxEvents, maxBytes, networkState, versionCode)
 
     constructor(context: Context) : this(
         directoryProvider = {
@@ -50,6 +55,7 @@ internal class DiagnosticEventStore private constructor(
         nowEpochMs: Long = System.currentTimeMillis(),
     ): DiagnosticSnapshot = recordingSafely {
         require(scopeKey.isNotBlank())
+        DetailedDiagnostics.recordEvent(DiagnosticOperation.VIEWPORT_ERROR_PRESENTED, scopeKey, details)
         recordLocked(
             DiagnosticEvents.viewportFailure(
                 subsystem = diagnosticSubsystemForScope(scopeKey),
@@ -68,6 +74,7 @@ internal class DiagnosticEventStore private constructor(
         nowEpochMs: Long = System.currentTimeMillis(),
     ): DiagnosticSnapshot = recordingSafely {
         require(scopeKey.isNotBlank())
+        DetailedDiagnostics.recordEvent(presentationKind.diagnosticOperation(), scopeKey, details)
         recordLocked(
             DiagnosticEvents.presentedFailure(
                 subsystem = diagnosticSubsystemForScope(scopeKey),
@@ -87,6 +94,7 @@ internal class DiagnosticEventStore private constructor(
         nowEpochMs: Long = System.currentTimeMillis(),
     ): DiagnosticSnapshot = recordingSafely {
         require(scopeKey.isNotBlank())
+        DetailedDiagnostics.recordEvent(DiagnosticOperation.BACKGROUND_SYNC_FAILED, scopeKey, details)
         val event = DiagnosticEvents.backgroundFailure(
             subsystem = diagnosticSubsystemForScope(scopeKey),
             scopeFingerprint = scopeFingerprint(scopeKey),
@@ -103,6 +111,7 @@ internal class DiagnosticEventStore private constructor(
         nowEpochMs: Long = System.currentTimeMillis(),
     ): DiagnosticSnapshot = recordingSafely {
         require(scopeKey.isNotBlank())
+        DetailedDiagnostics.recordEvent(DiagnosticOperation.BACKGROUND_AUTHORIZATION_REQUIRED, scopeKey, null)
         recordLocked(
             DiagnosticEvents.backgroundAuthorizationRequired(
                 subsystem = diagnosticSubsystemForScope(scopeKey),
@@ -119,6 +128,7 @@ internal class DiagnosticEventStore private constructor(
         nowEpochMs: Long = System.currentTimeMillis(),
     ): DiagnosticSnapshot = recordingSafely {
         require(scopeKey.isNotBlank())
+        DetailedDiagnostics.recordEvent(DiagnosticOperation.NOTIFICATION_POST_FAILED, scopeKey, details)
         recordLocked(
             DiagnosticEvents.notificationPostFailure(
                 subsystem = diagnosticSubsystemForScope(scopeKey),
@@ -193,7 +203,12 @@ internal class DiagnosticEventStore private constructor(
         recordLocked(DiagnosticEvents.listingPostSkipped(jsonPath, nowEpochMs))
     }
 
-    private fun recordLocked(event: DiagnosticEvent): DiagnosticSnapshot {
+    private fun recordLocked(unstamped: DiagnosticEvent): DiagnosticSnapshot {
+        val event = if (unstamped.appVersionCode == null && versionCode > 0L) {
+            unstamped.copy(appVersionCode = versionCode)
+        } else {
+            unstamped
+        }
         val loaded = readState()
         val previous = loaded.events.lastOrNull()
         if (
@@ -464,6 +479,17 @@ internal class DiagnosticEventStore private constructor(
         event.searchedCommunities?.toString() ?: NULL_TOKEN,
         event.accountOver18.encodeBoolean(),
         event.accountSearchOver18.encodeBoolean(),
+        // DIAGDETAIL01_EACH_EVENT_SAYS_ITS_VERSION_V1 + DIAGDETAIL01_A_FAILURE_SAYS_WHERE_IT_HAPPENED_V1
+        // + DIAGDETAIL01_THE_WORST_FRAME_SAYS_WHERE_V1: appended; a 31-field line from before reads
+        // with these empty.
+        event.appVersionCode?.toString() ?: NULL_TOKEN,
+        event.failure?.codeLocation?.let(::encodeSafeText) ?: NULL_TOKEN,
+        event.failure?.mediaErrorType ?: NULL_TOKEN,
+        event.failure?.mediaDecoder?.let(::encodeSafeText) ?: NULL_TOKEN,
+        event.failure?.mediaMime?.let(::encodeSafeText) ?: NULL_TOKEN,
+        event.failure?.mediaHost ?: NULL_TOKEN,
+        event.worstFrameScreen ?: NULL_TOKEN,
+        event.worstFrameAtStart.encodeBoolean(),
     ).joinToString(separator = "|")
 
     private fun Boolean?.encodeBoolean(): String = when (this) {
@@ -491,6 +517,11 @@ internal class DiagnosticEventStore private constructor(
                 networkValidated = parts.getOrNull(19)?.nullableBoolean(),
                 networkMetered = parts.getOrNull(20)?.nullableBoolean(),
                 deviceIdle = parts.getOrNull(21)?.nullableBoolean(),
+                codeLocation = parts.getOrNull(32)?.nullableSafeText(),
+                mediaErrorType = parts.getOrNull(33)?.nullableToken(),
+                mediaDecoder = parts.getOrNull(34)?.nullableSafeText(),
+                mediaMime = parts.getOrNull(35)?.nullableSafeText(),
+                mediaHost = parts.getOrNull(36)?.nullableToken(),
             ).takeUnless { it == DiagnosticFailureSnapshot() }
 
             DiagnosticEvent(
@@ -512,6 +543,9 @@ internal class DiagnosticEventStore private constructor(
                 searchedCommunities = parts.getOrNull(28)?.nullableLong()?.toInt(),
                 accountOver18 = parts.getOrNull(29)?.nullableBoolean(),
                 accountSearchOver18 = parts.getOrNull(30)?.nullableBoolean(),
+                appVersionCode = parts.getOrNull(31)?.nullableLong(),
+                worstFrameScreen = parts.getOrNull(37)?.nullableToken(),
+                worstFrameAtStart = parts.getOrNull(38)?.nullableBoolean(),
             )
         }.getOrNull()
     }
@@ -597,7 +631,7 @@ private const val SCOPE_FINGERPRINT_BYTES = 8
 private const val DIAGNOSTIC_HEADER_PREFIX = "SUBSHELL_DIAGNOSTICS_V1"
 private const val EVENT_PREFIX = "E"
 private const val LEGACY_EVENT_FIELD_COUNT = 16
-private const val EVENT_FIELD_COUNT = 31
+private const val EVENT_FIELD_COUNT = 39
 private const val NULL_TOKEN = "-"
 private const val TRUE_TOKEN = "1"
 private const val FALSE_TOKEN = "0"

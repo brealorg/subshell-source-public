@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.brealorg.subshell.ui.CommentSwipeAction
+import io.github.brealorg.subshell.ui.InboxSwipeAction
 import io.github.brealorg.subshell.ui.PostSwipeAction
 import io.github.brealorg.subshell.ui.symbols.Symbols
 
@@ -45,6 +46,7 @@ import io.github.brealorg.subshell.ui.symbols.Symbols
 internal enum class SwipeActionSettingsTarget {
     POSTS,
     COMMENTS,
+    INBOX,
 }
 
 private enum class SwipeActionChoiceTarget {
@@ -52,6 +54,8 @@ private enum class SwipeActionChoiceTarget {
     POST_RIGHT,
     COMMENT_LEFT,
     COMMENT_RIGHT,
+    INBOX_LEFT,
+    INBOX_RIGHT,
 }
 
 /**
@@ -76,6 +80,11 @@ internal fun SwipeActionsSettingsSummary(
     onPostRightActionChange: (PostSwipeAction) -> Unit,
     onCommentLeftActionChange: (CommentSwipeAction) -> Unit,
     onCommentRightActionChange: (CommentSwipeAction) -> Unit,
+    // INBOXSWIPE01_AN_INBOX_ROW_IS_SWIPED_AS_A_POST_IS_V1
+    inboxLeftAction: InboxSwipeAction = InboxSwipeAction.READ,
+    inboxRightAction: InboxSwipeAction = InboxSwipeAction.SET_ASIDE,
+    onInboxLeftActionChange: (InboxSwipeAction) -> Unit = {},
+    onInboxRightActionChange: (InboxSwipeAction) -> Unit = {},
 ) {
     var choiceTargetName by rememberSaveable { mutableStateOf<String?>(null) }
     val choiceTarget = choiceTargetName?.let { stored ->
@@ -181,6 +190,28 @@ internal fun SwipeActionsSettingsSummary(
                     },
                 )
             }
+
+            HorizontalDivider()
+
+            SwipeSummaryRow(
+                label = stringResource(R.string.all_inbox),
+                value = physicalSwipeSummary(stringResource(inboxLeftAction.labelRes), stringResource(inboxRightAction.labelRes)),
+                expanded = expandedTarget == SwipeActionSettingsTarget.INBOX,
+                onClick = {
+                    onExpandedTargetChange(
+                        if (expandedTarget == SwipeActionSettingsTarget.INBOX) null else SwipeActionSettingsTarget.INBOX,
+                    )
+                },
+            )
+
+            if (expandedTarget == SwipeActionSettingsTarget.INBOX) {
+                InlineSwipeActionRows(
+                    leftValue = stringResource(inboxLeftAction.labelRes),
+                    rightValue = stringResource(inboxRightAction.labelRes),
+                    onLeftClick = { choiceTargetName = SwipeActionChoiceTarget.INBOX_LEFT.name },
+                    onRightClick = { choiceTargetName = SwipeActionChoiceTarget.INBOX_RIGHT.name },
+                )
+            }
         }
     }
 
@@ -228,6 +259,30 @@ internal fun SwipeActionsSettingsSummary(
             label = { stringResource(it.labelRes) },
             onSelect = { action ->
                 onCommentRightActionChange(action)
+                choiceTargetName = null
+            },
+            onDismiss = { choiceTargetName = null },
+        )
+
+        SwipeActionChoiceTarget.INBOX_LEFT -> SwipeActionRadioDialog(
+            title = stringResource(R.string.set_inbox_swipe_left),
+            options = InboxSwipeAction.entries,
+            selected = inboxLeftAction,
+            label = { stringResource(it.labelRes) },
+            onSelect = { action ->
+                onInboxLeftActionChange(action)
+                choiceTargetName = null
+            },
+            onDismiss = { choiceTargetName = null },
+        )
+
+        SwipeActionChoiceTarget.INBOX_RIGHT -> SwipeActionRadioDialog(
+            title = stringResource(R.string.set_inbox_swipe_right),
+            options = InboxSwipeAction.entries,
+            selected = inboxRightAction,
+            label = { stringResource(it.labelRes) },
+            onSelect = { action ->
+                onInboxRightActionChange(action)
                 choiceTargetName = null
             },
             onDismiss = { choiceTargetName = null },

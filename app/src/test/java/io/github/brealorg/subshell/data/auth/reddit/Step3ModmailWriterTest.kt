@@ -150,6 +150,21 @@ class Step3ModmailWriterTest {
         assertTrue(sent.all { it.form == mapOf("conversationIds" to "abc123") })
     }
 
+    // INBOXSWIPE01_ALL_MODMAIL_IS_MARKED_READ_IN_ONE_REQUEST_V1
+    @Test
+    fun markAllReadNamesEveryConversationInOneRequest() = runBlocking {
+        writer.setReadState(
+            AuthenticatedRedditModmailReadStateRequest(
+                "reddit:me",
+                "abc123",
+                unread = false,
+                otherConversationIds = listOf("def456", "abc123", "ghi789"),
+            ),
+        )
+
+        assertEquals(listOf(mapOf("conversationIds" to "abc123,def456,ghi789")), sent.map { it.form })
+    }
+
     @Test
     fun anUnknownOutcomeIsNeverSentAgain() = runBlocking {
         status = 502

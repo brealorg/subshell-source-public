@@ -106,7 +106,9 @@ private fun notificationChannelImportance(context: Context): Map<String, String>
         when (runCatching { manager.getNotificationChannel(id) }.getOrNull()?.importance) {
             // DIAGNOISE01_AN_UNUSED_CHANNEL_IS_NOT_MISSING_V1: a channel is made with its
             // first notification, so none yet is not a fault.
-            null -> "not_created_yet"
+            // DIAGDETAIL01_A_RETIRED_CHANNEL_READS_REMOVED_V1: the shared Inbox channel #327 replaced
+            // is deleted on purpose; its absence is the move done, not a channel to come.
+            null -> if (id == LEGACY_INBOX_NOTIFICATION_CHANNEL_ID) "removed" else "not_created_yet"
             NotificationManager.IMPORTANCE_NONE -> "none"
             NotificationManager.IMPORTANCE_MIN -> "min"
             NotificationManager.IMPORTANCE_LOW -> "low"

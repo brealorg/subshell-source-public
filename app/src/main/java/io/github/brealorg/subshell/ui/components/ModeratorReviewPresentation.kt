@@ -46,6 +46,8 @@ internal fun ModeratorQueueItemSummary(
     // REFINE02_THE_PRIVATE_NOTE_SHOWS_IN_THE_MOD_QUEUE_V1: the reader's tag on the author, as on
     // feed cards and comments.
     authorTag: io.github.brealorg.subshell.ui.UserTag? = null,
+    // INBOXSWIPE01_A_QUEUE_ITEM_CAN_BE_MARKED_READ_V1: "New", as an unread Modmail row says it.
+    unread: Boolean = false,
 ) {
     val details = item.details
     val held = showsReportCount && moderatorQueueItemIsHeldWithoutReports(item)
@@ -58,12 +60,21 @@ internal fun ModeratorQueueItemSummary(
             thumbnail(Modifier.size(64.dp).clip(MaterialTheme.shapes.medium))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                item.summary,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    item.summary,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (unread) {
+                    androidx.compose.material3.Badge { Text(stringResource(R.string.comp_new)) }
+                }
+            }
             val resources = androidx.compose.ui.platform.LocalResources.current
             Text(
                 moderatorQueueItemByline(item) { age -> io.github.brealorg.subshell.ui.shortAgeText(age, resources) },

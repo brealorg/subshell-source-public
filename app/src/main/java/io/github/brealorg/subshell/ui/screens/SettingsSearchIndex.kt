@@ -105,6 +105,8 @@ internal val settingsSearchTitles: Map<String, Int> = mapOf(
     "post-swipe-right" to R.string.set_post_swipe_right,
     "comment-swipe-left" to R.string.set_comment_swipe_left,
     "comment-swipe-right" to R.string.set_comment_swipe_right,
+    "inbox-swipe-left" to R.string.set_inbox_swipe_left,
+    "inbox-swipe-right" to R.string.set_inbox_swipe_right,
     "swipe-distance" to R.string.set_swipe_distance,
     "comment-hierarchy-style" to R.string.set_comment_hierarchy,
     "comment-thread-colours" to R.string.set_thread_colours,
@@ -263,6 +265,9 @@ internal val settingsSearchEntries: List<SettingsSearchEntry> = listOf(
     setting("post-swipe-right", "Navigation", "post swipe right upvote downvote save hide none gesture"),
     setting("comment-swipe-left", "Navigation", "comment swipe left upvote downvote none gesture"),
     setting("comment-swipe-right", "Navigation", "comment swipe right upvote downvote none gesture"),
+    // INBOXSWIPE01_AN_INBOX_ROW_IS_SWIPED_AS_A_POST_IS_V1
+    setting("inbox-swipe-left", "Navigation", "inbox swipe left mark read unread dismiss archive modmail queue none gesture"),
+    setting("inbox-swipe-right", "Navigation", "inbox swipe right mark read unread dismiss archive modmail queue none gesture"),
     // SWIPEDISTANCE01_THE_READER_PICKS_HOW_FAR_A_SWIPE_GOES_V1
     setting("swipe-distance", "Navigation", "swipe distance sensitivity threshold how far short long sluggish gesture"),
     setting("comment-hierarchy-style", "Comments", "comment hierarchy guide lines parent connectors replies thread"),

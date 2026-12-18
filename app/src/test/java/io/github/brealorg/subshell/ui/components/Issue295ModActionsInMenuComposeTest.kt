@@ -73,8 +73,8 @@ class Issue295ModActionsInMenuComposeTest {
         val entries = ModeratorQuickActionsEntryPoints(
             canModerate = { community -> community == "subshell" },
             moderate = { _, _ -> },
-            requestRemoval = {},
-            openSheet = { target, _, _ -> sheets += target },
+            requestRemoval = { _, _ -> },
+            openSheet = { target, _, _, _ -> sheets += target },
         )
         composeRule.setContent {
             SubshellTheme {

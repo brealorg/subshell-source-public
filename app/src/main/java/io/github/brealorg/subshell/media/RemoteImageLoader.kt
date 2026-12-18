@@ -1,5 +1,10 @@
 package io.github.brealorg.subshell.media
 
+import io.github.brealorg.subshell.data.diagnostics.DetailedDiagnostics
+import io.github.brealorg.subshell.data.diagnostics.FailureDiagnosticDetail
+import io.github.brealorg.subshell.data.diagnostics.MediaOutcome
+import io.github.brealorg.subshell.data.diagnostics.MediaOutcomeCounts
+import io.github.brealorg.subshell.data.diagnostics.diagnosticMediaHost
 import io.github.brealorg.subshell.offline.OfflineImageStore
 import io.github.brealorg.subshell.data.network.toNetworkTransportFailureKind
 import android.content.ComponentCallbacks2
@@ -344,26 +349,27 @@ internal object RemoteImageLoader {
         (bitmapCache.get(uri) ?: bitmapCache.get(bitmapKey(uri, cover)))?.let { return RemoteMediaLoadResult.Ready(it) }
         val bytes = when (val result = loadEncodedBytes(uri, callFactory)) {
             is RemoteMediaLoadResult.Ready -> result.value
-            is RemoteMediaLoadResult.Failed -> return result
+            is RemoteMediaLoadResult.Failed -> return result.also { countImageFailure(uri, MediaOutcome.IMAGE_FAILED, it.details, null) }
         }
+        var decodeError: Throwable? = null
         val bitmap = try {
             RemoteMediaMemoryBudget.shared.withReservation(decodeReservationBytes(bytes, cover)) {
                 withContext(Dispatchers.Default) { decodeBoundedBitmap(bytes, cover) }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            decodeError = error
             null
-        } catch (_: OutOfMemoryError) {
+        } catch (error: OutOfMemoryError) {
             // MEDIA02: an image too large for the heap fails to show; it must
             // not take the app down.
+            decodeError = error
             null
         } ?: return RemoteMediaLoadResult.Failed(
-            FailureDetails(
-                retryable = false,
-                localKind = LocalFailureKind.DECODING,
-            ),
-        )
+            decodeFailureDetails(uri, decodeError),
+        ).also { countImageFailure(uri, MediaOutcome.IMAGE_FAILED, it.details, decodeError) }
+        MediaOutcomeCounts.count(MediaOutcome.IMAGE_LOADED)
         bitmapCache.put(bitmapKey(uri, cover), bitmap)
         return RemoteMediaLoadResult.Ready(bitmap)
     }
@@ -441,8 +447,9 @@ internal object RemoteImageLoader {
         // are held in memory; an out-of-memory decode still fails quietly.
         val bytes = when (val result = loadEncodedBytes(uri, callFactory, REMOTE_GIF_MAX_BYTES)) {
             is RemoteMediaLoadResult.Ready -> result.value
-            is RemoteMediaLoadResult.Failed -> return result
+            is RemoteMediaLoadResult.Failed -> return result.also { countImageFailure(uri, MediaOutcome.GIF_FAILED, it.details, null) }
         }
+        var decodeError: Throwable? = null
         val drawable = try {
             // SECHARDEN05_AN_ANIMATION_RESERVES_ITS_FRAME_V1 (security audit run 1, h14): the decoded
             // frame buffer (4 bytes a pixel), not only the encoded bytes, counts in the shared budget.
@@ -453,16 +460,16 @@ internal object RemoteImageLoader {
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            decodeError = error
             null
-        } catch (_: OutOfMemoryError) {
+        } catch (error: OutOfMemoryError) {
+            decodeError = error
             null
         } ?: return RemoteMediaLoadResult.Failed(
-            FailureDetails(
-                retryable = false,
-                localKind = LocalFailureKind.DECODING,
-            ),
-        )
+            decodeFailureDetails(uri, decodeError),
+        ).also { countImageFailure(uri, MediaOutcome.GIF_FAILED, it.details, decodeError) }
+        MediaOutcomeCounts.count(MediaOutcome.GIF_LOADED)
         return RemoteMediaLoadResult.Ready(
             RemoteAnimatedImage(
                 encodedBytes = bytes,
@@ -1058,4 +1065,39 @@ internal fun imageDiskCacheKey(uri: String): String {
     if (url.host != "preview.redd.it" && url.host != "external-preview.redd.it") return uri
     if (url.queryParameter("s") == null) return uri
     return url.newBuilder().removeAllQueryParameters("s").build().toString()
+}
+
+/**
+ * DIAGDETAIL01_A_FAILURE_SAYS_WHERE_IT_HAPPENED_V1: a picture or GIF that could not be decoded
+ * says which exception and where (it said only "decoding" before), and which kind of host.
+ */
+private fun decodeFailureDetails(uri: String, error: Throwable?): FailureDetails {
+    val plain = FailureDetails(
+        retryable = false,
+        localKind = LocalFailureKind.DECODING,
+        diagnosticDetail = FailureDiagnosticDetail.safe(mediaHost = diagnosticMediaHost(uri)),
+    )
+    return error?.let(plain::withThrowableLocation) ?: plain
+}
+
+/**
+ * DIAGDETAIL01_MEDIA_COUNTS_GIVE_THE_FAILURE_RATE_V1 + DIAGDETAIL02_A_DETAILED_LOG_IS_A_CHOICE_V1:
+ * a failed picture or GIF counts, and goes with its address into a detailed log the reader
+ * turned on.
+ */
+private fun countImageFailure(uri: String, outcome: MediaOutcome, details: FailureDetails, error: Throwable?) {
+    // A removed picture (404/410, MEDIAGONE01) is no failure of the app, and is answered from
+    // memory each time it scrolls past.
+    if (details.isRemoteMediaGone()) return
+    MediaOutcomeCounts.count(outcome)
+    DetailedDiagnostics.record(
+        kind = if (outcome == MediaOutcome.GIF_FAILED) "gif_error" else "image_error",
+        url = uri,
+        detail = listOfNotNull(
+            details.httpStatusCode?.let { "http=$it" },
+            details.transportKind?.let { "transport=${it.name.lowercase()}" },
+            details.localKind?.let { "local=${it.name.lowercase()}" },
+        ).joinToString(" ").ifBlank { null },
+        error = error,
+    )
 }

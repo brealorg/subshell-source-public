@@ -212,6 +212,8 @@ internal fun CommunityActivityRow(
     onToggleSelected: () -> Unit,
     onOpen: () -> Unit,
     onLongPress: () -> Unit,
+    // INBOXSWIPE01: the swipe surface takes the outer padding and moves the row.
+    modifier: Modifier = Modifier,
 ) {
     val readStateLabel = stringResource(if (read) R.string.scr_inbox_read else R.string.scr_inbox_unread)
     val hapticFeedback = LocalHapticFeedback.current
@@ -219,7 +221,7 @@ internal fun CommunityActivityRow(
     val community = state.communityFor(group.community)
     val label = state.subredditLabel(group.community)
     Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+        modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         color = when {
             selectionMode && selected -> MaterialTheme.colorScheme.surfaceContainerHigh

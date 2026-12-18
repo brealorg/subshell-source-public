@@ -27,7 +27,7 @@ class Issue295RemovedPostMarkTest {
     private val moderatorOfSubshell = ModeratorQuickActionsEntryPoints(
         canModerate = { it == "subshell" },
         moderate = { _, _ -> },
-        requestRemoval = {},
+        requestRemoval = { _, _ -> },
     )
 
     @Test

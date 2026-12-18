@@ -586,12 +586,13 @@ internal fun ModeratorRemovalDialog(
     onModerate: (RedditModeratorActionRequest) -> Unit,
     onDismiss: () -> Unit,
     savedResponses: SavedResponseActions,
+    placeholders: RemovalPlaceholderValues = RemovalPlaceholderValues.NONE,
 ) {
     var selectedRemovalReasonId by remember(thingFullname) { mutableStateOf<String?>(null) }
     var removalModNote by remember(thingFullname) { mutableStateOf("") }
     // MODRESPONSE01A2_REMOVAL_RESPONSE_DRAFT_V1
     val removalResponse = remember(thingFullname) {
-        RemovalResponseDraft(initialType = savedResponses.initialType)
+        RemovalResponseDraft(initialType = savedResponses.initialType, placeholders = placeholders)
     }
     val removalReasonsMatch = removalReasonState.matches(accountStableId, removalReasonsCommunity)
     val removalReasons = if (removalReasonsMatch && removalReasonState.loaded) {
@@ -713,7 +714,7 @@ internal fun ModeratorRemovalDialog(
                                 key(reason.id) {
                                     RemovalReasonRow(
                                         title = reason.title,
-                                        message = reason.message,
+                                        message = fillRemovalPlaceholders(reason.message, placeholders),
                                         selected = selectedRemovalReasonId == reason.id,
                                         onSelect = { selectedRemovalReasonId = reason.id },
                                     )

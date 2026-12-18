@@ -595,6 +595,33 @@ internal class ModerationViewModel internal constructor(
         }
     }
 
+    // INBOXSWIPE01_THE_MODMAIL_COUNT_IS_KNOWN_BEFORE_MODMAIL_OPENS_V1
+    fun refreshRedditModmailUnreadCounts(accountStableId: String) {
+        viewModelScope.launch { modmailCoordinator.refreshUnreadCounts(accountStableId) }
+    }
+
+    // INBOXSWIPE01_A_MODMAIL_ROW_IS_MARKED_FROM_THE_LIST_V1
+    fun setRedditModmailReadFromList(
+        accountStableId: String,
+        conversationIds: List<String>,
+        unread: Boolean,
+    ) {
+        viewModelScope.launch {
+            modmailCoordinator.setReadFromList(accountStableId, conversationIds, unread)
+        }
+    }
+
+    // INBOXSWIPE01_A_MODMAIL_ROW_IS_ARCHIVED_FROM_THE_LIST_V1
+    fun setRedditModmailArchivedFromList(
+        accountStableId: String,
+        conversationId: String,
+        archived: Boolean,
+    ) {
+        viewModelScope.launch {
+            modmailCoordinator.setArchivedFromList(accountStableId, conversationId, archived)
+        }
+    }
+
     fun verifyRedditModmailReadState(
         accountStableId: String,
         conversationId: String,
