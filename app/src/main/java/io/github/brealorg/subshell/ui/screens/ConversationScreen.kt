@@ -88,6 +88,7 @@ import io.github.brealorg.subshell.model.InboxItem
 import io.github.brealorg.subshell.model.MessageBubble
 import io.github.brealorg.subshell.model.RemoteCommentMediaKind
 import io.github.brealorg.subshell.model.projectCommentContent
+import io.github.brealorg.subshell.ui.components.CommentVideoTile
 import io.github.brealorg.subshell.ui.ComposerMediaAttachment
 import io.github.brealorg.subshell.ui.components.CompactReplyComposer
 import io.github.brealorg.subshell.ui.components.ComposerMediaReplacementDialog
@@ -2070,6 +2071,7 @@ private fun ConversationMessageBody(
                 color = MaterialTheme.colorScheme.surfaceContainerHighest,
             ) {
                 when (media.kind) {
+                    RemoteCommentMediaKind.VIDEO -> CommentVideoTile(media = media)
                     RemoteCommentMediaKind.GIF -> RemoteGifMedia(
                         uri = media.uri,
                         label = stringResource(R.string.scr_message_gif, index + 1),

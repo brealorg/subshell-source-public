@@ -329,7 +329,17 @@ data class RedditCommentsUiState(
     // ISSUE22_COMMENT_AUTHOR_FULLNAME_V1: accumulated from network-loaded
     // pages of this post; drives the batch avatar lookup. Never cached.
     val authorFullnames: Map<String, String> = emptyMap(),
+    // THREADCOUNT01_THE_OPEN_THREAD_SHOWS_REDDITS_COMMENT_COUNT_V1: Reddit's comment count for this post from the last thread read
+    // that held it; null until then (the post's own count is shown).
+    val postCommentCount: Int? = null,
+    // THREADCOUNT01: the reader's comments merged in since that count was read.
+    val ownCommentIds: Set<String> = emptySet(),
+    // The comments that count holds already: those read with it, and the reader's own from before it (a
+    // big thread's read leaves most comments out, but its count has them).
+    val countedCommentIds: Set<String> = emptySet(),
 ) {
+    val ownCommentsSinceCount: Int get() = ownCommentIds.size
+
     init {
         require(accountStableId == null || accountStableId.isNotBlank()) {
             "Live comment account stable ID cannot be blank"
@@ -354,6 +364,43 @@ data class RedditCommentsUiState(
         this.sort == sort
 }
 
+/**
+ * THREADCOUNT01_THE_OPEN_THREAD_SHOWS_REDDITS_COMMENT_COUNT_V1 (phone round 2026-12-18): the open
+ * post with the comment count of the last thread read of it for this account. The post kept the
+ * count it was opened with: "1 comment" over a thread whose only comment was just deleted, and
+ * "0 comments" over one just written. A comment the reader wrote counts one until the next read.
+ */
+internal fun io.github.brealorg.subshell.model.Post.withThreadCommentCount(
+    thread: RedditCommentsUiState,
+    accountStableId: String,
+): io.github.brealorg.subshell.model.Post {
+    if (thread.postId != id || thread.accountStableId != accountStableId) return this
+    val count = (thread.postCommentCount ?: comments) + thread.ownCommentsSinceCount
+    return if (count == comments) this else copy(comments = count)
+}
+
+/** THREADCOUNT01: Reddit's [count] came with [comments]; without a count nothing changes. */
+internal fun RedditCommentsUiState.withRedditsCount(count: Int?, comments: List<Comment>): RedditCommentsUiState =
+    if (count == null) {
+        this
+    } else {
+        copy(
+            postCommentCount = count,
+            ownCommentIds = emptySet(),
+            countedCommentIds = countedCommentIds + ownCommentIds + comments.allIds(),
+        )
+    }
+
+/**
+ * REVIEW115_AN_OWN_COMMENT_COUNTS_ONCE_V1: the comment [id] the reader wrote is in the thread now. It may
+ * come twice (a picture Reddit was still processing), and a refresh may have counted it already.
+ */
+internal fun RedditCommentsUiState.withOwnComment(id: String): RedditCommentsUiState =
+    if (id in countedCommentIds) this else copy(ownCommentIds = ownCommentIds + id)
+
+private fun List<Comment>.allIds(): Set<String> =
+    flatMapTo(HashSet()) { comment -> comment.children.allIds() + comment.id }
+
 internal fun RedditCommentsUiState.beginSortLoad(
     accountStableId: String,
     postId: String,
@@ -368,6 +415,10 @@ internal fun RedditCommentsUiState.beginSortLoad(
         sort = sort,
         comments = previousForPost?.comments.orEmpty(),
         suggestedSort = previousForPost?.suggestedSort,
+        // THREADCOUNT01: the same post's count stays while it is read again.
+        postCommentCount = previousForPost?.postCommentCount,
+        ownCommentIds = previousForPost?.ownCommentIds.orEmpty(),
+        countedCommentIds = previousForPost?.countedCommentIds.orEmpty(),
         loading = true,
         fullDiscussionLoading = false,
         fullDiscussionLoaded = previousForPost?.let { previous ->

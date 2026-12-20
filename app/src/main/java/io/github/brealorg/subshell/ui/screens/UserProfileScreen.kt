@@ -56,7 +56,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -170,17 +169,14 @@ private const val PROFILE_HIDDEN_TAB = 5
 private const val PROFILE_BLOCKED_TAB = 6
 private const val PROFILE_DRAFTS_TAB = 7
 
-// ISSUE268_YOUR_READING_PAGE_V1: You › Library › Reading, shown only while
-// "Your reading" is on (local counts, no Reddit data).
-internal const val PROFILE_READING_TAB = 8
 // ISSUE321_USERS_YOU_FOLLOW_ARE_A_LIBRARY_TAB_V1 (#321, owner: in You): the users
 // followed, from Reddit's subscriptions list (signed out: the local list).
-private const val PROFILE_FOLLOWING_TAB = 9
+private const val PROFILE_FOLLOWING_TAB = 8
 // The tab's key in the label lists (shown through profileTabText, not as is).
 private const val PROFILE_FOLLOWING_KEY = "Following"
 // REFINE03_PRIVATE_NOTES_ARE_LISTED_IN_THE_LIBRARY_V1: every private note and label on this phone,
 // to find, change or remove them (they were reachable only from each person's profile or post).
-private const val PROFILE_NOTES_TAB = 10
+private const val PROFILE_NOTES_TAB = 9
 private const val PROFILE_NOTES_KEY = "Notes"
 private const val PROFILE_HISTORY_FIRST_TAB = PROFILE_SAVED_TAB
 private const val PROFILE_HISTORY_LAST_TAB = PROFILE_HIDDEN_TAB
@@ -205,7 +201,6 @@ internal val PROFILE_OWN_DESTINATION_LABELS = listOf(
     "Hidden",
     "Blocked",
     "Drafts",
-    "Reading",
     PROFILE_FOLLOWING_KEY,
     PROFILE_NOTES_KEY,
 )
@@ -230,7 +225,6 @@ internal val PROFILE_LIBRARY_DESTINATION_TABS = listOf(
     PROFILE_FOLLOWING_TAB,
     PROFILE_NOTES_TAB,
     PROFILE_DRAFTS_TAB,
-    PROFILE_READING_TAB,
 )
 
 internal val PROFILE_LIBRARY_DESTINATION_LABELS =
@@ -308,7 +302,6 @@ internal fun profileTabText(key: String): String = when (key) {
     "Hidden" -> stringResource(R.string.scr_profile_tab_hidden)
     "Blocked" -> stringResource(R.string.scr_profile_tab_blocked)
     "Drafts" -> stringResource(R.string.scr_profile_tab_drafts)
-    "Reading" -> stringResource(R.string.scr_profile_tab_reading)
     PROFILE_FOLLOWING_KEY -> stringResource(R.string.scr_profile_tab_following)
     PROFILE_NOTES_KEY -> stringResource(R.string.scr_profile_tab_notes)
     "Library" -> stringResource(R.string.scr_profile_tab_library)
@@ -333,7 +326,6 @@ private fun profileDestinationIcon(tab: Int): ImageVector = when (tab) {
     PROFILE_HIDDEN_TAB -> Symbols.VisibilityOff
     PROFILE_BLOCKED_TAB -> Symbols.PersonOff
     PROFILE_DRAFTS_TAB -> Symbols.Edit
-    PROFILE_READING_TAB -> Symbols.Schedule
     PROFILE_FOLLOWING_TAB -> Symbols.Group
     PROFILE_NOTES_TAB -> Symbols.Label
     else -> Symbols.Article
@@ -519,7 +511,6 @@ fun UserProfileScreen(
                 tab != PROFILE_BLOCKED_TAB &&
                 tab != PROFILE_FOLLOWING_TAB &&
                 tab != PROFILE_NOTES_TAB &&
-                tab != PROFILE_READING_TAB &&
                 (
                     !authenticated ||
                         authenticatedRedditUserSubmitted ||
@@ -983,8 +974,7 @@ fun UserProfileScreen(
             tab == PROFILE_BLOCKED_TAB ||
             tab == PROFILE_FOLLOWING_TAB ||
             tab == PROFILE_NOTES_TAB ||
-            tab == PROFILE_DRAFTS_TAB ||
-            tab == PROFILE_READING_TAB
+            tab == PROFILE_DRAFTS_TAB
     ) {
         null
     } else {
@@ -1106,7 +1096,6 @@ fun UserProfileScreen(
                     if (profileDrafts.isEmpty()) add("no-drafts")
                     else addAll(profileDrafts.map { draft -> "profile-draft-${draft.id}" })
                 }
-            PROFILE_READING_TAB -> if (isOwnProfile) add("reading-stats")
             PROFILE_NOTES_TAB -> if (isOwnProfile) addAll(privateNoteItemKeys(state, notesQuery))
             PROFILE_FOLLOWING_TAB -> if (isOwnProfile) {
                     val names = followedUserNames
@@ -2644,9 +2633,6 @@ fun UserProfileScreen(
                         }
                     }
                 }
-                PROFILE_READING_TAB -> if (isOwnProfile) {
-                    item("reading-stats") { ReadingStatsPanel(state) }
-                }
             }
 
             if (showProfileCommentsStatus) {
@@ -2750,14 +2736,7 @@ private fun OwnProfileDestinationStrip(
     selectedTab: Int,
     onSelect: (Int) -> Unit,
 ) {
-    // ISSUE268: the Reading tab only while "Your reading" is on.
-    val readingStatsEnabled by io.github.brealorg.subshell.data.reading.ReadingStats
-        .store(androidx.compose.ui.platform.LocalContext.current)
-        .enabled
-        .collectAsStateWithLifecycle()
-    val libraryTabs = PROFILE_LIBRARY_DESTINATION_TABS.filter { destinationTab ->
-        destinationTab != PROFILE_READING_TAB || readingStatsEnabled == true || selectedTab == PROFILE_READING_TAB
-    }
+    val libraryTabs = PROFILE_LIBRARY_DESTINATION_TABS
     var lastLibraryTab by rememberSaveable(profileKey) {
         mutableIntStateOf(
             selectedTab.takeIf { it in PROFILE_LIBRARY_DESTINATION_TABS }

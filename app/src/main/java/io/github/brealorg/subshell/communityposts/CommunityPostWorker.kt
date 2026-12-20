@@ -93,6 +93,25 @@ internal object CommunityPostCheckScheduler {
             .enqueueUniqueWork(FOLLOWED_POSTS_NOW_UNIQUE_WORK, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }
 
+    /**
+     * BGCHECKNOW01_A_DEBUG_RUN_DOES_NOT_WAIT_15_MINUTES_V1: one run now, with the input the
+     * periodic work has, only while that work is scheduled for [accountStableId]. Debug builds
+     * only (Developer tools and an adb broadcast); WorkManager refuses to run periodic work early.
+     */
+    fun runNowIfScheduledFor(context: Context, accountStableId: String): Boolean {
+        val account = accountStableId.trim()
+        if (account.isEmpty()) return false
+        val scheduled = scheduledAccountPreferences(context).getString(SCHEDULED_ACCOUNT_KEY, null)
+        if (scheduled != communityAccountKey(account)) return false
+        val request = OneTimeWorkRequestBuilder<CommunityPostCheckWorker>()
+            .setConstraints(inboxBackgroundSyncConstraints())
+            .setInputData(Data.Builder().putString(COMMUNITY_POST_CHECK_ACCOUNT_INPUT, account).build())
+            .build()
+        WorkManager.getInstance(context.applicationContext)
+            .enqueueUniqueWork(COMMUNITY_POST_CHECK_NOW_UNIQUE_WORK, ExistingWorkPolicy.KEEP, request)
+        return true
+    }
+
     private fun scheduledAccountPreferences(context: Context) =
         context.applicationContext.getSharedPreferences(COMMUNITY_POST_CHECK_PREFERENCES, Context.MODE_PRIVATE)
 
@@ -349,6 +368,7 @@ internal const val COMMUNITY_POST_CHECK_SCOPE = "community_posts_background_chec
 private const val COMMUNITY_POST_CHECK_ACCOUNT_INPUT = "account_stable_id"
 private const val FOLLOWED_POSTS_ONLY_INPUT = "followed_posts_only"
 private const val FOLLOWED_POSTS_NOW_UNIQUE_WORK = "subshell-followed-posts-now"
+private const val COMMUNITY_POST_CHECK_NOW_UNIQUE_WORK = "subshell-community-post-check-now"
 private const val COMMUNITY_POST_CHECK_TAG = "subshell-community-post-check"
 internal const val COMMUNITY_POST_CHECK_UNIQUE_WORK = "subshell-community-post-check-active-account"
 private const val COMMUNITY_POST_CHECK_LOG_TAG = "SubshellCommunityPosts"

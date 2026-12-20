@@ -36,6 +36,8 @@
     <string name="selection_dismiss">Dismiss selected activity</string>
     <!-- Used in: SubshellDrawer -->
     <string name="drawer_tagline">Your Reddit, your way</string>
+    <!-- Used in: SubshellDrawer, in December, instead of drawer_tagline -->
+    <string name="christmas_greeting">Merry Christmas</string>
     <!-- Used in: SubshellDrawer -->
     <string name="drawer_custom_feeds_count">Custom feeds · %1$d</string>
     <!-- Used in: SubshellDrawer -->
@@ -1015,6 +1017,8 @@
     <!-- Used in: CommentRemoteMedia -->
     <string name="comp_open_comment_image_fullscreen">Open comment image fullscreen</string>
     <!-- Used in: CommentRemoteMedia -->
+    <string name="comp_comment_video">Comment video</string>
+    <!-- Used in: CommentRemoteMedia -->
     <string name="comp_comment_gif">Comment GIF</string>
     <!-- Used in: CommentRemoteMedia, VideoPlayer -->
     <string name="comp_media_actions">Media actions</string>
@@ -1967,8 +1971,6 @@
     <!-- Used in: InboxScreen -->
     <string name="scr_no_messages">No messages</string>
     <!-- Used in: MediaViewerScreen -->
-    <string name="scr_share_media">Share media</string>
-    <!-- Used in: MediaViewerScreen -->
     <string name="scr_comment_image">Comment image</string>
     <!-- Used in: NewMessageScreen -->
     <string name="scr_new_message">New message</string>
@@ -2040,10 +2042,6 @@
     <string name="scr_clear">Clear</string>
     <!-- Used in: ReadingStatsPanel -->
     <string name="scr_turn_off">Turn off</string>
-    <!-- Used in: ReadingStatsPanel -->
-    <string name="scr_your_reading">Your reading</string>
-    <!-- Used in: ReadingStatsPanel -->
-    <string name="scr_turn_on">Turn on</string>
     <!-- Used in: ReadingStatsPanel -->
     <string name="scr_communities_you_read">Communities you read</string>
     <!-- Used in: ReadingStatsPanel -->
@@ -2162,6 +2160,12 @@
     <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_pinned_posts">Pinned posts</string>
     <!-- Used in: SettingsScreen, SettingsSearchIndex -->
+    <string name="set_run_background_checks_now">Run background checks now</string>
+    <string name="set_run_background_checks_now_description">Checks the Inbox and watched communities now instead of at the next 15-minute run</string>
+    <string name="set_background_checks_both_started">Inbox and new posts started</string>
+    <string name="set_background_checks_inbox_started">Inbox started</string>
+    <string name="set_background_checks_new_posts_started">New posts started</string>
+    <string name="set_background_checks_none_scheduled">Nothing is scheduled</string>
     <string name="set_feed_preview">Feed preview</string>
     <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_gallery_captions">Gallery captions</string>
@@ -2324,10 +2328,8 @@
     <string name="set_hide_notification_content">Hide notification content</string>
     <!-- Used in: SettingsScreen -->
     <string name="set_while_the_lock_is_on_notifications_only">While the lock is on, notifications only say there is new activity</string>
-    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
-    <string name="set_your_reading">Your reading</string>
-    <!-- Used in: SettingsScreen -->
-    <string name="set_count_opens_and_time_per_community_on">Count opens and time per community on this device only, shown in You › Library. Turning it off deletes the counts</string>
+    <!-- Used in: FirstRunSetup, SettingsScreen, SettingsSearchIndex -->
+    <string name="set_usage">Usage</string>
     <!-- Used in: SettingsScreen, SettingsSearchIndex -->
     <string name="set_open_keyboard_when_entering_search">Open keyboard when entering Search</string>
     <!-- Used in: SettingsScreen -->
@@ -2779,7 +2781,7 @@
     <!-- Used in: Settings03Navigation -->
     <string name="settings_destination_privacy_security_title">Privacy &amp; security</string>
     <!-- Used in: Settings03Navigation -->
-    <string name="settings_destination_privacy_security_description">App lock, hidden communities and your reading</string>
+    <string name="settings_destination_privacy_security_description">App lock and hidden communities</string>
     <!-- Used in: Settings03Navigation -->
     <string name="settings_destination_backup_restore_title">Backup &amp; restore</string>
     <!-- Used in: Settings03Navigation -->
@@ -3656,9 +3658,9 @@
     <string name="all_back_to_quick_reply">Back to quick reply</string>
     <!-- Used in: CompactReplyComposer, MarkdownComposerPreview -->
     <string name="all_nothing_to_preview_yet">Nothing to preview yet</string>
-    <!-- Used in: CompactReplyComposer -->
+    <!-- Used in: CompactReplyComposer, ReadingStatsPanel -->
     <string name="all_show_less">Show less</string>
-    <!-- Used in: CompactReplyComposer -->
+    <!-- Used in: CompactReplyComposer, ReadingStatsPanel -->
     <string name="all_show_all">Show all</string>
     <!-- Used in: ComposerBodyHeader, CreatePostScreenV4 -->
     <string name="all_required">Required</string>
@@ -6222,8 +6224,6 @@
     <!-- Used in: UserProfileScreen -->
     <string name="scr_profile_tab_drafts">Drafts</string>
     <!-- Used in: UserProfileScreen -->
-    <string name="scr_profile_tab_reading">Reading</string>
-    <!-- Used in: UserProfileScreen -->
     <string name="scr_profile_tab_library">Library</string>
     <!-- Used in: UserProfileScreen -->
     <string name="scr_local_empty_saved_title">No saved posts</string>
@@ -7373,9 +7373,7 @@
     <string name="reading_hours">%1$d h</string>
     <!-- Used in: ReadingStatsPanel -->
     <string name="reading_hours_minutes">%1$d h %2$d min</string>
-    <!-- Used in: ReadingStatsPanel -->
-    <string name="reading_home_feed">Home feed %1$s</string>
-    <!-- Used in: ReadingStatsPanel -->
+    <!-- Used in: ReadingExample, ReadingStatsPanel -->
     <plurals name="reading_last_days">
         <item quantity="one">Last %1$d day</item>
         <item quantity="other">Last %1$d days</item>
@@ -7572,9 +7570,9 @@
     <!-- Used in: MediaViewerScreen -->
     <string name="scr_this_post_has_no_full_screen">This post has no full-screen media.</string>
     <!-- Used in: ReadingStatsPanel -->
-    <string name="scr_turn_off_your_reading">Turn off Your reading?</string>
+    <string name="scr_turn_off_your_reading">Turn off usage counts?</string>
     <!-- Used in: ReadingStatsPanel -->
-    <string name="scr_clear_your_reading">Clear Your reading?</string>
+    <string name="scr_clear_your_reading">Clear usage counts?</string>
     <!-- Used in: CommunityScreen -->
     <string name="scr_stop_new_post_notifications">Stop new-post notifications</string>
     <!-- Used in: CommunityScreen, HomeScreen -->
@@ -8050,6 +8048,53 @@
     <string name="topic_filter_dont_hide">Don\'t hide</string>
     <!-- Used in: TopicFilterEditor -->
     <string name="topic_filter_hide_it">Hide</string>
+    <!-- TOPICSUGGEST01 suggested topics -->
+    <!-- Used in: TopicSuggestionCards -->
+    <string name="topic_suggest_title">Suggested topics</string>
+    <!-- Used in: TopicSuggestionCards -->
+    <string name="topic_suggest_reading">Reading what your muted communities are about…</string>
+    <!-- Used in: TopicSuggestionCards -->
+    <string name="topic_suggest_explanation">From the communities you muted and the topics you chose. The comparison is made on this phone; Reddit is only asked what the muted communities, and those in All right now, say about themselves.</string>
+    <!-- Used in: TopicSuggestionCards -->
+    <string name="topic_suggest_also_hides">Would also hide: %1$s</string>
+    <!-- Used in: TopicSuggestionCards -->
+    <string name="topic_suggest_also_hides_none">Nothing more among the communities seen so far. It also hides new ones as they turn up.</string>
+    <!-- Used in: TopicSuggestionCards -->
+    <string name="topic_suggest_add">Add</string>
+    <!-- Used in: TopicSuggestionCards -->
+    <string name="topic_suggest_dismiss">Not interested</string>
+    <!-- Used in: TopicSuggestionCards -->
+    <string name="topic_suggest_earlier">Show earlier suggestions · %1$d</string>
+    <!-- Used in: TopicSuggestionCards -->
+    <string name="topic_suggest_more_words">%1$d more</string>
+    <!-- Used in: TopicSuggestionCards -->
+    <string name="topic_suggest_added">%1$s added</string>
+    <!-- Used in: TopicSuggestionCards -->
+    <string name="topic_suggest_added_message">Communities about it are hidden in Popular and All.</string>
+    <!-- Used in: TopicSuggestions -->
+    <string name="topic_group_anime">Anime and manga</string>
+    <!-- Used in: TopicSuggestions -->
+    <string name="topic_group_anime_series">Well-known anime series</string>
+    <!-- Used in: TopicSuggestions -->
+    <string name="topic_group_gacha">Gacha games</string>
+    <!-- Used in: TopicSuggestions -->
+    <string name="topic_group_vtuber">VTubers</string>
+    <!-- Used in: TopicSuggestions -->
+    <string name="topic_group_furry">Furry</string>
+    <!-- Used in: TopicSuggestionAfterMute -->
+    <string name="topic_offer_title">Hide more like it? %1$s</string>
+    <!-- Used in: TopicSuggestionAfterMute -->
+    <string name="topic_offer_action">See topic</string>
+    <!-- Used in: TopicSuggestionCards -->
+    <plurals name="topic_suggest_muted_matches">
+        <item quantity="one">Matches %1$d community you muted</item>
+        <item quantity="other">Matches %1$d communities you muted</item>
+    </plurals>
+    <!-- Used in: TopicSuggestionAfterMute -->
+    <plurals name="topic_offer_message">
+        <item quantity="one">It is muted. %1$d community you muted is about this, and a topic also hides the ones you have not met yet.</item>
+        <item quantity="other">It is muted. %1$d communities you muted are about this, and a topic also hides the ones you have not met yet.</item>
+    </plurals>
     <!-- Used in: RepositoryPaging -->
     <string name="sort_search_relevance">Relevance</string>
     <!-- Used in: RepositoryPaging -->
@@ -8232,7 +8277,7 @@
     <!-- Used in: ContentFiltersScreen -->
     <string name="content_filter_entry_in_community">%1$s in r/%2$s</string>
     <!-- Used in: ReadingStatsPanel -->
-    <string name="reading_counts_could_not_be_read">Your reading counts can\'t be read right now. Try again after unlocking your phone; nothing is suggested until then.</string>
+    <string name="reading_counts_could_not_be_read">Your usage counts can\'t be read right now. Try again after unlocking your phone; nothing is suggested until then.</string>
     <!-- Used in: UserProfileScreen -->
     <string name="you_draft_cannot_reopen_title">Can\'t open this crosspost draft</string>
     <!-- Used in: UserProfileScreen -->
@@ -8720,4 +8765,98 @@
     <string name="diag_detailed_share_failed">No app is available to share the log</string>
     <!-- Used in: DetailedLogging -->
     <string name="diag_detailed_turned_off">Detailed logging turned off. The log is deleted.</string>
+    <!-- Used in: SettingsScreen, SettingsSearchIndex -->
+    <string name="set_viewer_controls_hide">Hide picture viewer controls</string>
+    <!-- Used in: SettingsScreen -->
+    <string name="set_viewer_controls_hide_description">Title and buttons over full-screen pictures</string>
+    <!-- Used in: SubshellSettings -->
+    <string name="viewer_controls_hide_2_5_seconds">After 2.5 seconds</string>
+    <!-- Used in: SubshellSettings -->
+    <string name="viewer_controls_hide_5_seconds">After 5 seconds</string>
+    <!-- Used in: SubshellSettings -->
+    <string name="viewer_controls_hide_10_seconds">After 10 seconds</string>
+    <!-- Used in: SubshellSettings -->
+    <string name="viewer_controls_hide_never">Never</string>
+    <!-- Used in: MediaViewerScreen -->
+    <string name="viewer_download_this">Download this picture</string>
+    <!-- Used in: MediaViewerScreen -->
+    <string name="viewer_all_pictures">All pictures</string>
+    <!-- Used in: GalleryOverview -->
+    <plurals name="viewer_picture_count">
+        <item quantity="one">%1$d picture</item>
+        <item quantity="other">%1$d pictures</item>
+    </plurals>
+    <!-- Used in: SettingsScreen -->
+    <string name="reading_row_description">Time per day and community, counted on this device only</string>
+    <!-- Used in: FirstRunSetup, ReadingStatsPanel -->
+    <string name="reading_count_switch">Count my usage</string>
+    <!-- Used in: ReadingStatsPanel -->
+    <string name="reading_average_a_day">%1$s a day on average</string>
+    <!-- Used in: ReadingStatsPanel -->
+    <string name="reading_more_than_week_before">%1$d%% more than the same days the week before</string>
+    <!-- Used in: ReadingStatsPanel -->
+    <string name="reading_less_than_week_before">%1$d%% less than the same days the week before</string>
+    <!-- Used in: ReadingStatsPanel -->
+    <string name="reading_same_as_week_before">About the same as the same days the week before</string>
+    <!-- Used in: ReadingCharts, ReadingStatsPanel -->
+    <string name="reading_nothing_counted">Nothing counted</string>
+    <!-- Used in: ReadingCharts -->
+    <string name="reading_day_and_time">%1$s: %2$s</string>
+    <!-- Used in: ReadingStatsPanel -->
+    <string name="reading_previous_day">Previous day</string>
+    <!-- Used in: ReadingStatsPanel -->
+    <string name="reading_next_day">Next day</string>
+    <!-- Used in: ReadingStatsPanel -->
+    <string name="reading_all_days">Show all days</string>
+    <!-- Used in: ReadingExample, ReadingStatsPanel -->
+    <string name="reading_home_row">Home feed</string>
+    <!-- Used in: ReadingStatsPanel -->
+    <string name="reading_hidden_row">Hidden communities</string>
+    <!-- Used in: ReadingExample, ReadingStatsPanel -->
+    <plurals name="reading_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <!-- Used in: ReadingExample -->
+    <plurals name="reading_months">
+        <item quantity="one">%1$d month</item>
+        <item quantity="other">%1$d months</item>
+    </plurals>
+    <!-- Used in: ReadingStatsPanel -->
+    <plurals name="reading_last_months">
+        <item quantity="one">Last %1$d month</item>
+        <item quantity="other">Last %1$d months</item>
+    </plurals>
+    <!-- Used in: ReadingStatsPanel -->
+    <string name="reading_from_to">%1$s – %2$s</string>
+    <!-- Used in: ReadingStatsPanel -->
+    <string name="reading_previous_month">Previous month</string>
+    <!-- Used in: ReadingStatsPanel -->
+    <string name="reading_next_month">Next month</string>
+    <!-- Used in: ReadingStatsPanel -->
+    <string name="reading_all_months">Show all months</string>
+    <!-- Used in: ReadingStatsPanel -->
+    <string name="reading_earlier_months">Earlier 12 months</string>
+    <!-- Used in: ReadingStatsPanel -->
+    <string name="reading_later_months">Later 12 months</string>
+    <!-- Used in: FirstRunSetup, ReadingStatsPanel -->
+    <string name="reading_keep_title">Keep the counts</string>
+    <!-- Used in: ReadingExample -->
+    <string name="reading_keep_year">1 year</string>
+    <!-- Used in: ReadingExample -->
+    <string name="reading_keep_until_deleted">Until I delete them</string>
+    <!-- Used in: ReadingStatsPanel -->
+    <string name="reading_keep_less_title">Delete older counts?</string>
+    <!-- Used in: ReadingStatsPanel -->
+    <string name="reading_keep_less_text">Counts older than %1$s are deleted now and can\'t be brought back.</string>
+    <!-- Used in: ReadingExample -->
+    <string name="reading_example">Example</string>
+    <!-- Used in: ReadingExample -->
+    <string name="reading_example_description">Example of the Usage page: a bar for each day and the time in each community</string>
+    <!-- Used in: FirstRunSetup -->
+    <string name="reading_setup_title">See where your time goes?</string>
+    <!-- Used in: FirstRunSetup -->
+    <string name="reading_setup_switch">How often you open a community and for how long, nothing about what you read</string>
+    <!-- Used in: FirstRunSetup -->
+    <string name="reading_setup_text">Which communities you read, and for how long. Counted only on this device, never sent anywhere and not in backups.</string>
 </resources>

@@ -21,6 +21,7 @@ class Settings03NavigationPolicyTest {
                 SettingsDestination.COMMENTS,
                 SettingsDestination.NOTIFICATIONS,
                 SettingsDestination.PRIVACY,
+                SettingsDestination.USAGE,
                 SettingsDestination.BACKUP,
                 SettingsDestination.DIAGNOSTICS,
                 SettingsDestination.ADVANCED,

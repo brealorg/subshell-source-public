@@ -8,6 +8,8 @@ import io.github.brealorg.subshell.data.account.CommentWriteRequest
 import io.github.brealorg.subshell.data.account.RedditCommentUiFailureKind
 import io.github.brealorg.subshell.data.account.RedditCommentsUiState
 import io.github.brealorg.subshell.data.account.beginSortLoad
+import io.github.brealorg.subshell.data.account.withOwnComment
+import io.github.brealorg.subshell.data.account.withRedditsCount
 import io.github.brealorg.subshell.data.account.normalizeCommentEditFullname
 import io.github.brealorg.subshell.data.auth.AuthenticatedRedditCommentFailureKind
 import io.github.brealorg.subshell.data.auth.AuthenticatedRedditCommentLoader
@@ -251,7 +253,10 @@ internal class CommentThreadCoordinator(
             }
             _redditCommentsUiState.value = when (refreshed) {
                 is AuthenticatedRedditCommentResult.Loaded ->
-                    _redditCommentsUiState.value.copy(
+                    _redditCommentsUiState.value.withRedditsCount(
+                        refreshed.postCommentCount,
+                        refreshed.comments,
+                    ).copy(
                         comments = refreshed.comments,
                         suggestedSort = retainRedditSuggestedCommentSort(
                             previous = _redditCommentsUiState.value.suggestedSort,
@@ -435,7 +440,10 @@ internal class CommentThreadCoordinator(
             }
             _redditCommentsUiState.value = when (refreshed) {
                 is AuthenticatedRedditCommentResult.Loaded ->
-                    _redditCommentsUiState.value.copy(
+                    _redditCommentsUiState.value.withRedditsCount(
+                        refreshed.postCommentCount,
+                        refreshed.comments,
+                    ).copy(
                         comments = if (continuityLoader != null) {
                             followStoredThread(loader, accountStableId, postId, sort)
                             refreshed.comments
@@ -536,7 +544,10 @@ internal class CommentThreadCoordinator(
             }
             _redditCommentsUiState.value = when (refreshed) {
                 is AuthenticatedRedditCommentResult.Loaded ->
-                    _redditCommentsUiState.value.copy(
+                    _redditCommentsUiState.value.withRedditsCount(
+                        refreshed.postCommentCount,
+                        refreshed.comments,
+                    ).copy(
                         comments = refreshed.comments,
                         suggestedSort = retainRedditSuggestedCommentSort(
                             previous = _redditCommentsUiState.value.suggestedSort,
@@ -936,12 +947,21 @@ internal class CommentThreadCoordinator(
     fun applySubmittedCommentThread(
         request: CommentWriteRequest,
         comments: List<io.github.brealorg.subshell.model.Comment>,
+        postCommentCount: Int?,
+        commentId: String,
     ) {
         if (!_redditCommentsUiState.value.matches(request.accountStableId, request.postId, request.sort)) return
         // Read after the cancel: it clears loadingMoreNodeId.
         cancelLoadOverwrittenByLocalWrite()
         val current = _redditCommentsUiState.value
-        _redditCommentsUiState.value = current.copy(
+        // THREADCOUNT01_THE_OPEN_THREAD_SHOWS_REDDITS_COMMENT_COUNT_V1: a comment merged in counts one
+        // until Reddit's own count is read again; a whole read back is that count.
+        val counted = if (postCommentCount != null) {
+            current.withRedditsCount(postCommentCount, comments)
+        } else {
+            current.withOwnComment(commentId)
+        }
+        _redditCommentsUiState.value = counted.copy(
             comments = comments,
             loading = false,
             fullDiscussionLoading = false,

@@ -61,8 +61,9 @@ class RedditListingNetworkDataSource(
         // (ISSUE318_REDDIT_LEAVES_OUT_HIDDEN_COMMUNITIES_V1).
         val mixed = community != null && community.trim().lowercase() in TOPIC_FILTERED_FEEDS
         val communityDetail = mixed && CommunityTopics.active
-        val excluding = if (communityDetail && community.equals("all", ignoreCase = true)) {
-            CommunityTopics.excludedForRequest(firstPage = request.cursor == null)
+        val all = community?.trim().equals("all", ignoreCase = true)
+        val excluding = if (all) {
+            CommunityTopics.excludedForRequest(cursor = request.cursor)
         } else {
             emptyList()
         }
@@ -85,6 +86,7 @@ class RedditListingNetworkDataSource(
         }.map { listing ->
             if (communityDetail) CommunityTopics.recordKnown(listing.communityTexts())
             listing.toNetworkPage(SubshellNetworkJson.providerJson, clock.epochSeconds())
+                .also { page -> if (all) CommunityTopics.keepExclusions(page.nextCursor, excluding) }
         }
     }
 
@@ -312,7 +314,7 @@ private fun String.normalizeCommunityName(): String {
 private val TOPIC_FILTERED_FEEDS = setOf("all", "popular")
 
 /** Each post's community with its title and short description, from sr_detail. */
-private fun RedditReadListingDto.communityTexts(): List<Pair<String, CommunityTopics.Known>> =
+internal fun RedditReadListingDto.communityTexts(): List<Pair<String, CommunityTopics.Known>> =
     data.children.mapNotNull { child ->
         val post = (child as? JsonObject)?.get("data") as? JsonObject ?: return@mapNotNull null
         val name = (post["subreddit"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null

@@ -99,128 +99,133 @@ internal fun SecondaryRouteHost(
     when (route.secondaryDestination) {
         SecondaryDestination.NEW_MESSAGE -> Unit
         SecondaryDestination.SETTINGS -> {
-            // TABLETAUDIT01_A_FOLD_KEEPS_THE_SETTINGS_AREA_V1 (code review 2026-11-29): the page
-            // the reader is on, kept above the one- and two-pane branches, so a fold or unfold
-            // opens the other layout on the same page instead of the list or the first area.
-            var openSettingsPage by rememberSaveable { mutableStateOf(SettingsDestination.ROOT.name) }
-            // The page the one-pane screen starts on: the open page when that branch is entered.
-            var singleSettingsStart = SettingsDestination.ROOT.name
-            val settingsScreen: @Composable (
-                Modifier,
-                SettingsPaneRole,
-                String?,
-                ((String) -> Unit)?,
-            ) -> Unit = { settingsModifier, paneRole, selectedDestination, onOpenDestination ->
-                SettingsScreen(
-                    modifier = settingsModifier,
-                    state = state,
-                    backupRepository = backupRepository,
-                    onBack = state::closeSecondary,
-                    accountSettingsRuntime =
-                        io.github.brealorg.subshell.ui.components.AccountSettingsRuntime(
-                            connectAccountState = connectAccountState,
-                            onlineVisibility = onlineVisibilityRuntime,
-                            onConnectAccount = onConnectAccount,
-                            onCancelConnectAccount = onCancelConnectAccount,
-                            onResetConnectAccount = onResetConnectAccount,
-                            onReconnectAccount = onReconnectAccount,
-                            checkRedditAccess = accountConnect.checkRedditAccess,
-                            onLogoutActiveAccount = { onComplete ->
-                                onLogoutActiveAccount { cleared ->
-                                    if (cleared) {
-                                        pendingAuthenticatedLandingAccountId = null
-                                        activeCustomFeedPath = null
-                                        val synchronized = runCatching {
-                                            accountSessionDirectory?.snapshot()
-                                        }.getOrNull()?.also(
-                                            state::synchronizeAccountSessions,
-                                        )
-                                        // SECHARDEN03_A_LOGGED_OUT_ACCOUNTS_DRAFTS_GO_WITH_IT_V1
-                                        if (synchronized != null) state.forgetDraftsOfAccountsNoLongerListed()
+            // READINGPAGE01_SETTINGS_KEEPS_ITS_PAGE_UNDER_ANOTHER_V1: the page and the place on it stay
+            // while a community or feed is open above Settings; a new visit starts on the list.
+            remember { state.takeSettingsOpenedAnew().also { anew -> if (anew) screenStateHolder.removeState(SETTINGS_STATE_KEY) } }
+            screenStateHolder.SaveableStateProvider(SETTINGS_STATE_KEY) {
+                // TABLETAUDIT01_A_FOLD_KEEPS_THE_SETTINGS_AREA_V1 (code review 2026-11-29): the page
+                // the reader is on, kept above the one- and two-pane branches, so a fold or unfold
+                // opens the other layout on the same page instead of the list or the first area.
+                var openSettingsPage by rememberSaveable { mutableStateOf(SettingsDestination.ROOT.name) }
+                // The page the one-pane screen starts on: the open page when that branch is entered.
+                var singleSettingsStart = SettingsDestination.ROOT.name
+                val settingsScreen: @Composable (
+                    Modifier,
+                    SettingsPaneRole,
+                    String?,
+                    ((String) -> Unit)?,
+                ) -> Unit = { settingsModifier, paneRole, selectedDestination, onOpenDestination ->
+                    SettingsScreen(
+                        modifier = settingsModifier,
+                        state = state,
+                        backupRepository = backupRepository,
+                        onBack = state::closeSecondary,
+                        accountSettingsRuntime =
+                            io.github.brealorg.subshell.ui.components.AccountSettingsRuntime(
+                                connectAccountState = connectAccountState,
+                                onlineVisibility = onlineVisibilityRuntime,
+                                onConnectAccount = onConnectAccount,
+                                onCancelConnectAccount = onCancelConnectAccount,
+                                onResetConnectAccount = onResetConnectAccount,
+                                onReconnectAccount = onReconnectAccount,
+                                checkRedditAccess = accountConnect.checkRedditAccess,
+                                onLogoutActiveAccount = { onComplete ->
+                                    onLogoutActiveAccount { cleared ->
+                                        if (cleared) {
+                                            pendingAuthenticatedLandingAccountId = null
+                                            activeCustomFeedPath = null
+                                            val synchronized = runCatching {
+                                                accountSessionDirectory?.snapshot()
+                                            }.getOrNull()?.also(
+                                                state::synchronizeAccountSessions,
+                                            )
+                                            // SECHARDEN03_A_LOGGED_OUT_ACCOUNTS_DRAFTS_GO_WITH_IT_V1
+                                            if (synchronized != null) state.forgetDraftsOfAccountsNoLongerListed()
+                                        }
+                                        onComplete(cleared)
                                     }
-                                    onComplete(cleared)
+                                },
+                            ),
+                        initialDestinationName =
+                            when (paneRole) {
+                                SettingsPaneRole.SINGLE -> requestedSettingsDestinationName
+                                SettingsPaneRole.LIST -> SettingsDestination.ROOT.name
+                                SettingsPaneRole.DETAIL -> selectedDestination ?: SettingsDestination.ROOT.name
+                            },
+                        onInitialDestinationConsumed = {
+                            requestedSettingsDestinationName =
+                                SettingsDestination.ROOT.name
+                        },
+                        onRedditConfigurationChanged =
+                            onRedditConfigurationChanged,
+                        redditLinkHandlingState =
+                            redditLinkHandlingState,
+                        onOpenRedditLinkSettings =
+                            onOpenRedditLinkSettings,
+                        offlineReadingRuntime = OfflineReadingRuntime(
+                            customFeedsState = customFeeds.customFeedsState,
+                            onLoadCustomFeeds = customFeeds.onLoadCustomFeeds,
+                            onOpenSource = { source ->
+                                when (source.kind) {
+                                    OfflineSourceKind.MAIN_FEED -> {
+                                        activeCustomFeedPath = null
+                                        state.selectFeedSource(FeedSource.valueOf(source.id), mainFeedShown = false)
+                                    }
+                                    OfflineSourceKind.COMMUNITY -> state.openSubreddit(source.id)
+                                    OfflineSourceKind.CUSTOM_FEED -> state.openCustomFeed(source.id)
                                 }
                             },
                         ),
-                    initialDestinationName =
-                        when (paneRole) {
-                            SettingsPaneRole.SINGLE -> requestedSettingsDestinationName
-                            SettingsPaneRole.LIST -> SettingsDestination.ROOT.name
-                            SettingsPaneRole.DETAIL -> selectedDestination ?: SettingsDestination.ROOT.name
+                        paneRole = paneRole,
+                        selectedDestinationName = selectedDestination,
+                        onOpenDestination = onOpenDestination,
+                        restoredDestinationName = singleSettingsStart
+                            .takeIf { paneRole == SettingsPaneRole.SINGLE && it != SettingsDestination.ROOT.name },
+                        onDestinationShown = { page ->
+                            if (paneRole != SettingsPaneRole.LIST) openSettingsPage = page
                         },
-                    onInitialDestinationConsumed = {
-                        requestedSettingsDestinationName =
-                            SettingsDestination.ROOT.name
-                    },
-                    onRedditConfigurationChanged =
-                        onRedditConfigurationChanged,
-                    redditLinkHandlingState =
-                        redditLinkHandlingState,
-                    onOpenRedditLinkSettings =
-                        onOpenRedditLinkSettings,
-                    offlineReadingRuntime = OfflineReadingRuntime(
-                        customFeedsState = customFeeds.customFeedsState,
-                        onLoadCustomFeeds = customFeeds.onLoadCustomFeeds,
-                        onOpenSource = { source ->
-                            when (source.kind) {
-                                OfflineSourceKind.MAIN_FEED -> {
-                                    activeCustomFeedPath = null
-                                    state.selectFeedSource(FeedSource.valueOf(source.id), mainFeedShown = false)
-                                }
-                                OfflineSourceKind.COMMUNITY -> state.openSubreddit(source.id)
-                                OfflineSourceKind.CUSTOM_FEED -> state.openCustomFeed(source.id)
-                            }
-                        },
-                    ),
-                    paneRole = paneRole,
-                    selectedDestinationName = selectedDestination,
-                    onOpenDestination = onOpenDestination,
-                    restoredDestinationName = singleSettingsStart
-                        .takeIf { paneRole == SettingsPaneRole.SINGLE && it != SettingsDestination.ROOT.name },
-                    onDestinationShown = { page ->
-                        if (paneRole != SettingsPaneRole.LIST) openSettingsPage = page
-                    },
-                )
-            }
-            if (useExpandedSettingsListDetail(expandedWindowLayout, state.tabletLayoutMode)) {
-                // M3224_SETTINGS_LIST_DETAIL_V1 (#224, owner): the areas on the
-                // left, the chosen area on the right.
-                var selectedSettingsArea by rememberSaveable {
-                    mutableStateOf(
-                        openSettingsPage.takeIf { it != SettingsDestination.ROOT.name }
-                            ?: settingsRootDestinations.first().name,
                     )
                 }
-                LaunchedEffect(requestedSettingsDestinationName) {
-                    if (requestedSettingsDestinationName != SettingsDestination.ROOT.name) {
-                        selectedSettingsArea = requestedSettingsDestinationName
-                        requestedSettingsDestinationName = SettingsDestination.ROOT.name
+                if (useExpandedSettingsListDetail(expandedWindowLayout, state.tabletLayoutMode)) {
+                    // M3224_SETTINGS_LIST_DETAIL_V1 (#224, owner): the areas on the
+                    // left, the chosen area on the right.
+                    var selectedSettingsArea by rememberSaveable {
+                        mutableStateOf(
+                            openSettingsPage.takeIf { it != SettingsDestination.ROOT.name }
+                                ?: settingsRootDestinations.first().name,
+                        )
                     }
-                }
-                ExpandedListDetailSurface(
-                    scaffoldPadding = padding,
-                    listTitle = stringResource(R.string.all_settings),
-                    listSubtitle = null,
-                    showListHeader = false,
-                    listContent = { listModifier ->
-                        // PRERELEASE01_THE_LIST_MARKS_THE_AREA_OF_A_SUB_PAGE_V1: a sub-page kept
-                        // across a fold (Video, Diagnostics...) marks the area that holds it.
-                        settingsScreen(listModifier, SettingsPaneRole.LIST, settingsRootAreaOf(selectedSettingsArea, settingsRootDestinations)) { area ->
-                            selectedSettingsArea = area
+                    LaunchedEffect(requestedSettingsDestinationName) {
+                        if (requestedSettingsDestinationName != SettingsDestination.ROOT.name) {
+                            selectedSettingsArea = requestedSettingsDestinationName
+                            requestedSettingsDestinationName = SettingsDestination.ROOT.name
                         }
-                    },
-                    detailContent = { detailModifier ->
-                        settingsScreen(detailModifier, SettingsPaneRole.DETAIL, selectedSettingsArea, null)
-                    },
-                )
-            } else {
-                ExpandedContextSurface(
-                    scaffoldPadding = padding,
-                    expanded = expandedWindowLayout,
-                    maxWidth = ExpandedContextUtilityMaxWidth,
-                ) { contextModifier ->
-                    singleSettingsStart = remember { openSettingsPage }
-                    settingsScreen(contextModifier, SettingsPaneRole.SINGLE, null, null)
+                    }
+                    ExpandedListDetailSurface(
+                        scaffoldPadding = padding,
+                        listTitle = stringResource(R.string.all_settings),
+                        listSubtitle = null,
+                        showListHeader = false,
+                        listContent = { listModifier ->
+                            // PRERELEASE01_THE_LIST_MARKS_THE_AREA_OF_A_SUB_PAGE_V1: a sub-page kept
+                            // across a fold (Video, Diagnostics...) marks the area that holds it.
+                            settingsScreen(listModifier, SettingsPaneRole.LIST, settingsRootAreaOf(selectedSettingsArea, settingsRootDestinations)) { area ->
+                                selectedSettingsArea = area
+                            }
+                        },
+                        detailContent = { detailModifier ->
+                            settingsScreen(detailModifier, SettingsPaneRole.DETAIL, selectedSettingsArea, null)
+                        },
+                    )
+                } else {
+                    ExpandedContextSurface(
+                        scaffoldPadding = padding,
+                        expanded = expandedWindowLayout,
+                        maxWidth = ExpandedContextUtilityMaxWidth,
+                    ) { contextModifier ->
+                        singleSettingsStart = remember { openSettingsPage }
+                        settingsScreen(contextModifier, SettingsPaneRole.SINGLE, null, null)
+                    }
                 }
             }
         }
@@ -264,6 +269,8 @@ internal fun SecondaryRouteHost(
             }
     }
 }
+
+private const val SETTINGS_STATE_KEY = "settings"
 
 /** The root area that holds [page] ([page] itself when it is a root area). */
 internal fun settingsRootAreaOf(page: String, rootAreas: List<SettingsDestination>): String {

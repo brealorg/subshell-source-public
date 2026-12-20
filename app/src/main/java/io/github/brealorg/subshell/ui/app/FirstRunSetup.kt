@@ -57,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -64,8 +65,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.brealorg.subshell.backup.SettingsBackupRepository
+import io.github.brealorg.subshell.data.reading.ReadingStats
 import io.github.brealorg.subshell.ui.InteractionSide
+import io.github.brealorg.subshell.ui.screens.ReadingExample
+import io.github.brealorg.subshell.ui.screens.ReadingKeepChoices
 import io.github.brealorg.subshell.ui.screens.rememberBackupFolderConnector
 import io.github.brealorg.subshell.ui.PostLayout
 import io.github.brealorg.subshell.ui.RedditLinkHandlingState
@@ -85,7 +90,7 @@ import kotlinx.coroutines.withContext
 /**
  * ISSUE271_ONE_SETUP_FLOW_AFTER_SIGN_IN_V1 (owner 2026-10-28): after the first
  * sign-in, one full-screen flow asks for the choices that matter — hand,
- * look, content and video, Reddit links, backups — instead of the link
+ * look, content and video, Reddit links, usage counts, backups — instead of the link
  * screen, the side dialog and the backup dialog interrupting one after
  * another. DEFAULTS102_NO_NOTIFICATION_PAGE_V1 (owner 2026-11-11): there is
  * no notification page; inbox notifications are on by default and Android's
@@ -94,7 +99,7 @@ import kotlinx.coroutines.withContext
  * been chosen (a fresh install); Skip or Done confirms the side, so it never
  * returns and existing installs never see it.
  */
-internal enum class FirstRunSetupPage { HAND, LOOK, CONTENT, LINKS, BACKUPS, DONE }
+internal enum class FirstRunSetupPage { HAND, LOOK, CONTENT, LINKS, USAGE, BACKUPS, DONE }
 
 /** The link page only where Android lets subshell open Reddit links and it does not yet. */
 internal fun firstRunSetupPages(linkHandlingState: RedditLinkHandlingState): List<FirstRunSetupPage> =
@@ -198,6 +203,7 @@ internal fun FirstRunSetupScreen(
                         onOpenSettings = onOpenRedditLinkSettings,
                         onDone = ::next,
                     )
+                    FirstRunSetupPage.USAGE -> UsagePage()
                     FirstRunSetupPage.BACKUPS -> BackupsPage(backupRepository, folderConnector) { snapshotId ->
                         // BACKUPPATH03: setup ends and Backup & restore opens the found backup's preview.
                         state.pendingBackupRestoreId = snapshotId
@@ -698,6 +704,33 @@ private fun LinkStep(number: Int, text: String) {
     }
 }
 
+/**
+ * USAGEKEEP01_SETUP_OFFERS_USAGE_COUNTS_V1 (owner 2026-12-19): few would find this in Settings. Off until
+ * the switch is turned on; Next and Skip leave it off. The example shows what it gives.
+ */
+@Composable
+private fun UsagePage() {
+    val store = ReadingStats.store(LocalContext.current)
+    LaunchedEffect(store) { store.onDisk { load() } }
+    val enabled by store.enabled.collectAsStateWithLifecycle()
+    val keep by store.keep.collectAsStateWithLifecycle()
+    PageTitle(stringResource(R.string.reading_setup_title))
+    PageText(stringResource(R.string.reading_setup_text))
+    // Above the example: under it, the switch was below the edge of a phone's screen.
+    SetupSwitchRow(
+        title = stringResource(R.string.reading_count_switch),
+        description = stringResource(R.string.reading_setup_switch),
+        checked = enabled == true,
+        enabled = enabled != null,
+        onCheckedChange = { on -> store.onDisk { setEnabled(on) } },
+    )
+    if (enabled == true) {
+        SectionLabel(stringResource(R.string.reading_keep_title))
+        ReadingKeepChoices(keep) { choice -> store.onDisk { setKeep(choice) } }
+    }
+    ReadingExample()
+}
+
 @Composable
 private fun BackupsPage(
     repository: SettingsBackupRepository,
@@ -804,6 +837,7 @@ private fun DonePage(
         )
     }
     val theme = stringResource(state.themeChoice.shortLabelRes)
+    val usageCounted by ReadingStats.store(LocalContext.current).enabled.collectAsStateWithLifecycle()
     val rows = buildList {
         add(stringResource(R.string.app_summary_hand) to stringResource(if (state.interactionSide == InteractionSide.LEFT) R.string.interaction_side_left else R.string.interaction_side_right))
         add(stringResource(R.string.all_theme_posts_text) to "$theme · ${stringResource(state.postLayout.labelRes)} · ${state.appTextScale.label}")
@@ -813,6 +847,7 @@ private fun DonePage(
         if (linkHandlingState.supported) {
             add(stringResource(R.string.app_reddit_links) to if (linkHandlingState.status == RedditLinkHandlingStatus.ENABLED) stringResource(R.string.app_open_here) else stringResource(R.string.app_not_set_up))
         }
+        add(stringResource(R.string.set_usage) to stringResource(if (usageCounted == true) R.string.app_summary_on else R.string.app_summary_off))
         add(stringResource(R.string.all_backup_folder) to if (repository.folderHasACopy()) stringResource(R.string.all_chosen) else stringResource(R.string.all_not_chosen))
     }
     Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {

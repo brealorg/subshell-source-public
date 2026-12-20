@@ -83,4 +83,6 @@ data class CommunityEntryPoints(
     // pool filled ahead of a tap.
     val randomCommunity: RandomCommunityPicker? = null,
     val prefillRandomCommunity: RandomCommunityPrefill? = null,
+    // TOPICSUGGEST01_MUTED_TEXTS_ARE_READ_ONCE_V1
+    val communityTexts: io.github.brealorg.subshell.topics.CommunityTextReader? = null,
 )

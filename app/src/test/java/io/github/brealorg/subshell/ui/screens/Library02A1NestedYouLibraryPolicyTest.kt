@@ -17,7 +17,8 @@ class Library02A1NestedYouLibraryPolicyTest {
         assertEquals(
             // ISSUE321: Following after Blocked.
             // REFINE03: Notes after Following.
-            listOf("Saved", "Upvotes", "Downvotes", "Hidden", "Blocked", "Following", "Notes", "Drafts", "Reading"),
+            // READINGPAGE01: Reading moved to Settings › Usage.
+            listOf("Saved", "Upvotes", "Downvotes", "Hidden", "Blocked", "Following", "Notes", "Drafts"),
             PROFILE_LIBRARY_DESTINATION_LABELS,
         )
     }

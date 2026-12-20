@@ -47,8 +47,12 @@ object CommunityTopics {
     private var lastSaveMs = 0L
 
     /** The exclusions of the r/all paging session in progress, kept while it pages. */
-    @Volatile
-    private var pagingExclusions: List<String> = emptyList()
+    private val pagingExclusions = LinkedHashMap<String, List<String>>()
+
+    private val writeLock = Any()
+
+    /** Changed since the last write (guarded by [lock]). */
+    private var unsaved = false
 
     /** The clock for the save interval; tests replace it. */
     @Volatile
@@ -70,6 +74,10 @@ object CommunityTopics {
     var joined: Set<String> = emptySet()
         private set
 
+    /** The active account's muted communities, lower case, for [excludedForRequest]. */
+    @Volatile
+    private var muted: Set<String> = emptySet()
+
     /** Bumped when texts change or the filter changes, so feeds and settings look again. */
     var revision by mutableIntStateOf(0)
         private set
@@ -80,7 +88,14 @@ object CommunityTopics {
     /** What a community says about itself, and whether Reddit marks it NSFW. */
     data class Known(val text: String, val over18: Boolean = false)
 
-    fun configure(topics: Set<String>, exceptions: Set<String>, joined: Set<String>) {
+    fun configure(
+        topics: Set<String>,
+        exceptions: Set<String>,
+        joined: Set<String>,
+        muted: Collection<String> = emptySet(),
+    ) {
+        // Not part of the revision: the feed applies the mutes itself.
+        this.muted = muted.mapTo(LinkedHashSet()) { it.lowercase(Locale.ROOT) }
         val lowerJoined = joined.mapTo(HashSet()) { it.lowercase(Locale.ROOT) }
         if (topics == this.topics && exceptions == this.exceptions && lowerJoined == this.joined) return
         this.topics = topics
@@ -95,7 +110,7 @@ object CommunityTopics {
     /** As [record], with Reddit's NSFW mark of each community. */
     fun recordKnown(entries: List<Pair<String, Known>>) {
         if (entries.isEmpty()) return
-        val save: String?
+        val due: Boolean
         synchronized(lock) {
             loadLocked()
             val next = LinkedHashMap(known)
@@ -110,13 +125,22 @@ object CommunityTopics {
             }
             while (next.size > MAX_COMMUNITIES) next.remove(next.keys.first())
             known = next
-            save = if (changed) encodeForSaveLocked(next) else null
+            if (changed) unsaved = true
+            due = changed && saveIsDueLocked()
             // CONTENTFILTERAUDIT01_ONLY_A_CHANGED_TEXT_REFILTERS_THE_FEED_V1: every page bumped
             // the revision and refiltered the whole loaded feed, even with nothing new.
             if (!changed) return
         }
-        save?.let(::write)
+        if (due) write()
         revision += 1
+    }
+
+    /**
+     * REVIEW115_WHAT_WAS_READ_IS_KEPT_V1: writes now what [recordKnown] held back, for texts that were
+     * asked for one by one and should not be asked for again after a restart.
+     */
+    fun saveNow() {
+        if (synchronized(lock) { unsaved }) write()
     }
 
     fun text(community: String): String? = entry(community)?.text
@@ -163,27 +187,42 @@ object CommunityTopics {
     }
 
     /**
-     * The hidden communities an r/all request leaves out, newest seen first, within Reddit's limits.
-     * CONTENTFILTERAUDIT01_R_ALL_PAGES_WITH_ONE_EXCLUSION_LIST_V1: a next page ([firstPage] false)
+     * The hidden communities an r/all request leaves out, within Reddit's limits.
+     * TOPICSUGGEST02_REDDIT_LEAVES_OUT_MUTED_COMMUNITIES_V1: the muted ones first (Reddit sent their
+     * posts and the app threw them away, so a reader with many mutes got thin pages), then those a
+     * topic hides, newest seen first.
+     * CONTENTFILTERAUDIT01_R_ALL_PAGES_WITH_ONE_EXCLUSION_LIST_V1: a next page (it has a [cursor])
      * keeps the first page's list; names learned meanwhile could leave out the community of the
      * post the next page starts after, and Reddit cannot find that anchor in the narrower listing.
+     * REVIEW115_EACH_PAGING_HAS_ITS_OWN_EXCLUSIONS_V1: the list goes with the cursor, so All saved
+     * for offline while All is open does not change the open feed's next page.
      */
-    fun excludedForRequest(firstPage: Boolean = true): List<String> {
-        if (topics.isEmpty()) return emptyList()
-        if (!firstPage) return pagingExclusions
+    fun excludedForRequest(cursor: String? = null): List<String> {
+        if (cursor != null) return synchronized(lock) { pagingExclusions[cursor] }.orEmpty()
         ensureLoaded()
-        val names = known.keys.reversed()
+        val byTopic = if (topics.isEmpty()) emptyList() else known.keys.reversed().filter(::hides)
+        val names = LinkedHashSet(muted).apply { addAll(byTopic) }
         val out = mutableListOf<String>()
         var length = 0
         for (name in names) {
             if (out.size >= MAX_EXCLUDED) break
-            if (!REDDIT_NAME.matches(name) || !hides(name)) continue
+            // A followed user's "u_name" is a profile, not a community of r/all.
+            if (!REDDIT_NAME.matches(name) || name.startsWith("u_")) continue
             if (length + name.length + 1 > MAX_EXCLUDED_CHARACTERS) break
             out += name
             length += name.length + 1
         }
-        pagingExclusions = out
         return out
+    }
+
+    /** The page that ends at [nextCursor] was asked for with [excluded]; the next one is too. */
+    fun keepExclusions(nextCursor: String?, excluded: List<String>) {
+        if (nextCursor == null) return
+        synchronized(lock) {
+            pagingExclusions.remove(nextCursor)
+            pagingExclusions[nextCursor] = excluded
+            while (pagingExclusions.size > MAX_CURSORS) pagingExclusions.remove(pagingExclusions.keys.first())
+        }
     }
 
     /** Reads the stored texts now; the application calls it off the main thread at start. */
@@ -198,11 +237,13 @@ object CommunityTopics {
             known = emptyMap()
             loaded = false
             lastSaveMs = 0L
-            pagingExclusions = emptyList()
+            pagingExclusions.clear()
+            unsaved = false
         }
         topics = emptySet()
         exceptions = emptySet()
         joined = emptySet()
+        muted = emptySet()
     }
 
     private fun loadLocked() {
@@ -222,19 +263,30 @@ object CommunityTopics {
         loaded = true
     }
 
-    private fun encodeForSaveLocked(entries: Map<String, Known>): String? {
-        val now = nowMs()
-        if (lastSaveMs != 0L && now - lastSaveMs < SAVE_INTERVAL_MS) return null
-        lastSaveMs = now
-        return entries.entries.joinToString("\n") { (name, entry) ->
+    private fun saveIsDueLocked(): Boolean = lastSaveMs == 0L || nowMs() - lastSaveMs >= SAVE_INTERVAL_MS
+
+    private fun encoded(entries: Map<String, Known>): String =
+        entries.entries.joinToString("\n") { (name, entry) ->
             if (entry.over18) "$name\t${entry.text}\t$OVER_18_MARK" else "$name\t${entry.text}"
         }
+
+    /**
+     * REVIEW115_THE_LAST_WRITE_HAS_THE_NEWEST_TEXTS_V1: one write at a time, each with what is known when
+     * its turn comes; a feed's slower write put an older copy over the texts just saved. [lock] is not
+     * held while the text is sealed (CONTENTFILTERAUDIT01_A_FEED_READS_THE_TEXTS_WITHOUT_WAITING_V1).
+     */
+    private fun write() = synchronized(writeLock) {
+        val preferences = runCatching { store?.invoke() }.getOrNull() ?: return@synchronized
+        val entries = synchronized(lock) {
+            unsaved = false
+            lastSaveMs = nowMs()
+            known
+        }
+        preferences.edit().putString(TEXTS_KEY, encoded(entries)).apply()
     }
 
-    private fun write(encoded: String) {
-        val preferences = runCatching { store?.invoke() }.getOrNull() ?: return
-        preferences.edit().putString(TEXTS_KEY, encoded).apply()
-    }
+    /** Pages of r/all whose next page may still be asked for. */
+    private const val MAX_CURSORS = 100
 
     private const val OVER_18_MARK = "nsfw"
 

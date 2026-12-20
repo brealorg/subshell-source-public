@@ -58,7 +58,9 @@ internal fun TopicFilterEditor(
     joined: Set<String>,
     actions: TopicFilterActions,
     showNsfw: Boolean = false,
+    suggestions: TopicSuggestionsInput? = null,
 ) {
+    val suggested = suggestions?.let { rememberTopicSuggestions(it, filters.topics) }
     val focusManager = LocalFocusManager.current
     var draft by rememberSaveable { mutableStateOf("") }
     val revision = CommunityTopics.revision
@@ -117,6 +119,10 @@ internal fun TopicFilterEditor(
                     modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
                 )
             }
+        }
+        // TOPICSUGGEST01_THE_MUTES_SUGGEST_THE_TOPIC_V1: hidden while a word is typed, which has its own preview.
+        if (suggestions != null && suggested != null && draft.isBlank()) {
+            topicSuggestionItems(suggested, suggestions, filters, joined, showNsfw)
         }
         item("topic-list-title") {
             // CONTENTFILTERLOOK01_FILTERS_ARE_INPUT_CHIPS_V1: topics look like the other filters.

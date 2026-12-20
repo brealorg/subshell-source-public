@@ -651,77 +651,11 @@ fun PostMedia(
                     onCancel = mediaActionJob?.takeIf { it.isActive }?.let { job -> { job.cancel() } },
                 )
             } else if (mediaSharePreparing) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 28.dp, vertical = 20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Surface(
-                        modifier = Modifier.size(72.dp),
-                        shape = MaterialTheme.shapes.extraLarge,
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                if (videoShareTarget) Symbols.PlayArrowFilled else Symbols.Share,
-                                contentDescription = null,
-                                modifier = Modifier.size(32.dp),
-                            )
-                        }
-                    }
-
-                    Text(
-                        if (videoShareTarget) stringResource(R.string.all_preparing_video) else stringResource(R.string.all_preparing_media),
-                        modifier = Modifier.padding(top = 18.dp),
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-
-                    Text(
-                        stringResource(R.string.all_getting_it_ready_to_share),
-                        modifier = Modifier.padding(top = 6.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-
-                    val sharePercent = mediaSharePercent
-                    val shareProgressModifier = Modifier
-                        .fillMaxWidth(0.88f)
-                        .padding(top = 20.dp)
-                        .height(6.dp)
-                        .clip(CircleShape)
-                    if (sharePercent != null) {
-                        LinearProgressIndicator(
-                            progress = { sharePercent / 100f },
-                            modifier = shareProgressModifier,
-                        )
-                        Text(
-                            stringResource(R.string.media_progress_percent, sharePercent),
-                            modifier = Modifier.padding(top = 8.dp),
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                    } else {
-                        LinearProgressIndicator(modifier = shareProgressModifier)
-                    }
-
-                    Text(
-                        if (videoShareTarget) stringResource(R.string.all_larger_videos_can_take_a_moment) else stringResource(R.string.all_large_files_can_take_a_moment),
-                        modifier = Modifier.padding(top = 10.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    mediaActionJob?.takeIf { it.isActive }?.let { job ->
-                        androidx.compose.material3.TextButton(
-                            onClick = { job.cancel() },
-                            modifier = Modifier.padding(top = 12.dp),
-                        ) {
-                            Text(stringResource(R.string.all_cancel))
-                        }
-                    }
-                }
+                MediaSharePreparingPanel(
+                    video = videoShareTarget,
+                    percent = mediaSharePercent,
+                    onCancel = mediaActionJob?.takeIf { it.isActive }?.let { job -> { job.cancel() } },
+                )
             } else {
                 Text(
                     stringResource(R.string.all_media_actions),
@@ -1186,6 +1120,8 @@ fun RemoteImage(
     // before #312, the viewer's feed copy saved for offline).
     fallbackUri: String? = null,
     thumbnail: RemoteThumbnail? = null,
+    // COMMENTVIDEO01: what stands in the box when the picture cannot be shown (null: as below).
+    failureContent: (@Composable BoxScope.() -> Unit)? = null,
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     var retryNonce by remember(uri) { mutableIntStateOf(0) }
@@ -1256,7 +1192,9 @@ fun RemoteImage(
                 strokeWidth = 2.dp,
             )
             is RemoteImageLoadState.Failed -> {
-                if (showFailureDetails) {
+                if (failureContent != null) {
+                    failureContent()
+                } else if (showFailureDetails) {
                     MediaFailurePlaceholder(
                         presentation = remoteMediaErrorPresentation(
                             kind = RemoteMediaKind.IMAGE,

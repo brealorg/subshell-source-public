@@ -820,6 +820,15 @@ fun SubshellApp(
                 state.openSecondary(SecondaryDestination.SETTINGS)
             },
         )
+        // TOPICSUGGEST01_A_MUTE_OFFERS_THE_TOPIC_ONCE_V1
+        io.github.brealorg.subshell.ui.app.TopicSuggestionAfterMute(
+            state = state,
+            noticeHost = viewportErrorHostState,
+            onOpenSettings = {
+                requestedSettingsDestinationName = SettingsDestination.CONTENT_FILTERS.name
+                state.openSecondary(SecondaryDestination.SETTINGS)
+            },
+        )
         // ISSUE286_UPDATE_NOTICE_COMES_BACK_AFTER_A_DAY_V1
         UpdateAvailableNotice(
             enabled = !state.commentActionOnboardingVisible,
@@ -1123,11 +1132,14 @@ fun SubshellApp(
         val topicWords = state.contentFilters.topics
         val topicExceptions = state.contentFilters.topicExceptions
         val joinedTopicSet = joinedForTopics.toSet()
-        androidx.compose.runtime.remember(topicWords, topicExceptions, joinedTopicSet) {
+        // TOPICSUGGEST02_REDDIT_LEAVES_OUT_MUTED_COMMUNITIES_V1: the active account's, applied before its feed asks.
+        val mutedForAll = state.activeMutedCommunityNames()
+        androidx.compose.runtime.remember(topicWords, topicExceptions, joinedTopicSet, mutedForAll) {
             io.github.brealorg.subshell.topics.CommunityTopics.configure(
                 topics = topicWords,
                 exceptions = topicExceptions,
                 joined = joinedTopicSet,
+                muted = mutedForAll,
             )
         }
         // FEEDFILTER01_NEVER_HIDES_WHAT_THE_READER_CHOSE_V1: joined communities, followed
@@ -1228,6 +1240,7 @@ fun SubshellApp(
                     LocalLayoutDirection provides layoutDirection,
                     LocalViewportErrorHostState provides viewportErrorHostState,
                     io.github.brealorg.subshell.ui.app.LocalRandomCommunityAction provides randomCommunityAction,
+                    io.github.brealorg.subshell.ui.app.LocalCommunityTextReader provides redditCommunity.communityTexts,
                     io.github.brealorg.subshell.ui.screens.LocalReadingStatsCommunities provides readingStatsCommunities,
                 ) {
                     io.github.brealorg.subshell.ui.components.SavedLibraryHost(state)
@@ -1285,7 +1298,7 @@ fun SubshellApp(
                     if (navigationRailShown) insets.only(WindowInsetsSides.End + WindowInsetsSides.Vertical) else insets
                 },
                 snackbarHost = {
-                    Column {
+                    Column(Modifier.padding(bottom = viewportErrorHostState.bottomClearance)) {
                         ViewportErrorTrayHost(state = backExitNoticeState)
                         // M3223_TRAY_SITS_ON_THE_FAB_V1 (#223): Scaffold already
                         // places the snackbar slot above the FAB.
@@ -1388,6 +1401,7 @@ fun SubshellApp(
                                 uri = route.uri,
                                 onBack = { state.closeCommentMedia() },
                                 reduceMotion = state.motionReduced,
+                                controlsHide = state.viewerControlsHide,
                             )
                         }
                         is SubshellRoute.Media -> {

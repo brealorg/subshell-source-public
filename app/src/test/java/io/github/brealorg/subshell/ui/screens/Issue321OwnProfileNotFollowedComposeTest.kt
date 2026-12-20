@@ -61,7 +61,7 @@ class Issue321OwnProfileNotFollowedComposeTest {
             initialActiveAccountId = account.stableId,
             initialInteractionSideConfigured = true,
         )
-        state.selectUserProfileTab("someone", 9) // PROFILE_FOLLOWING_TAB
+        state.selectUserProfileTab("someone", 8) // PROFILE_FOLLOWING_TAB
         composeRule.setContent {
             ProvideTestVideoPlayback {
                 SubshellTheme {

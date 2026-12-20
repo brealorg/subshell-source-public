@@ -14,6 +14,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import io.github.brealorg.subshell.data.diagnostics.DiagnosticEventStore
 import io.github.brealorg.subshell.data.error.FailureDetails
 import io.github.brealorg.subshell.data.error.hasMeaningfulExpandedDetails
@@ -49,6 +50,12 @@ internal class ViewportErrorHostState {
 
     var detailsVisible by mutableStateOf(false)
         private set
+
+    /**
+     * VIEWER01_TRAY_STAYS_ABOVE_THE_VIEWER_ACTIONS_V1: the height of controls a full-screen
+     * surface draws at the bottom, where Scaffold knows of no bottom bar.
+     */
+    var bottomClearance by mutableStateOf(0.dp)
 
     // ISSUE88_ERROR_TRAY_KEEPS_EVERY_ACTIVE_SCOPE_V1: the tray had one slot, so
     // a newer error replaced an older one that still applied, and clearing the

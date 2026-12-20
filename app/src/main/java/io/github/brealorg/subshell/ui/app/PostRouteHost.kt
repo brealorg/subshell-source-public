@@ -16,6 +16,7 @@ import io.github.brealorg.subshell.data.RedditCommentSort
 import io.github.brealorg.subshell.data.RedditFeedSort
 import io.github.brealorg.subshell.data.RedditListingTimePeriod
 import io.github.brealorg.subshell.data.RedditMainFeed
+import io.github.brealorg.subshell.data.account.withThreadCommentCount
 import io.github.brealorg.subshell.data.account.CommentDeleteRequest
 import io.github.brealorg.subshell.data.account.CommentDeleteUiState
 import io.github.brealorg.subshell.data.account.CommentEditRequest
@@ -266,7 +267,7 @@ internal fun PostRouteHost(
                 { postModifier ->
                     PostScreen(
                         modifier = postModifier,
-                        post = post,
+                        post = post.withThreadCommentCount(redditCommentsState, state.activeAccountId),
                         state = state,
                         onBack = state::closePost,
                         onConnectAccount = onConnectAccount,

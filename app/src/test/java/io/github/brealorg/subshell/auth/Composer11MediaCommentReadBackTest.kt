@@ -72,6 +72,7 @@ class Composer11MediaCommentReadBackTest {
     private var reads = 0
     private val cachedComments = mutableListOf<Comment>()
     private val shownThreads = mutableListOf<List<Comment>>()
+    private val shownIds = mutableListOf<String>()
 
     private val loader = object : AuthenticatedRedditCommentLoader {
         private fun loaded() = AuthenticatedRedditCommentResult.Loaded(comments = cachedComments.toList(), fromCache = false)
@@ -126,7 +127,7 @@ class Composer11MediaCommentReadBackTest {
         commentLoader = loader,
         accountDirectory = directory,
         clientMode = null,
-        onThreadUpdated = { _, comments -> shownThreads += comments },
+        onThreadUpdated = { _, comments, _, commentId -> shownThreads += comments; shownIds += commentId },
     )
 
     @Test
@@ -140,6 +141,7 @@ class Composer11MediaCommentReadBackTest {
         writes.followProcessingMediaComment(delaysMs = listOf(0L, 0L, 0L, 0L))
 
         assertEquals(3, reads)
+        assertEquals("the finished picture is the same comment", listOf("t1_new", "t1_new"), shownIds)
         assertEquals(resolved, shownThreads.last().single().body)
         assertEquals(resolved, cachedComments.single().body)
     }

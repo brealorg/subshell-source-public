@@ -75,6 +75,11 @@ fun ContentFiltersScreen(
     behaviourRows: (LazyListScope.() -> Unit)? = null,
     // REFINE04_A_FILTERED_USER_IS_FOLDED_IN_COMMENTS_V1: the Users page's switch; null leaves it out.
     onUsersInCommentsChange: ((Boolean) -> Unit)? = null,
+    // TOPICSUGGEST01_THE_MUTES_SUGGEST_THE_TOPIC_V1: null leaves the suggestions out. A request
+    // opens the Topics page at once (the notice after a mute).
+    topicSuggestions: TopicSuggestionsInput? = null,
+    topicsRequested: Boolean = false,
+    onTopicsRequestConsumed: () -> Unit = {},
 ) {
     var selectedType by rememberSaveable { mutableStateOf<ContentFilterType?>(null) }
     var topicsVisible by rememberSaveable { mutableStateOf(false) }
@@ -82,6 +87,14 @@ fun ContentFiltersScreen(
     var draft by rememberSaveable { mutableStateOf("") }
     // CONTENTFILTER03_COMMUNITY_SCOPED_FILTERS_V1
     var draftCommunity by rememberSaveable { mutableStateOf("") }
+
+    androidx.compose.runtime.LaunchedEffect(topicsRequested) {
+        if (!topicsRequested) return@LaunchedEffect
+        activeFiltersVisible = false
+        selectedType = null
+        topicsVisible = true
+        onTopicsRequestConsumed()
+    }
 
     fun navigateUp() {
         when {
@@ -141,6 +154,7 @@ fun ContentFiltersScreen(
                 joined = joinedCommunities,
                 actions = topicActions,
                 showNsfw = showNsfw,
+                suggestions = topicSuggestions,
             )
 
             selectedType != null -> ContentFilterEditor(

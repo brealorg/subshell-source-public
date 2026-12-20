@@ -71,6 +71,9 @@ internal class CommunitiesViewModel internal constructor(
     )
     suspend fun readNsfwAccountPreferences(account: String): io.github.brealorg.subshell.data.account.NsfwPreferencesResult =
         communityAccessCoordinator.readNsfwAccountPreferences(account)
+    // TOPICSUGGEST01_MUTED_TEXTS_ARE_READ_ONCE_V1
+    internal val communityTexts: io.github.brealorg.subshell.topics.CommunityTextReader? get() = runtime.communityTextsReader
+
     // REDDITCHECK01_CHECK_REDDIT_ACCESS_V1
     suspend fun checkRedditAccess(account: String): io.github.brealorg.subshell.data.account.RedditAccessCheckResult =
         communityAccessCoordinator.checkRedditAccess(account)

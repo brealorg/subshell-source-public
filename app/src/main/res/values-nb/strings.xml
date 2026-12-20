@@ -16,6 +16,7 @@
     <string name="selection_mark_read">Merk valgt aktivitet som lest</string>
     <string name="selection_dismiss">Skjul valgt aktivitet</string>
     <string name="drawer_tagline">Reddit, på din måte</string>
+    <string name="christmas_greeting">God jul</string>
     <string name="drawer_custom_feeds_count">Egne feeder · %1$d</string>
     <string name="drawer_communities">Fellesskap</string>
     <string name="drawer_inbox">Innboks</string>
@@ -70,6 +71,12 @@
     <string name="set_keep_my_place_for">Husk plassen min i</string>
     <string name="set_when_the_app_starts">Når appen starter</string>
     <string name="set_pinned_posts">Festede innlegg</string>
+    <string name="set_run_background_checks_now">Kjør bakgrunnssjekker nå</string>
+    <string name="set_run_background_checks_now_description">Sjekker innboksen og fellesskapene du følger nå, i stedet for ved neste kjøring hvert 15. minutt</string>
+    <string name="set_background_checks_both_started">Innboks og nye innlegg startet</string>
+    <string name="set_background_checks_inbox_started">Innboks startet</string>
+    <string name="set_background_checks_new_posts_started">Nye innlegg startet</string>
+    <string name="set_background_checks_none_scheduled">Ingenting er planlagt</string>
     <string name="set_feed_preview">Feed-forhåndsvisning</string>
     <string name="set_gallery_captions">Galleribildetekster</string>
     <string name="set_fullscreen_gallery_captions">Galleribildetekster i fullskjerm</string>
@@ -152,8 +159,7 @@
     <string name="set_how_long_subshell_can_be_in_the">Hvor lenge subshell kan være i bakgrunnen før den låses</string>
     <string name="set_hide_notification_content">Skjul varselinnhold</string>
     <string name="set_while_the_lock_is_on_notifications_only">Mens låsen er på, sier varsler bare at det er ny aktivitet</string>
-    <string name="set_your_reading">Lesingen din</string>
-    <string name="set_count_opens_and_time_per_community_on">Tell åpninger og tid per fellesskap, bare på denne enheten, vist i Du › Bibliotek. Slår du det av, slettes tellingene</string>
+    <string name="set_usage">Bruk</string>
     <string name="set_open_keyboard_when_entering_search">Åpne tastaturet når du går til søk</string>
     <string name="set_explicit_search_taps_focus_the_field_immediately">Trykk på Søk setter markøren i feltet med en gang</string>
     <string name="set_saved_searches">Lagrede søk</string>
@@ -284,7 +290,7 @@
     <string name="settings_destination_comment_behaviour_actions_and_inbox_alerts_description">Hvordan kommentarer ser ut og oppfører seg</string>
     <string name="settings_destination_notifications_description">Innboks, nye innlegg og varseltyper</string>
     <string name="settings_destination_privacy_security_title">Personvern og sikkerhet</string>
-    <string name="settings_destination_privacy_security_description">Applås, skjulte fellesskap og lesingen din</string>
+    <string name="settings_destination_privacy_security_description">Applås og skjulte fellesskap</string>
     <string name="settings_destination_backup_restore_title">Sikkerhetskopi og gjenoppretting</string>
     <string name="settings_destination_what_s_backed_up_your_backups_description">Hva som sikkerhetskopieres, sikkerhetskopiene dine og sikkerhetskopimappen</string>
     <string name="settings_destination_advanced_title">Avansert</string>
@@ -955,6 +961,7 @@
     <string name="feed_no_more_posts_in_this_listing">Ingen flere innlegg i denne listen</string>
     <string name="comp_comment_image">Bilde i kommentar</string>
     <string name="comp_open_comment_image_fullscreen">Åpne kommentarbildet i fullskjerm</string>
+    <string name="comp_comment_video">Video i kommentar</string>
     <string name="comp_comment_gif">GIF i kommentar</string>
     <string name="comp_media_actions">Mediehandlinger</string>
     <string name="comp_wiki_index_new_system">Reddit sendte bare oppsettsider. Wikien til dette fellesskapet ligger trolig i Reddits nye wiki, som Reddit ikke tilbyr til apper.</string>
@@ -1432,7 +1439,6 @@
     <string name="scr_avatar_for_u">Avatar for u/%1$s</string>
     <string name="scr_open">Åpne %1$s</string>
     <string name="scr_no_messages">Ingen meldinger</string>
-    <string name="scr_share_media">Del medier</string>
     <string name="scr_comment_image">Bilde i kommentar</string>
     <string name="scr_new_message">Ny melding</string>
     <string name="scr_message">Melding</string>
@@ -1469,8 +1475,6 @@
     <string name="scr_published_media">Publiserte medier</string>
     <string name="scr_clear">Tøm</string>
     <string name="scr_turn_off">Slå av</string>
-    <string name="scr_your_reading">Lesingen din</string>
-    <string name="scr_turn_on">Slå på</string>
     <string name="scr_communities_you_read">Fellesskap du leser</string>
     <string name="scr_subscriptions_you_never_open">Abonnementer du aldri åpner</string>
     <string name="scr_couldn_t_leave_try_again_from_the">Kunne ikke forlate fellesskapet. Prøv igjen fra fellesskapssiden.</string>
@@ -3151,7 +3155,6 @@ Videokilden sendte data som avspilleren ikke kunne tolke.</string>
     <string name="scr_profile_tab_hidden">Skjult</string>
     <string name="scr_profile_tab_blocked">Blokkert</string>
     <string name="scr_profile_tab_drafts">Utkast</string>
-    <string name="scr_profile_tab_reading">Lesing</string>
     <string name="scr_profile_tab_library">Bibliotek</string>
     <string name="scr_local_empty_saved_title">Ingen lagrede innlegg</string>
     <string name="scr_local_empty_saved">Ingen lagrede innlegg finnes på denne lokale kontoen.</string>
@@ -3761,7 +3764,6 @@ Videokilden sendte data som avspilleren ikke kunne tolke.</string>
     <string name="reading_minutes">%1$d min</string>
     <string name="reading_hours">%1$d t</string>
     <string name="reading_hours_minutes">%1$d t %2$d min</string>
-    <string name="reading_home_feed">Hjem-feed %1$s</string>
     <plurals name="reading_last_days">
         <item quantity="one">Siste %1$d dag</item>
         <item quantity="other">Siste %1$d dager</item>
@@ -3878,8 +3880,8 @@ Videokilden sendte data som avspilleren ikke kunne tolke.</string>
     <string name="media_linked_image">Lenket bilde</string>
     <string name="ui_reddit_custom_feed_link">Lenke til egen feed på Reddit</string>
     <string name="scr_this_post_has_no_full_screen">Dette innlegget har ingen medier i fullskjerm.</string>
-    <string name="scr_turn_off_your_reading">Slå av Lesingen din?</string>
-    <string name="scr_clear_your_reading">Tømme Lesingen din?</string>
+    <string name="scr_turn_off_your_reading">Slå av tellingen av bruk?</string>
+    <string name="scr_clear_your_reading">Tømme tellingene av bruk?</string>
     <string name="scr_stop_new_post_notifications">Stopp varsler om nye innlegg</string>
     <string name="scr_nsfw_posts_are_hidden">NSFW-innlegg er skjult</string>
     <string name="scr_best_match">Beste treff</string>
@@ -4124,6 +4126,33 @@ Videokilden sendte data som avspilleren ikke kunne tolke.</string>
     <string name="topic_filter_match_joined">Du er medlem, så det blir: nevner «%1$s»</string>
     <string name="topic_filter_dont_hide">Ikke skjul</string>
     <string name="topic_filter_hide_it">Skjul</string>
+    <!-- TOPICSUGGEST01 suggested topics -->
+    <string name="topic_suggest_title">Foreslåtte emner</string>
+    <string name="topic_suggest_reading">Leser hva de dempede fellesskapene dine handler om …</string>
+    <string name="topic_suggest_explanation">Ut fra fellesskapene du har dempet og emnene du har valgt. Sammenligningen skjer på denne telefonen. Reddit blir bare spurt om hva de dempede fellesskapene, og de som er i Alle akkurat nå, sier om seg selv.</string>
+    <string name="topic_suggest_also_hides">Ville også skjult: %1$s</string>
+    <string name="topic_suggest_also_hides_none">Ingen flere blant fellesskapene sett så langt. Nye skjules også når de dukker opp.</string>
+    <string name="topic_suggest_add">Legg til</string>
+    <string name="topic_suggest_dismiss">Ikke interessert</string>
+    <string name="topic_suggest_earlier">Vis tidligere forslag · %1$d</string>
+    <string name="topic_suggest_more_words">%1$d til</string>
+    <string name="topic_suggest_added">%1$s er lagt til</string>
+    <string name="topic_suggest_added_message">Fellesskap om det skjules i Populær og Alle.</string>
+    <string name="topic_group_anime">Anime og manga</string>
+    <string name="topic_group_anime_series">Kjente animeserier</string>
+    <string name="topic_group_gacha">Gacha-spill</string>
+    <string name="topic_group_vtuber">VTubere</string>
+    <string name="topic_group_furry">Furry</string>
+    <string name="topic_offer_title">Skjule flere slike? %1$s</string>
+    <string name="topic_offer_action">Se emnet</string>
+    <plurals name="topic_suggest_muted_matches">
+        <item quantity="one">Passer på %1$d fellesskap du har dempet</item>
+        <item quantity="other">Passer på %1$d fellesskap du har dempet</item>
+    </plurals>
+    <plurals name="topic_offer_message">
+        <item quantity="one">Det er dempet. %1$d fellesskap du har dempet, handler om dette. Et emne skjuler også dem du ikke har møtt ennå.</item>
+        <item quantity="other">Det er dempet. %1$d fellesskap du har dempet, handler om dette. Et emne skjuler også dem du ikke har møtt ennå.</item>
+    </plurals>
     <string name="sort_search_relevance">Relevans</string>
     <string name="sort_search_most_comments">Flest kommentarer</string>
     <string name="search_select_a_community">Velg et fellesskap</string>
@@ -4224,7 +4253,7 @@ Videokilden sendte data som avspilleren ikke kunne tolke.</string>
     <string name="feed_comments_need_a_reddit_account">Kommentarer publiseres på Reddit, så de trenger en Reddit-konto.</string>
     <string name="feed_sign_in">Logg inn</string>
     <string name="content_filter_entry_in_community">%1$s i r/%2$s</string>
-    <string name="reading_counts_could_not_be_read">Lesetellingene dine kan ikke leses akkurat nå. Prøv igjen etter at du har låst opp telefonen; ingenting foreslås før det.</string>
+    <string name="reading_counts_could_not_be_read">Brukstellingene dine kan ikke leses akkurat nå. Prøv igjen etter at du har låst opp telefonen; ingenting foreslås før det.</string>
     <string name="you_draft_cannot_reopen_title">Kan ikke åpne dette krysspostutkastet</string>
     <string name="you_draft_cannot_reopen_message">Det hører til kontoen som skrev det. Logg inn med den kontoen for å fortsette, eller slett det.</string>
     <string name="short_age_now">nå</string>
@@ -4524,4 +4553,57 @@ Videokilden sendte data som avspilleren ikke kunne tolke.</string>
     <string name="diag_detailed_settings_until">Detaljert logging er på til %1$s</string>
     <string name="diag_detailed_share_failed">Ingen app kan dele loggen</string>
     <string name="diag_detailed_turned_off">Detaljert logging er slått av. Loggen er slettet.</string>
+    <string name="set_viewer_controls_hide">Skjul kontroller i bildevisning</string>
+    <string name="set_viewer_controls_hide_description">Tittel og knapper over bilder i fullskjerm</string>
+    <string name="viewer_controls_hide_2_5_seconds">Etter 2,5 sekunder</string>
+    <string name="viewer_controls_hide_5_seconds">Etter 5 sekunder</string>
+    <string name="viewer_controls_hide_10_seconds">Etter 10 sekunder</string>
+    <string name="viewer_controls_hide_never">Aldri</string>
+    <string name="viewer_download_this">Last ned dette bildet</string>
+    <string name="viewer_all_pictures">Alle bilder</string>
+    <plurals name="viewer_picture_count">
+        <item quantity="one">%1$d bilde</item>
+        <item quantity="other">%1$d bilder</item>
+    </plurals>
+    <string name="reading_row_description">Tid per dag og fellesskap, telt bare på denne enheten</string>
+    <string name="reading_count_switch">Tell bruken min</string>
+    <string name="reading_average_a_day">%1$s per dag i snitt</string>
+    <string name="reading_more_than_week_before">%1$d %% mer enn de samme dagene uken før</string>
+    <string name="reading_less_than_week_before">%1$d %% mindre enn de samme dagene uken før</string>
+    <string name="reading_same_as_week_before">Omtrent som de samme dagene uken før</string>
+    <string name="reading_nothing_counted">Ingenting telt</string>
+    <string name="reading_day_and_time">%1$s: %2$s</string>
+    <string name="reading_previous_day">Forrige dag</string>
+    <string name="reading_next_day">Neste dag</string>
+    <string name="reading_all_days">Vis alle dager</string>
+    <string name="reading_home_row">Hjem-feed</string>
+    <string name="reading_hidden_row">Skjulte fellesskap</string>
+    <plurals name="reading_days">
+        <item quantity="one">%1$d dag</item>
+        <item quantity="other">%1$d dager</item>
+    </plurals>
+    <plurals name="reading_months">
+        <item quantity="one">%1$d måned</item>
+        <item quantity="other">%1$d måneder</item>
+    </plurals>
+    <plurals name="reading_last_months">
+        <item quantity="one">Siste %1$d måned</item>
+        <item quantity="other">Siste %1$d måneder</item>
+    </plurals>
+    <string name="reading_from_to">%1$s – %2$s</string>
+    <string name="reading_previous_month">Forrige måned</string>
+    <string name="reading_next_month">Neste måned</string>
+    <string name="reading_all_months">Vis alle måneder</string>
+    <string name="reading_earlier_months">Tidligere 12 måneder</string>
+    <string name="reading_later_months">Senere 12 måneder</string>
+    <string name="reading_keep_title">Behold tellingene</string>
+    <string name="reading_keep_year">1 år</string>
+    <string name="reading_keep_until_deleted">Til jeg sletter dem</string>
+    <string name="reading_keep_less_title">Slette eldre tellinger?</string>
+    <string name="reading_keep_less_text">Tellinger eldre enn %1$s slettes nå og kan ikke hentes tilbake.</string>
+    <string name="reading_example">Eksempel</string>
+    <string name="reading_example_description">Eksempel på Bruk-siden: en stolpe for hver dag og tiden i hvert fellesskap</string>
+    <string name="reading_setup_title">Se hva du bruker tiden på?</string>
+    <string name="reading_setup_switch">Hvor ofte du åpner et fellesskap og hvor lenge, ingenting om hva du leser</string>
+    <string name="reading_setup_text">Hvilke fellesskap du leser, og hvor lenge. Telles bare på denne enheten, sendes aldri noe sted og er ikke med i sikkerhetskopier.</string>
 </resources>

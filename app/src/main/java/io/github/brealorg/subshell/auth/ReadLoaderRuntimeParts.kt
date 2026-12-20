@@ -56,6 +56,8 @@ internal class ReadLoaderRuntimeParts(
     val redditCommunityNewPostsLoader: AuthenticatedRedditCommunityNewPostsLoader?,
     // ISSUE319_A_RANDOM_COMMUNITY_IS_DRAWN_FROM_SEVERAL_SOURCES_V1
     val redditRandomCommunityLoader: RandomCommunitySource? = null,
+    // TOPICSUGGEST01_MUTED_TEXTS_ARE_READ_ONCE_V1
+    val communityTextsReader: io.github.brealorg.subshell.topics.CommunityTextReader? = null,
     val savedLibrary: io.github.brealorg.subshell.data.savedlibrary.SavedLibraryStore? = null,
     val offlineSourceReader: io.github.brealorg.subshell.data.auth.OfflineSourceReader? = null,
 )
@@ -189,6 +191,14 @@ internal fun readLoaderRuntimeParts(
         // ISSUE319_A_RANDOM_COMMUNITY_IS_DRAWN_FROM_SEVERAL_SOURCES_V1
         savedLibrary = io.github.brealorg.subshell.data.savedlibrary.SavedLibraryStore.of(appContext),
         redditRandomCommunityLoader = io.github.brealorg.subshell.data.auth.reddit.RedditRandomCommunityLoader(
+            callFactory = callFactory,
+            endpoint = NetworkEndpoint.https(RedditOAuth.apiEndpoint),
+            userAgent = selected.userAgent,
+            configuration = configuration,
+            accountCoordinator = coordinator,
+        ),
+        // TOPICSUGGEST01_MUTED_TEXTS_ARE_READ_ONCE_V1
+        communityTextsReader = io.github.brealorg.subshell.data.auth.reddit.RedditCommunityTextsLoader(
             callFactory = callFactory,
             endpoint = NetworkEndpoint.https(RedditOAuth.apiEndpoint),
             userAgent = selected.userAgent,

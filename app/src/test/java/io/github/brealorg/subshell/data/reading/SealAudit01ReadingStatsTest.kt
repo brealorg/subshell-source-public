@@ -17,7 +17,7 @@ import org.junit.Test
 class SealAudit01ReadingStatsTest {
     private val directory: File = Files.createTempDirectory("sealaudit01-reading").toFile()
     private val day = 20_000L
-    private val daysFile get() = File(directory, "days-v1.log")
+    private val daysFile get() = File(directory, "days-2024-10.log")
 
     @After
     fun clean() {

@@ -23,6 +23,7 @@ import io.github.brealorg.subshell.ui.DrawerSidePreference
 import io.github.brealorg.subshell.ui.explicitDrawerSidePreference
 import io.github.brealorg.subshell.ui.FeedPreviewState
 import io.github.brealorg.subshell.ui.FullscreenCaptionMode
+import io.github.brealorg.subshell.ui.ViewerControlsHide
 import io.github.brealorg.subshell.ui.InteractionSide
 import io.github.brealorg.subshell.ui.MediaCaptionMode
 import io.github.brealorg.subshell.ui.NavigationLabelMode
@@ -125,6 +126,7 @@ internal class SettingsState(
     initialMediaLabelsVisible: Boolean,
     initialMediaCaptionMode: MediaCaptionMode,
     initialFullscreenCaptionMode: FullscreenCaptionMode,
+    initialViewerControlsHide: ViewerControlsHide,
     initialSubredditLabelStyle: SubredditLabelStyle,
     initialOpenKeyboardOnSearch: Boolean,
     initialVideoAutoplay: VideoAutoplay,
@@ -269,6 +271,8 @@ internal class SettingsState(
     var mediaCaptionMode by mutableStateOf(initialMediaCaptionMode)
         internal set
     var fullscreenCaptionMode by mutableStateOf(initialFullscreenCaptionMode)
+        internal set
+    var viewerControlsHide by mutableStateOf(initialViewerControlsHide)
         internal set
     var subredditLabelStyle by mutableStateOf(initialSubredditLabelStyle)
     var openKeyboardOnSearch by mutableStateOf(initialOpenKeyboardOnSearch)
@@ -654,6 +658,11 @@ internal class SettingsState(
     fun updateFullscreenCaptionMode(mode: FullscreenCaptionMode) {
         fullscreenCaptionMode = mode
         persistPreference(SubshellSettings.FULLSCREEN_CAPTION_MODE, mode.name)
+    }
+
+    fun updateViewerControlsHide(hide: ViewerControlsHide) {
+        viewerControlsHide = hide
+        persistPreference(SubshellSettings.VIEWER_CONTROLS_HIDE, hide.name)
     }
 
     fun updateSubredditLabelStyle(style: SubredditLabelStyle) {

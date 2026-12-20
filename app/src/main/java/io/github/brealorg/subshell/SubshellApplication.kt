@@ -39,7 +39,10 @@ class SubshellApplication : Application(), Configuration.Provider {
         }
         // CONTENTFILTERAUDIT01_A_FEED_READS_THE_TEXTS_WITHOUT_WAITING_V1: opened off the main
         // thread before the first feed filters with it.
-        Thread({ io.github.brealorg.subshell.topics.CommunityTopics.ensureLoaded() }, "community-topics").apply {
+        Thread({
+            io.github.brealorg.subshell.topics.CommunityTopics.ensureLoaded()
+            io.github.brealorg.subshell.topics.TopicSuggestionAnswers.ensureLoaded()
+        }, "community-topics").apply {
             isDaemon = true
             start()
         }

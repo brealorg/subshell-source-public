@@ -28,14 +28,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.brealorg.subshell.model.MediaFormat
+import io.github.brealorg.subshell.model.Post
 import io.github.brealorg.subshell.model.RemoteCommentMedia
 import io.github.brealorg.subshell.model.RemoteCommentMediaKind
+import io.github.brealorg.subshell.ui.PostMediaActionTarget
+import io.github.brealorg.subshell.ui.RedditTarget
+import io.github.brealorg.subshell.ui.downloadPostMedia
 import io.github.brealorg.subshell.ui.downloadRemoteMedia
+import io.github.brealorg.subshell.ui.inlineRedditVideoPost
+import io.github.brealorg.subshell.ui.resolveRedditTarget
+import io.github.brealorg.subshell.ui.sharePostMedia
 import io.github.brealorg.subshell.ui.error.LocalViewportErrorHostState
 import io.github.brealorg.subshell.ui.mediaActionScope
 import io.github.brealorg.subshell.ui.mediaDownloadFolder
 import io.github.brealorg.subshell.ui.shareRemoteMedia
 import io.github.brealorg.subshell.ui.symbols.Symbols
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -47,12 +55,21 @@ internal data class RemoteMediaTarget(
     val uri: String,
     val format: MediaFormat,
     val stableName: String,
+    /** COMMENTVIDEO01: a video is shared and saved as a video post is, sound and picture in one file. */
+    val video: Post? = null,
 )
 
 internal fun RemoteCommentMedia.actionTarget(): RemoteMediaTarget = RemoteMediaTarget(
     uri = uri,
-    format = if (kind == RemoteCommentMediaKind.GIF) MediaFormat.GIF else MediaFormat.IMAGE,
+    format = when (kind) {
+        RemoteCommentMediaKind.GIF -> MediaFormat.GIF
+        RemoteCommentMediaKind.IMAGE -> MediaFormat.IMAGE
+        RemoteCommentMediaKind.VIDEO -> MediaFormat.VIDEO
+    },
     stableName = commentMediaStableName(uri),
+    video = (resolveRedditTarget(uri) as? RedditTarget.InlineVideo)
+        ?.takeIf { kind == RemoteCommentMediaKind.VIDEO }
+        ?.let { inlineRedditVideoPost(it) },
 )
 
 /** A file stem per comment media URL; the hash keeps two "giphy.gif" apart. */
@@ -73,19 +90,25 @@ internal fun RemoteMediaActionsSheet(
     // LOWUX2_COMMENT_MEDIA_SHEET_STAYS_WHILE_SAVING_V1 (OCB-308): as the post
     // media sheet (ISSUE120), a swipe or Back during a download left an
     // invisible sheet with the progress gone; it refuses to hide until saved.
-    val downloading by rememberUpdatedState(download != null)
+    var sharing by remember(target) { mutableStateOf(false) }
+    var sharePercent by remember(target) { mutableStateOf<Int?>(null) }
+    var job by remember(target) { mutableStateOf<Job?>(null) }
+    val busy by rememberUpdatedState(download != null || sharing)
+    val cancel = job?.takeIf { it.isActive }?.let { running -> { running.cancel() } }
     val sheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
-        confirmValueChange = { value -> mediaActionSheetMayChange(value, downloading) },
+        confirmValueChange = { value -> mediaActionSheetMayChange(value, busy) },
     )
 
     ModalBottomSheet(
         sheetState = sheetState,
-        onDismissRequest = { if (download == null) onDismiss() },
+        onDismissRequest = { if (!busy) onDismiss() },
     ) {
         val downloadState = download
         if (downloadState != null) {
-            MediaDownloadPanel(downloadState)
+            MediaDownloadPanel(downloadState, onCancel = cancel.takeIf { target.video != null })
+        } else if (sharing) {
+            MediaSharePreparingPanel(video = true, percent = sharePercent, onCancel = cancel)
         } else {
             Text(
                 stringResource(R.string.all_media_actions),
@@ -97,33 +120,57 @@ internal fun RemoteMediaActionsSheet(
                 content = { Text(stringResource(R.string.comp_share_media)) },
                 leadingContent = { Icon(Symbols.Share, contentDescription = null) },
                 modifier = Modifier.clickable {
-                    onDismiss()
-                    mediaActionScope.launch {
-                        val shared = shareRemoteMedia(context, target.uri, target.format, target.stableName)
-                        shared.failure?.let { reason -> errorHost?.reportMediaShareFailure(reason) }
-                    }
-                },
-            )
-            ListItem(
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                content = { Text(stringResource(R.string.comp_download)) },
-                leadingContent = { Icon(Symbols.Download, contentDescription = null) },
-                modifier = Modifier.clickable {
-                    download = MediaDownloadUiState.Saving(done = 0, total = 1)
-                    mediaActionScope.launch {
-                        when (val saved = downloadRemoteMedia(context, target.uri, target.format, target.stableName)) {
-                            is MediaActionResult.Done -> {
-                                download = MediaDownloadUiState.Saved(
-                                    count = 1,
-                                    total = 1,
-                                    folder = mediaDownloadFolder(saved.value),
-                                )
-                                delay(MEDIA_DOWNLOAD_SAVED_VISIBLE_MS)
+                    if (target.video != null) {
+                        // A video takes a while to prepare: the sheet shows how far it is.
+                        sharing = true
+                        job = mediaActionScope.launch {
+                              try {
+                                    val shared = sharePostMedia(context, PostMediaActionTarget(target.video)) { sharePercent = it }
+                                    shared.failure?.let { reason -> errorHost?.reportMediaShareFailure(reason) }
+                                } finally {
+                                    onDismiss()
+                                }
                             }
-                            is MediaActionResult.Failed -> errorHost?.reportMediaDownloadFailure(saved.reason)
+                            return@clickable
                         }
-                        download = null
                         onDismiss()
+                        mediaActionScope.launch {
+                            val shared = shareRemoteMedia(context, target.uri, target.format, target.stableName)
+                            shared.failure?.let { reason -> errorHost?.reportMediaShareFailure(reason) }
+                        }
+                    },
+                )
+                ListItem(
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    content = { Text(stringResource(R.string.comp_download)) },
+                    leadingContent = { Icon(Symbols.Download, contentDescription = null) },
+                    modifier = Modifier.clickable {
+                        download = MediaDownloadUiState.Saving(done = 0, total = 1)
+                        job = mediaActionScope.launch {
+                        try {
+                            val saved = if (target.video == null) {
+                                downloadRemoteMedia(context, target.uri, target.format, target.stableName)
+                            } else {
+                                downloadPostMedia(context, PostMediaActionTarget(target.video)) { percent ->
+                                    download = MediaDownloadUiState.Saving(done = 0, total = 1, percent = percent)
+                                }
+                            }
+                            when (saved) {
+                                is MediaActionResult.Done -> {
+                                    job = null
+                                    download = MediaDownloadUiState.Saved(
+                                        count = 1,
+                                        total = 1,
+                                        folder = mediaDownloadFolder(saved.value),
+                                    )
+                                    delay(MEDIA_DOWNLOAD_SAVED_VISIBLE_MS)
+                                }
+                                is MediaActionResult.Failed -> errorHost?.reportMediaDownloadFailure(saved.reason)
+                            }
+                        } finally {
+                            download = null
+                            onDismiss()
+                        }
                     }
                 },
             )

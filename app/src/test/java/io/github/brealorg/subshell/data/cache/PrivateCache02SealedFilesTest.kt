@@ -75,7 +75,7 @@ class PrivateCache02SealedFilesTest {
         store.setEnabled(true)
         store.record("reddit:a", "subshell", opens = 2, seconds = 90)
 
-        val raw = File(directory, "days-v1.log").readText()
+        val raw = File(directory, "days-2024-10.log").readText()
         assertTrue(raw.startsWith(CachePayloadSeal.SEALED_PREFIX))
         assertFalse(raw.contains("subshell"))
         val again = ReadingStatsStore(directory, today = { day }, sealOf = { realSeal(1) })
@@ -89,14 +89,14 @@ class PrivateCache02SealedFilesTest {
         first.load()
         first.setEnabled(true)
         first.record("reddit:a", "subshell", opens = 2, seconds = 90)
-        val before = File(directory, "days-v1.log").readText()
+        val before = File(directory, "days-2024-10.log").readText()
 
         // The key is not there (right after boot, or gone): nothing is read, and nothing is lost.
         val unreadable = ReadingStatsStore(directory, today = { day }, sealOf = { realSeal(2) })
         unreadable.load()
         unreadable.record("reddit:a", "pics", opens = 1, seconds = 10)
 
-        assertEquals(before, File(directory, "days-v1.log").readText())
+        assertEquals(before, File(directory, "days-2024-10.log").readText())
         // With the right key again, the earlier counts are still there.
         val back = ReadingStatsStore(directory, today = { day }, sealOf = { realSeal(1) })
         back.load()
@@ -109,13 +109,13 @@ class PrivateCache02SealedFilesTest {
         older.load()
         older.setEnabled(true)
         older.record("reddit:a", "subshell", opens = 1, seconds = 30)
-        assertTrue(File(directory, "days-v1.log").readText().contains("subshell"))
+        assertTrue(File(directory, "days-2024-10.log").readText().contains("subshell"))
 
         val store = ReadingStatsStore(directory, today = { day }, sealOf = { realSeal(1) })
         store.load()
         assertEquals("subshell", store.summary("reddit:a").communities.single().communityName)
         store.record("reddit:a", "subshell", opens = 1, seconds = 30)
 
-        assertTrue(File(directory, "days-v1.log").readText().startsWith(CachePayloadSeal.SEALED_PREFIX))
+        assertTrue(File(directory, "days-2024-10.log").readText().startsWith(CachePayloadSeal.SEALED_PREFIX))
     }
 }

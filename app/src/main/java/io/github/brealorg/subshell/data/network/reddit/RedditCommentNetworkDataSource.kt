@@ -28,6 +28,8 @@ internal data class RedditCommentPage(
     // fullname, for the batch avatar lookup. Transient: not part of Comment
     // and never cached.
     val authorFullnames: Map<String, String> = emptyMap(),
+    // THREADCOUNT01_THE_OPEN_THREAD_SHOWS_REDDITS_COMMENT_COUNT_V1: Reddit's num_comments for the post, when the read held the post.
+    val postCommentCount: Int? = null,
 )
 
 internal data class RedditMoreChildrenPage(
@@ -146,6 +148,7 @@ internal class RedditCommentNetworkDataSource(
                 ),
                 suggestedSort = listings.suggestedCommentSort(),
                 authorFullnames = authorFullnames,
+                postCommentCount = listings.threadPostCommentCount(),
             )
         }
     }

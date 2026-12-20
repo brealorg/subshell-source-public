@@ -87,7 +87,7 @@ class Step3MediaCommentUnknownOutcomeTest {
         commentLoader = loader,
         accountDirectory = directory,
         clientMode = null,
-        onThreadUpdated = { _, comments -> shownThreads += comments },
+        onThreadUpdated = { _, comments, _, _ -> shownThreads += comments },
     )
 
     private fun now() = System.currentTimeMillis() / 1_000L

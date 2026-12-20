@@ -864,6 +864,7 @@ class MainActivity : FragmentActivity(), LegacyStorageWritePermissionRequester {
                         onViewQuarantinedCommunity = communitiesViewModel::optInToQuarantinedCommunity,
                         randomCommunity = communitiesViewModel::randomCommunity,
                         prefillRandomCommunity = communitiesViewModel::prefillRandomCommunity,
+                        communityTexts = communitiesViewModel.communityTexts,
                         onRefreshRedditCommunityFeed =
                             readingViewModel::refreshRedditCommunityFeed,
                         onAppendRedditCommunityFeed =

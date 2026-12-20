@@ -131,6 +131,8 @@ internal data class AuthApplicationRuntime(
     val redditCommunityNewPostsLoader: AuthenticatedRedditCommunityNewPostsLoader? = null,
     // ISSUE319_A_RANDOM_COMMUNITY_IS_DRAWN_FROM_SEVERAL_SOURCES_V1
     val redditRandomCommunityLoader: RandomCommunitySource? = null,
+    // TOPICSUGGEST01_MUTED_TEXTS_ARE_READ_ONCE_V1
+    val communityTextsReader: io.github.brealorg.subshell.topics.CommunityTextReader? = null,
     // OFFLINENIGHT02_A_SAVE_NEVER_TOUCHES_THE_READERS_FEED_V1
     val offlineSourceReader: io.github.brealorg.subshell.data.auth.OfflineSourceReader? = null,
     // WIKI01A1_RUNTIME_COMMUNITY_WIKI_READ_V1
@@ -1456,6 +1458,7 @@ internal object AuthApplicationRuntimeFactory {
             redditCommunityPinnedPostsLoader = readLoaders.redditCommunityPinnedPostsLoader,
             redditCommunityNewPostsLoader = readLoaders.redditCommunityNewPostsLoader,
             redditRandomCommunityLoader = readLoaders.redditRandomCommunityLoader,
+            communityTextsReader = readLoaders.communityTextsReader,
             offlineSourceReader = readLoaders.offlineSourceReader,
             // MOD01A1_RUNTIME_MODERATION_READ_WIRING_V1
             redditModerationLoader = moderation.redditModerationLoader,

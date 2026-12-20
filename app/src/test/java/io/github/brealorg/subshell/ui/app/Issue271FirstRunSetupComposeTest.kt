@@ -10,6 +10,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import io.github.brealorg.subshell.backup.SettingsBackupRepository
 import io.github.brealorg.subshell.bestEffort
+import io.github.brealorg.subshell.data.reading.ReadingKeep
+import io.github.brealorg.subshell.data.reading.ReadingStats
+import io.github.brealorg.subshell.data.reading.ReadingStatsStore
 import io.github.brealorg.subshell.harness.ensureWorkManagerInitialized
 import io.github.brealorg.subshell.data.account.AccountSessionSource
 import io.github.brealorg.subshell.data.account.AccountSessionState
@@ -21,6 +24,7 @@ import io.github.brealorg.subshell.ui.RedditLinkHandlingStatus
 import io.github.brealorg.subshell.ui.SubshellState
 import io.github.brealorg.subshell.ui.theme.SubshellTheme
 import io.github.brealorg.subshell.ui.theme.ThemeMode
+import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -105,6 +109,8 @@ class Issue271FirstRunSetupComposeTest {
         tap("Next")
         // No notification page; links are skipped here.
         assertFalse(shows("Get notified?"))
+        assertTrue(shows("See where your time goes?"))
+        tap("Next")
         assertTrue(shows("Keep your setup safe"))
         tap("Hidden communities")
         assertTrue(repository.hiddenCommunitiesBackupEnabled())
@@ -131,6 +137,32 @@ class Issue271FirstRunSetupComposeTest {
         assertEquals(1, linkPromptDismissed)
     }
 
+    // USAGEKEEP01_SETUP_OFFERS_USAGE_COUNTS_V1
+    @Test
+    fun usageCountsStayOffUntilTheSwitchIsTurnedOnAndThenOfferHowLong() {
+        val store = ReadingStatsStore(Files.createTempDirectory("usagekeep01-setup").toFile())
+        ReadingStats.installForTest(store)
+        try {
+            show(SubshellState())
+            repeat(3) { tap("Next") }
+            composeRule.waitUntil(5_000) { store.enabled.value == false }
+            assertFalse(shows("Keep the counts"))
+            tap("Next")
+            assertEquals(false, store.enabled.value)
+
+            tap("Back")
+            tap("Count my usage")
+            composeRule.waitUntil(5_000) { shows("Keep the counts") }
+            tap("1 year")
+            composeRule.waitUntil(5_000) { store.keep.value == ReadingKeep.YEAR_1 }
+            repeat(2) { tap("Next") }
+            assertTrue(shows("You're all set"))
+            assertEquals(true, store.enabled.value)
+        } finally {
+            ReadingStats.installForTest(null)
+        }
+    }
+
     @Test
     fun theLinkPageShowsOnlyWhereSubshellCanOpenRedditLinks() {
         val state = SubshellState()
@@ -138,13 +170,14 @@ class Issue271FirstRunSetupComposeTest {
         repeat(3) { tap("Next") }
         assertTrue(shows("Open Reddit links here?"))
         tap("Not now")
-        assertTrue(shows("Keep your setup safe"))
+        assertTrue(shows("See where your time goes?"))
 
         assertEquals(
             listOf(
                 FirstRunSetupPage.HAND,
                 FirstRunSetupPage.LOOK,
                 FirstRunSetupPage.CONTENT,
+                FirstRunSetupPage.USAGE,
                 FirstRunSetupPage.BACKUPS,
                 FirstRunSetupPage.DONE,
             ),

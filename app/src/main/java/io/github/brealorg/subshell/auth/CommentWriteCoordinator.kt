@@ -40,10 +40,15 @@ internal class CommentWriteCoordinator(
     private val commentLoader: AuthenticatedRedditCommentLoader?,
     private val accountDirectory: AccountSessionDirectory?,
     private val clientMode: OAuthClientMode?,
+    // THREADCOUNT01_THE_OPEN_THREAD_SHOWS_REDDITS_COMMENT_COUNT_V1: postCommentCount is Reddit's
+    // count when the thread was read back whole; null when the comment was only merged in.
+    // commentId is the comment written; it comes again when a picture Reddit was processing is ready.
     private val onThreadUpdated: (
         request: CommentWriteRequest,
         comments: List<Comment>,
-    ) -> Unit = { _, _ -> },
+        postCommentCount: Int?,
+        commentId: String,
+    ) -> Unit = { _, _, _, _ -> },
     // COMMENTCACHE01_SUBMIT_MERGES_DISPLAYED_THREAD_V1 (#138): the thread the
     // reader sees for this request's account, post and sort, or null.
     private val displayedThread: (CommentWriteRequest) -> List<Comment>? = { null },
@@ -356,7 +361,7 @@ internal class CommentWriteCoordinator(
                 }
                 val updatedComments = (cached as? AuthenticatedRedditCommentResult.Loaded)?.comments
                 if (updatedComments != null) {
-                    onThreadUpdated(request, updatedComments)
+                    onThreadUpdated(request, updatedComments, null, result.comment.id)
                 }
                 processingMediaComment = (request to result.comment).takeIf {
                     request.media != null && commentMediaStillProcessing(result.comment.body)
@@ -477,7 +482,7 @@ internal class CommentWriteCoordinator(
         )
 
         forgetUnknownOutcome(request)
-        onThreadUpdated(request, comments)
+        onThreadUpdated(request, comments, synchronized.postCommentCount, authoritative.id)
         completionRevision += 1L
         pendingRequest = null
         mutableUiState.value = CommentWriteUiState(
@@ -570,7 +575,7 @@ internal class CommentWriteCoordinator(
         ) ?: return false
 
         forgetUnknownOutcome(request)
-        onThreadUpdated(request, comments)
+        onThreadUpdated(request, comments, synchronized.postCommentCount, authoritative.id)
         completionRevision += 1L
         pendingRequest = null
         mutableUiState.value = CommentWriteUiState(
@@ -647,7 +652,7 @@ internal class CommentWriteCoordinator(
                 null
             }
             (cached as? AuthenticatedRedditCommentResult.Loaded)?.comments?.let { comments ->
-                onThreadUpdated(request, comments)
+                onThreadUpdated(request, comments, null, comment.id)
             }
             return
         }

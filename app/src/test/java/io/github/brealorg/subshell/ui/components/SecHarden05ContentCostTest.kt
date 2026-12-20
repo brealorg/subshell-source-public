@@ -25,13 +25,25 @@ class SecHarden05ContentCostTest {
         codeFontFamily = FontFamily.Monospace,
     ).text
 
+    // The three linear-time budgets below are this thread's CPU time, not the wall clock: in a land
+    // the whole suite loads the machine (one went over 5 s there on 2026-12-18, 0.8 s alone).
+    private fun cpuMillis(block: () -> Unit): Long {
+        val cpu = java.lang.management.ManagementFactory.getThreadMXBean()
+        val started = cpu.currentThreadCpuTime
+        block()
+        return (cpu.currentThreadCpuTime - started) / 1_000_000
+    }
+
     // SECHARDEN05_INLINE_MARKUP_IS_READ_IN_LINEAR_TIME_V1
-    @Test(timeout = 5_000)
+    @Test(timeout = 60_000)
     fun aLongPostOfUnclosedMarkupRendersQuickly() {
-        listOf("**", "~~", "[", "`", "*", "_", "!<", "***").forEach { opener ->
-            val source = "$opener a ".repeat(40_000)
-            assertTrue(opener, render(source).isNotEmpty())
+        val spentMs = cpuMillis {
+            listOf("**", "~~", "[", "`", "*", "_", "!<", "***").forEach { opener ->
+                val source = "$opener a ".repeat(40_000)
+                assertTrue(opener, render(source).isNotEmpty())
+            }
         }
+        assertTrue("$spentMs ms of CPU", spentMs < 5_000)
     }
 
     @Test
@@ -47,23 +59,27 @@ class SecHarden05ContentCostTest {
     }
 
     // SECHARDEN05_A_RUN_OF_BRACKETS_IS_READ_ONCE_V1
-    @Test(timeout = 5_000)
+    @Test(timeout = 60_000)
     fun aRunOfBracketsIsReadOnce() {
-        val brackets = "[".repeat(50_000)
-        assertTrue(markdownLinkTargetsForRenderedText(brackets, brackets).isEmpty())
-        assertTrue(parseRedditMediaPlaceholders("![".repeat(50_000)).isEmpty())
+        val spentMs = cpuMillis {
+            val brackets = "[".repeat(50_000)
+            assertTrue(markdownLinkTargetsForRenderedText(brackets, brackets).isEmpty())
+            assertTrue(parseRedditMediaPlaceholders("![".repeat(50_000)).isEmpty())
+        }
+        assertTrue("$spentMs ms of CPU", spentMs < 5_000)
         val inner = markdownLinkTargetsForRenderedText("[[x](https://example.com/x)", "[x")
         assertEquals(listOf("https://example.com/x"), inner.map { it.url })
     }
 
     // SECHARDEN05_A_TITLE_IS_READ_IN_ONE_PASS_V1
-    @Test(timeout = 5_000)
+    @Test(timeout = 60_000)
     fun aTitleIsReadInOnePass() {
         assertEquals("Hello", htmlDocumentTitle("<html><head><TITLE lang=\"en\">Hello</title ></head>"))
         assertEquals("A", htmlDocumentTitle("<title>A</title><title>B</title>"))
         assertNull(htmlDocumentTitle("<titles>x</titles>"))
         assertNull(htmlDocumentTitle("<title>never closed"))
-        assertNull(htmlDocumentTitle("<title>".repeat(70_000)))
+        val spentMs = cpuMillis { assertNull(htmlDocumentTitle("<title>".repeat(70_000))) }
+        assertTrue("$spentMs ms of CPU", spentMs < 5_000)
     }
 
     // SECHARDEN05_SPECIAL_PURPOSE_RANGES_ARE_BLOCKED_V1

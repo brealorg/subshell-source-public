@@ -70,6 +70,7 @@ import io.github.brealorg.subshell.ui.SubshellState
 import io.github.brealorg.subshell.ui.components.CommunityAvatar
 import io.github.brealorg.subshell.ui.components.ScrollPositionIndicator
 import io.github.brealorg.subshell.ui.components.SubshellWordmark
+import io.github.brealorg.subshell.ui.components.drawerTaglineRes
 import io.github.brealorg.subshell.ui.ThemeChoice
 import io.github.brealorg.subshell.ui.drawerThemeChoices
 import io.github.brealorg.subshell.ui.symbols.Symbols
@@ -175,7 +176,7 @@ internal fun SubshellDrawer(
     ) {
         SubshellWordmark(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 14.dp),
-            subtitle = stringResource(R.string.drawer_tagline),
+            subtitle = stringResource(drawerTaglineRes()),
         )
 
         // M3223_DRAWER_ROWS_ARE_MATERIAL_DRAWER_ITEMS_V1: the drawer uses the app's

@@ -240,6 +240,7 @@ class AuthApplicationRuntimeFactoryTest {
         "communityMembershipCapability=OwnerBoundAuthCustomFeedWriteCapability",
         "communityMembershipClientMode=REDREADER_COMPATIBILITY",
         "communityMembershipWriter=ConfiguredRedditCommunityMembershipWriter",
+        "communityTextsReader=RedditCommunityTextsLoader",
         "communityWikiReadAuthorizer=ConfiguredAuthCapabilityAuthorizer",
         "communityWikiReadClientMode=REDREADER_COMPATIBILITY",
         "composerCommunitySearchLoader=ConfiguredRedditComposerCommunitySearchLoader",

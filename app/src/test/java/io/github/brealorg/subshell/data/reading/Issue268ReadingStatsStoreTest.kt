@@ -38,7 +38,7 @@ class Issue268ReadingStatsStoreTest {
         store.record("reddit:a", "pics", opens = 1, seconds = 60)
 
         assertTrue(store.summary("reddit:a").communities.isEmpty())
-        assertFalse(File(directory, "days-v1.log").exists())
+        assertFalse(File(directory, "days-2024-10.log").exists())
     }
 
     @Test
@@ -56,8 +56,8 @@ class Issue268ReadingStatsStoreTest {
 
         assertEquals(listOf(CommunityReading("pics", 1, 2, 90), CommunityReading("news", 0, 0, 30)), summary.communities)
         assertEquals(600L, summary.homeSeconds)
-        assertEquals(720L, summary.totalSeconds)
-        val file = File(directory, "days-v1.log").readText()
+        assertEquals(720L, summary.lastDays(READING_STATS_WINDOW_DAYS).totalSeconds)
+        val file = File(directory, "days-2024-10.log").readText()
         assertFalse("no account ID on disk", file.contains("reddit:a"))
     }
 
@@ -73,7 +73,7 @@ class Issue268ReadingStatsStoreTest {
 
         assertEquals(listOf("new"), summary.communities.map { it.communityName })
         assertEquals(READING_STATS_WINDOW_DAYS, summary.days)
-        assertFalse(File(directory, "days-v1.log").readText().contains("|old|"))
+        assertTrue(directory.listFiles().orEmpty().none { it.readText().contains("|old|") })
     }
 
     @Test
@@ -99,7 +99,7 @@ class Issue268ReadingStatsStoreTest {
 
         store.record("reddit:a", "pics", seconds = 60)
         store.setEnabled(false)
-        assertFalse(File(directory, "days-v1.log").exists())
+        assertFalse(File(directory, "days-2024-10.log").exists())
         store.setEnabled(true)
         assertTrue(store().summary("reddit:a").communities.isEmpty())
     }

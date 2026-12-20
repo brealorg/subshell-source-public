@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- CHRISTMAS01: ic_subshell_in_app at 80 %, with a Santa hat in the room above it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="88"
+    android:viewportHeight="88">
+    <group
+        android:scaleX="0.8"
+        android:scaleY="0.8"
+        android:translateX="8.8"
+        android:translateY="17.6">
+        <path
+            android:fillColor="#171411"
+            android:pathData="M8,0 L80,0 Q88,0 88,8 L88,80 Q88,88 80,88 L8,88 Q0,88 0,80 L0,8 Q0,0 8,0 Z" />
+        <path
+            android:fillColor="#FF8A3D"
+            android:pathData="M29,17 C18,24 13,33 13,44 C13,55 18,64 29,71 L33,64 C25,58 22,51 22,44 C22,37 25,30 33,24 Z" />
+        <path
+            android:fillColor="#FF8A3D"
+            android:pathData="M59,17 L55,24 C63,30 66,37 66,44 C66,51 63,58 55,64 L59,71 C70,64 75,55 75,44 C75,33 70,24 59,17 Z" />
+        <path
+            android:fillColor="#FFE0CC"
+            android:pathData="M33,53 L55,53 L55,59 L33,59 Z" />
+    </group>
+    <path
+        android:fillColor="#D32F2F"
+        android:pathData="M22,20 C24,8 35,0 47,1 C60,2 70,9 74,21 L67,22 C65,18 63,16 60,16 L61,20 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M22,17 L60,17 Q65,17 65,22 Q65,27 60,27 L22,27 Q17,27 17,22 Q17,17 22,17 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M72,18 C76,18 79,21 79,25 C79,29 76,32 72,32 C68,32 65,29 65,25 C65,21 68,18 72,18 Z" />
+</vector>

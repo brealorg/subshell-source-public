@@ -93,7 +93,7 @@ class Startup02SetupComposeTest {
     }
 
     @Test
-    fun theLinkPageStaysWhenTheReaderTurnsLinksOnAndNextGoesOnToBackups() {
+    fun theLinkPageStaysWhenTheReaderTurnsLinksOnAndNextGoesOn() {
         var links by mutableStateOf(RedditLinkHandlingState(supported = true, status = RedditLinkHandlingStatus.DISABLED))
         val repository = SettingsBackupRepository(application, "test")
         composeRule.setContent {
@@ -111,7 +111,7 @@ class Startup02SetupComposeTest {
         assertTrue("still on the link page", shows("Open Reddit links here?"))
         assertTrue("its Back is still there", shows("Back"))
         tap("Next")
-        assertTrue("Next goes on, not back to Look", shows("Keep your setup safe"))
+        assertTrue("Next goes on, not back to Look", shows("See where your time goes?"))
     }
 
     @Test
@@ -145,7 +145,7 @@ class Startup02SetupComposeTest {
                 FirstRunSetupScreen(SubshellState(), repository, RedditLinkHandlingState(), onOpenRedditLinkSettings = {}, onDismissRedditLinkPrompt = {})
             }
         }
-        repeat(3) { tap("Next") }
+        repeat(4) { tap("Next") }
         assertTrue("Choose is offered again", composeRule.onAllNodes(hasText("Choose") and hasClickAction()).fetchSemanticsNodes().isNotEmpty())
         tap("Next")
         assertTrue(shows("Not chosen"))
@@ -173,7 +173,7 @@ class Startup02SetupComposeTest {
                 }
             }
         }
-        repeat(3) { tap("Next") }
+        repeat(4) { tap("Next") }
         tap("Choose")
         composeRule.waitUntil(5_000) { shows("Copying to the folder") }
         assertTrue("Next waits", composeRule.onAllNodes(hasText("Next") and isNotEnabled()).fetchSemanticsNodes().isNotEmpty())

@@ -166,12 +166,46 @@ class Audit298aMoreLoadsAndRefreshesTest {
                 sort = RedditCommentSort.BEST,
             ),
             withReply,
+            null,
+            "t1_reply",
         )
         loader.moreAnswer.complete(Unit)
 
         val state = coordinator.redditCommentsUiState.value
         assertTrue(state.comments.any { it.id == "t1_reply" })
         assertNull(state.loadingMoreNodeId)
+    }
+
+    // THREADCOUNT01_THE_OPEN_THREAD_SHOWS_REDDITS_COMMENT_COUNT_V1: a merged-in reply counts one;
+    // a reply confirmed by reading the whole thread back takes Reddit's count.
+    @Test
+    fun aPostedReplyCountsUntilRedditsCountIsReadAgain() = runBlocking {
+        val coordinator = coordinator(Loader())
+        coordinator.loadRedditComments("acc", "t3_post", RedditCommentSort.BEST)
+        val request = CommentWriteRequest(
+            accountStableId = "acc",
+            postId = "t3_post",
+            targetStableKey = "post:t3_post",
+            parentFullname = "t3_post",
+            text = "my reply",
+            sort = RedditCommentSort.BEST,
+        )
+
+        val count = { coordinator.redditCommentsUiState.value.ownCommentsSinceCount }
+        coordinator.applySubmittedCommentThread(request, thread + c("t1_reply"), null, "t1_reply")
+        assertEquals(1, count())
+        // REVIEW115_AN_OWN_COMMENT_COUNTS_ONCE_V1: its picture is ready now.
+        coordinator.applySubmittedCommentThread(request, thread + c("t1_reply", body = "with its picture"), null, "t1_reply")
+        assertEquals(1, count())
+        coordinator.applySubmittedCommentThread(request, thread + c("t1_reply") + c("t1_second"), null, "t1_second")
+        assertEquals(2, count())
+
+        coordinator.applySubmittedCommentThread(request, thread + c("t1_reply") + c("t1_second"), 7, "t1_second")
+        // A refresh during the submit brought the count with the reply in it, before the submit came back.
+        coordinator.applySubmittedCommentThread(request, thread + c("t1_reply") + c("t1_second"), null, "t1_reply")
+        val state = coordinator.redditCommentsUiState.value
+        assertEquals(7, state.postCommentCount)
+        assertEquals(0, state.ownCommentsSinceCount)
     }
 
     @Test

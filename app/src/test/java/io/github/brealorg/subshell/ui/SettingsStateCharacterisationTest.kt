@@ -65,6 +65,7 @@ class SettingsStateCharacterisationTest {
         Setter("updateMediaLabelsVisible", listOf(true, false), { s, v -> s.updateMediaLabelsVisible(v as Boolean) }, { it.mediaLabelsVisible }, { v -> "media_labels_visible" to v.toString() }),
         Setter("updateMediaCaptionMode", MediaCaptionMode.entries, { s, v -> s.updateMediaCaptionMode(v as MediaCaptionMode) }, { it.mediaCaptionMode }, { v -> SubshellSettings.MEDIA_CAPTION_MODE to (v as MediaCaptionMode).name }),
         Setter("updateFullscreenCaptionMode", FullscreenCaptionMode.entries, { s, v -> s.updateFullscreenCaptionMode(v as FullscreenCaptionMode) }, { it.fullscreenCaptionMode }, { v -> SubshellSettings.FULLSCREEN_CAPTION_MODE to (v as FullscreenCaptionMode).name }),
+        Setter("updateViewerControlsHide", ViewerControlsHide.entries, { s, v -> s.updateViewerControlsHide(v as ViewerControlsHide) }, { it.viewerControlsHide }, { v -> SubshellSettings.VIEWER_CONTROLS_HIDE to (v as ViewerControlsHide).name }),
         Setter("updateSubredditLabelStyle", SubredditLabelStyle.entries, { s, v -> s.updateSubredditLabelStyle(v as SubredditLabelStyle) }, { it.subredditLabelStyle }, { v -> "subreddit_label_style" to (v as SubredditLabelStyle).name }),
         Setter("updateOpenKeyboardOnSearch", listOf(true, false), { s, v -> s.updateOpenKeyboardOnSearch(v as Boolean) }, { it.openKeyboardOnSearch }, { v -> "open_keyboard_on_search" to v.toString() }),
         Setter("updateVideoAutoplay", VideoAutoplay.entries, { s, v -> s.updateVideoAutoplay(v as VideoAutoplay) }, { it.videoAutoplay }, { v -> "video_autoplay" to (v as VideoAutoplay).name }),
@@ -90,7 +91,7 @@ class SettingsStateCharacterisationTest {
 
     @Test
     fun everySetterUpdatesItsFieldAndPersistsExactlyOnePreferenceWithTheExpectedKeyAndValue() {
-        assertEquals(62, setters.size) // #311: the playback speed setter is gone; APPEARANCE01: reduce motion too
+        assertEquals(63, setters.size) // VIEWER01 adds the viewer controls; #311: the playback speed setter is gone; APPEARANCE01: reduce motion too
         setters.forEach { setter ->
             val writes = mutableListOf<Pair<String, String>>()
             val state = state(writes)

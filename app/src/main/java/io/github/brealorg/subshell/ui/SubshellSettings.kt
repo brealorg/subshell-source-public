@@ -78,6 +78,17 @@ enum class FullscreenCaptionMode(@androidx.annotation.StringRes val labelRes: In
     ALWAYS_VISIBLE( io.github.brealorg.subshell.R.string.fullscreen_caption_mode_always_visible),
 }
 
+/**
+ * VIEWER01_CONTROLS_STAY_AS_LONG_AS_CHOSEN_V1 (owner 2026-12-18): how long the picture
+ * viewer's controls stay. [NEVER] keeps them until the reader taps the picture.
+ */
+enum class ViewerControlsHide(@androidx.annotation.StringRes val labelRes: Int, val millis: Long?) {
+    AFTER_2_5_SECONDS(io.github.brealorg.subshell.R.string.viewer_controls_hide_2_5_seconds, 2_500L),
+    AFTER_5_SECONDS(io.github.brealorg.subshell.R.string.viewer_controls_hide_5_seconds, 5_000L),
+    AFTER_10_SECONDS(io.github.brealorg.subshell.R.string.viewer_controls_hide_10_seconds, 10_000L),
+    NEVER(io.github.brealorg.subshell.R.string.viewer_controls_hide_never, null),
+}
+
 enum class CommentCollapseMode(@androidx.annotation.StringRes val labelRes: Int) {
     HEADER( io.github.brealorg.subshell.R.string.comment_collapse_mode_header),
     COMMENT( io.github.brealorg.subshell.R.string.comment_collapse_mode_comment),
@@ -329,6 +340,7 @@ data class SubshellSettings(
     val mediaLabelsVisible: Boolean = false,
     val mediaCaptionMode: MediaCaptionMode = MediaCaptionMode.OVERLAY,
     val fullscreenCaptionMode: FullscreenCaptionMode = FullscreenCaptionMode.WITH_CONTROLS,
+    val viewerControlsHide: ViewerControlsHide = ViewerControlsHide.AFTER_2_5_SECONDS,
     val subredditLabelStyle: SubredditLabelStyle = SubredditLabelStyle.MODERN,
     val openKeyboardOnSearch: Boolean = true,
     val videoAutoplay: VideoAutoplay = VideoAutoplay.ALWAYS,
@@ -428,6 +440,7 @@ data class SubshellSettings(
         MEDIA_LABELS_VISIBLE to mediaLabelsVisible.toString(),
         MEDIA_CAPTION_MODE to mediaCaptionMode.name,
         FULLSCREEN_CAPTION_MODE to fullscreenCaptionMode.name,
+        VIEWER_CONTROLS_HIDE to viewerControlsHide.name,
         SUBREDDIT_LABEL_STYLE to subredditLabelStyle.name,
         OPEN_KEYBOARD_ON_SEARCH to openKeyboardOnSearch.toString(),
         VIDEO_AUTOPLAY to videoAutoplay.name,
@@ -535,6 +548,7 @@ data class SubshellSettings(
         const val MEDIA_LABELS_VISIBLE = "media_labels_visible"
         const val MEDIA_CAPTION_MODE = "media_caption_mode"
         const val FULLSCREEN_CAPTION_MODE = "fullscreen_caption_mode"
+        const val VIEWER_CONTROLS_HIDE = "viewer_controls_hide"
         const val SUBREDDIT_LABEL_STYLE = "subreddit_label_style"
         const val OPEN_KEYBOARD_ON_SEARCH = "open_keyboard_on_search"
         const val VIDEO_AUTOPLAY = "video_autoplay"
@@ -657,6 +671,7 @@ data class SubshellSettings(
             MEDIA_LABELS_VISIBLE,
             MEDIA_CAPTION_MODE,
             FULLSCREEN_CAPTION_MODE,
+            VIEWER_CONTROLS_HIDE,
             SUBREDDIT_LABEL_STYLE,
             OPEN_KEYBOARD_ON_SEARCH,
             VIDEO_AUTOPLAY,
@@ -963,6 +978,7 @@ data class SubshellSettings(
                     compatibleValues,
                     FullscreenCaptionMode.entries,
                 ),
+                viewerControlsHide = enumValue(VIEWER_CONTROLS_HIDE, compatibleValues, ViewerControlsHide.entries),
                 subredditLabelStyle = enumValue(
                     SUBREDDIT_LABEL_STYLE,
                     compatibleValues,

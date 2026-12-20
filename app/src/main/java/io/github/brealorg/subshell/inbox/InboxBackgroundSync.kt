@@ -17,7 +17,9 @@ import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.Data
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequest
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -339,7 +341,27 @@ internal object InboxBackgroundSyncScheduler {
         WorkManager.getInstance(context.applicationContext)
             .cancelUniqueWork(INBOX_BACKGROUND_SYNC_UNIQUE_WORK)
     }
+
+    /**
+     * BGCHECKNOW01_A_DEBUG_RUN_DOES_NOT_WAIT_15_MINUTES_V1: one check now, only while the periodic
+     * check is on and scheduled for [accountStableId] (its baseline stays that account's).
+     */
+    fun runNowIfScheduledFor(context: Context, accountStableId: String): Boolean {
+        val account = accountStableId.trim()
+        if (account.isEmpty() || !inboxNotificationsEnabled(context)) return false
+        val scheduledFor = runCatching { InboxBackgroundEventStore(context).checkedAccount() }.getOrNull()
+        if (scheduledFor != account) return false
+        val request = OneTimeWorkRequestBuilder<InboxBackgroundSyncWorker>()
+            .setConstraints(inboxBackgroundSyncConstraints())
+            .setInputData(Data.Builder().putString(INBOX_BACKGROUND_ACCOUNT_INPUT, account).build())
+            .build()
+        WorkManager.getInstance(context.applicationContext)
+            .enqueueUniqueWork(INBOX_BACKGROUND_SYNC_NOW_UNIQUE_WORK, ExistingWorkPolicy.KEEP, request)
+        return true
+    }
 }
+
+private const val INBOX_BACKGROUND_SYNC_NOW_UNIQUE_WORK = "subshell-inbox-background-sync-now"
 
 // INBOX02_SYNC_ONLY_WITH_NOTIFICATIONS_V1: the only consumer of the
 // background sync is inbox notifications (on by default in the main app,

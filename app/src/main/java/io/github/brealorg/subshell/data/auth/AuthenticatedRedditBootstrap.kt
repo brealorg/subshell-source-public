@@ -241,6 +241,9 @@ internal sealed interface AuthenticatedRedditCommentResult {
         val suggestedSort: RedditCommentSort? = null,
         // ISSUE22_COMMENT_AUTHOR_FULLNAME_V1: only for network-loaded pages.
         val authorFullnames: Map<String, String> = emptyMap(),
+        // THREADCOUNT01_THE_OPEN_THREAD_SHOWS_REDDITS_COMMENT_COUNT_V1: Reddit's count for the post, from a whole-thread read;
+        // null when this result did not read the post (cache, more loads, a submit).
+        val postCommentCount: Int? = null,
     ) : AuthenticatedRedditCommentResult
 
     data class Failed(

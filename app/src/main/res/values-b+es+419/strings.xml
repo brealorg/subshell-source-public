@@ -17,6 +17,7 @@
     <string name="selection_mark_read">Marcar la actividad seleccionada como leída</string>
     <string name="selection_dismiss">Descartar la actividad seleccionada</string>
     <string name="drawer_tagline">Tu Reddit, a tu manera</string>
+    <string name="christmas_greeting">Feliz Navidad</string>
     <string name="drawer_custom_feeds_count">Feeds personalizados · %1$d</string>
     <string name="drawer_communities">Comunidades</string>
     <string name="drawer_inbox">Bandeja de entrada</string>
@@ -503,6 +504,7 @@
     <string name="feed_no_more_posts_in_this_listing">No hay más publicaciones en esta lista</string>
     <string name="comp_comment_image">Imagen del comentario</string>
     <string name="comp_open_comment_image_fullscreen">Abrir imagen del comentario en pantalla completa</string>
+    <string name="comp_comment_video">Video del comentario</string>
     <string name="comp_comment_gif">GIF del comentario</string>
     <string name="comp_media_actions">Acciones de multimedia</string>
     <string name="comp_wiki_index_new_system">Reddit solo envió páginas de configuración. Es probable que la wiki de esta comunidad esté en la nueva wiki de Reddit, que Reddit no ofrece a las apps.</string>
@@ -980,7 +982,6 @@
     <string name="scr_avatar_for_u">Avatar de u/%1$s</string>
     <string name="scr_open">Abrir %1$s</string>
     <string name="scr_no_messages">No hay mensajes</string>
-    <string name="scr_share_media">Compartir multimedia</string>
     <string name="scr_comment_image">Imagen del comentario</string>
     <string name="scr_new_message">Mensaje nuevo</string>
     <string name="scr_message">Mensaje</string>
@@ -1017,8 +1018,6 @@
     <string name="scr_published_media">Multimedia publicado</string>
     <string name="scr_clear">Borrar</string>
     <string name="scr_turn_off">Desactivar</string>
-    <string name="scr_your_reading">Tu lectura</string>
-    <string name="scr_turn_on">Activar</string>
     <string name="scr_communities_you_read">Comunidades que lees</string>
     <string name="scr_subscriptions_you_never_open">Suscripciones que nunca abres</string>
     <string name="scr_couldn_t_leave_try_again_from_the">No se pudo abandonar. Vuelve a intentarlo desde la página de la comunidad.</string>
@@ -1078,6 +1077,12 @@
     <string name="set_keep_my_place_for">Mantener mi posición durante</string>
     <string name="set_when_the_app_starts">Al iniciar la app</string>
     <string name="set_pinned_posts">Publicaciones fijadas</string>
+    <string name="set_run_background_checks_now">Ejecutar ahora las comprobaciones en segundo plano</string>
+    <string name="set_run_background_checks_now_description">Revisa ahora la bandeja de entrada y las comunidades que sigues, en lugar de esperar a la próxima revisión de cada 15 minutos</string>
+    <string name="set_background_checks_both_started">Bandeja de entrada y publicaciones nuevas iniciadas</string>
+    <string name="set_background_checks_inbox_started">Bandeja de entrada iniciada</string>
+    <string name="set_background_checks_new_posts_started">Publicaciones nuevas iniciadas</string>
+    <string name="set_background_checks_none_scheduled">No hay nada programado</string>
     <string name="set_feed_preview">Vista previa del feed</string>
     <string name="set_gallery_captions">Descripciones de la galería</string>
     <string name="set_fullscreen_gallery_captions">Descripciones de la galería en pantalla completa</string>
@@ -1160,8 +1165,7 @@
     <string name="set_how_long_subshell_can_be_in_the">Cuánto tiempo puede estar subshell en segundo plano antes de bloquearse</string>
     <string name="set_hide_notification_content">Ocultar el contenido de las notificaciones</string>
     <string name="set_while_the_lock_is_on_notifications_only">Mientras el bloqueo está activo, las notificaciones solo indican que hay actividad nueva</string>
-    <string name="set_your_reading">Tu lectura</string>
-    <string name="set_count_opens_and_time_per_community_on">Cuenta las aperturas y el tiempo por comunidad solo en este dispositivo; se muestra en Tú › Biblioteca. Al desactivarlo se eliminan los conteos</string>
+    <string name="set_usage">Uso</string>
     <string name="set_open_keyboard_when_entering_search">Abrir el teclado al entrar en Buscar</string>
     <string name="set_explicit_search_taps_focus_the_field_immediately">Al tocar Buscar, el campo se activa de inmediato</string>
     <string name="set_saved_searches">Búsquedas guardadas</string>
@@ -1386,7 +1390,7 @@
     <string name="settings_destination_comment_behaviour_actions_and_inbox_alerts_description">Cómo se ven y se comportan los comentarios</string>
     <string name="settings_destination_notifications_description">Bandeja de entrada, publicaciones nuevas y tipos de notificación</string>
     <string name="settings_destination_privacy_security_title">Privacidad y seguridad</string>
-    <string name="settings_destination_privacy_security_description">Bloqueo de la app, comunidades ocultas y tu lectura</string>
+    <string name="settings_destination_privacy_security_description">Bloqueo de la app y comunidades ocultas</string>
     <string name="settings_destination_backup_restore_title">Copia de seguridad y restauración</string>
     <string name="settings_destination_what_s_backed_up_your_backups_description">Qué se respalda, tus copias de seguridad y la carpeta de copias</string>
     <string name="settings_destination_advanced_title">Avanzado</string>
@@ -2319,7 +2323,7 @@
     <string name="all_save_comment">Guardar comentario</string>
     <string name="all_what_was_counted_is_deleted_and_nothing">Se borra lo contado y no se cuenta nada más.</string>
     <string name="all_what_was_counted_is_deleted_counting_starts">Se borra lo contado; el conteo empieza de nuevo hoy.</string>
-    <string name="all_since">Desde %1$s</string>
+    <string name="all_since">Desde el %1$s</string>
     <string name="all_nothing_counted_yet_communities_and_posts_you">Aún no se contó nada. Las comunidades y publicaciones que abras aparecerán aquí.</string>
     <string name="all_shown_after_days_of_counting_to_go">Se muestra después de %1$s días de conteo (faltan %2$s).</string>
     <string name="all_leave">Abandonar</string>
@@ -3181,7 +3185,6 @@
     <string name="scr_profile_tab_hidden">Ocultas</string>
     <string name="scr_profile_tab_blocked">Bloqueados</string>
     <string name="scr_profile_tab_drafts">Borradores</string>
-    <string name="scr_profile_tab_reading">Lectura</string>
     <string name="scr_profile_tab_library">Biblioteca</string>
     <string name="scr_local_empty_saved_title">No hay publicaciones guardadas</string>
     <string name="scr_local_empty_saved">No hay publicaciones guardadas en esta cuenta local.</string>
@@ -3811,7 +3814,6 @@
     <string name="reading_minutes">%1$d min</string>
     <string name="reading_hours">%1$d h</string>
     <string name="reading_hours_minutes">%1$d h %2$d min</string>
-    <string name="reading_home_feed">Feed de Inicio %1$s</string>
     <plurals name="reading_last_days">
         <item quantity="one">Último %1$d día</item>
         <item quantity="many">Últimos %1$d de días</item>
@@ -3940,8 +3942,8 @@
     <string name="media_linked_image">Imagen enlazada</string>
     <string name="ui_reddit_custom_feed_link">Enlace a feed personalizado de Reddit</string>
     <string name="scr_this_post_has_no_full_screen">Esta publicación no tiene contenido multimedia para pantalla completa.</string>
-    <string name="scr_turn_off_your_reading">¿Desactivar Tu lectura?</string>
-    <string name="scr_clear_your_reading">¿Borrar Tu lectura?</string>
+    <string name="scr_turn_off_your_reading">¿Desactivar el conteo de uso?</string>
+    <string name="scr_clear_your_reading">¿Borrar los conteos de uso?</string>
     <string name="scr_stop_new_post_notifications">Detener notificaciones de publicaciones nuevas</string>
     <string name="scr_nsfw_posts_are_hidden">Las publicaciones NSFW están ocultas</string>
     <string name="scr_best_match">Mejor coincidencia</string>
@@ -4187,6 +4189,35 @@
     <string name="topic_filter_match_joined">Te uniste, así que se queda: nombra “%1$s”</string>
     <string name="topic_filter_dont_hide">No ocultar</string>
     <string name="topic_filter_hide_it">Ocultar</string>
+    <!-- TOPICSUGGEST01 suggested topics -->
+    <string name="topic_suggest_title">Temas sugeridos</string>
+    <string name="topic_suggest_reading">Leyendo de qué tratan las comunidades que silenciaste…</string>
+    <string name="topic_suggest_explanation">A partir de las comunidades que silenciaste y los temas que elegiste. La comparación se hace en este teléfono; a Reddit solo se le pregunta qué dicen de sí mismas las comunidades silenciadas y las que están en Todo ahora.</string>
+    <string name="topic_suggest_also_hides">También ocultaría: %1$s</string>
+    <string name="topic_suggest_also_hides_none">Nada más entre las comunidades vistas hasta ahora. También oculta las nuevas cuando aparezcan.</string>
+    <string name="topic_suggest_add">Agregar</string>
+    <string name="topic_suggest_dismiss">No me interesa</string>
+    <string name="topic_suggest_earlier">Mostrar sugerencias anteriores · %1$d</string>
+    <string name="topic_suggest_more_words">%1$d más</string>
+    <string name="topic_suggest_added">%1$s: agregado</string>
+    <string name="topic_suggest_added_message">Las comunidades sobre esto se ocultan en Popular y Todo.</string>
+    <string name="topic_group_anime">Anime y manga</string>
+    <string name="topic_group_anime_series">Series de anime conocidas</string>
+    <string name="topic_group_gacha">Juegos gacha</string>
+    <string name="topic_group_vtuber">VTubers</string>
+    <string name="topic_group_furry">Furry</string>
+    <string name="topic_offer_title">¿Ocultar más como esta? %1$s</string>
+    <string name="topic_offer_action">Ver tema</string>
+    <plurals name="topic_suggest_muted_matches">
+        <item quantity="one">Coincide con %1$d comunidad que silenciaste</item>
+        <item quantity="many">Coincide con %1$d comunidades que silenciaste</item>
+        <item quantity="other">Coincide con %1$d comunidades que silenciaste</item>
+    </plurals>
+    <plurals name="topic_offer_message">
+        <item quantity="one">Está silenciada. %1$d comunidad que silenciaste trata de esto; un tema también oculta las que aún no viste.</item>
+        <item quantity="many">Está silenciada. %1$d comunidades que silenciaste tratan de esto; un tema también oculta las que aún no viste.</item>
+        <item quantity="other">Está silenciada. %1$d comunidades que silenciaste tratan de esto; un tema también oculta las que aún no viste.</item>
+    </plurals>
     <string name="sort_search_relevance">Relevancia</string>
     <string name="sort_search_most_comments">Más comentarios</string>
     <string name="search_select_a_community">Selecciona una comunidad</string>
@@ -4288,7 +4319,7 @@
     <string name="feed_comments_need_a_reddit_account">Los comentarios se publican en Reddit, así que necesitan una cuenta de Reddit.</string>
     <string name="feed_sign_in">Iniciar sesión</string>
     <string name="content_filter_entry_in_community">%1$s en r/%2$s</string>
-    <string name="reading_counts_could_not_be_read">Tus conteos de lectura no se pueden leer ahora. Vuelve a intentarlo después de desbloquear el teléfono; mientras tanto no se sugiere nada.</string>
+    <string name="reading_counts_could_not_be_read">Tus conteos de uso no se pueden leer ahora. Vuelve a intentarlo después de desbloquear el teléfono; mientras tanto no se sugiere nada.</string>
     <string name="you_draft_cannot_reopen_title">No se puede abrir este borrador de crosspost</string>
     <string name="you_draft_cannot_reopen_message">Pertenece a la cuenta que lo escribió. Inicia sesión con esa cuenta para continuarlo, o elimínalo.</string>
     <string name="short_age_now">ahora</string>
@@ -4609,4 +4640,61 @@
     <string name="diag_detailed_settings_until">El registro detallado está activado hasta las %1$s</string>
     <string name="diag_detailed_share_failed">Ninguna app puede compartir el registro</string>
     <string name="diag_detailed_turned_off">Registro detallado desactivado. El registro se eliminó.</string>
+    <string name="set_viewer_controls_hide">Ocultar los controles del visor de imágenes</string>
+    <string name="set_viewer_controls_hide_description">Título y botones sobre las imágenes en pantalla completa</string>
+    <string name="viewer_controls_hide_2_5_seconds">Después de 2.5 segundos</string>
+    <string name="viewer_controls_hide_5_seconds">Después de 5 segundos</string>
+    <string name="viewer_controls_hide_10_seconds">Después de 10 segundos</string>
+    <string name="viewer_controls_hide_never">Nunca</string>
+    <string name="viewer_download_this">Descargar esta imagen</string>
+    <string name="viewer_all_pictures">Todas las imágenes</string>
+    <plurals name="viewer_picture_count">
+        <item quantity="one">%1$d imagen</item>
+        <item quantity="many">%1$d de imágenes</item>
+        <item quantity="other">%1$d imágenes</item>
+    </plurals>
+    <string name="reading_row_description">Tiempo por día y comunidad, contado solo en este dispositivo</string>
+    <string name="reading_count_switch">Contar mi uso</string>
+    <string name="reading_average_a_day">%1$s al día en promedio</string>
+    <string name="reading_more_than_week_before">%1$d %% más que los mismos días de la semana anterior</string>
+    <string name="reading_less_than_week_before">%1$d %% menos que los mismos días de la semana anterior</string>
+    <string name="reading_same_as_week_before">Casi igual que los mismos días de la semana anterior</string>
+    <string name="reading_nothing_counted">Nada contado</string>
+    <string name="reading_day_and_time">%1$s: %2$s</string>
+    <string name="reading_previous_day">Día anterior</string>
+    <string name="reading_next_day">Día siguiente</string>
+    <string name="reading_all_days">Mostrar todos los días</string>
+    <string name="reading_home_row">Feed de Inicio</string>
+    <string name="reading_hidden_row">Comunidades ocultas</string>
+    <plurals name="reading_days">
+        <item quantity="one">%1$d día</item>
+        <item quantity="many">%1$d de días</item>
+        <item quantity="other">%1$d días</item>
+    </plurals>
+    <plurals name="reading_months">
+        <item quantity="one">%1$d mes</item>
+        <item quantity="many">%1$d de meses</item>
+        <item quantity="other">%1$d meses</item>
+    </plurals>
+    <plurals name="reading_last_months">
+        <item quantity="one">Último %1$d mes</item>
+        <item quantity="many">Últimos %1$d de meses</item>
+        <item quantity="other">Últimos %1$d meses</item>
+    </plurals>
+    <string name="reading_from_to">%1$s – %2$s</string>
+    <string name="reading_previous_month">Mes anterior</string>
+    <string name="reading_next_month">Mes siguiente</string>
+    <string name="reading_all_months">Mostrar todos los meses</string>
+    <string name="reading_earlier_months">12 meses anteriores</string>
+    <string name="reading_later_months">12 meses siguientes</string>
+    <string name="reading_keep_title">Conservar los conteos</string>
+    <string name="reading_keep_year">1 año</string>
+    <string name="reading_keep_until_deleted">Hasta que los borre</string>
+    <string name="reading_keep_less_title">¿Borrar los conteos más antiguos?</string>
+    <string name="reading_keep_less_text">Los conteos de hace más de %1$s se borran ahora y no se pueden recuperar.</string>
+    <string name="reading_example">Ejemplo</string>
+    <string name="reading_example_description">Ejemplo de la página Uso: una barra por día y el tiempo en cada comunidad</string>
+    <string name="reading_setup_title">¿Quieres ver en qué se te va el tiempo?</string>
+    <string name="reading_setup_switch">Cuántas veces abres una comunidad y por cuánto tiempo, nada sobre lo que lees</string>
+    <string name="reading_setup_text">Qué comunidades lees y por cuánto tiempo. Se cuenta solo en este dispositivo, nunca se envía a ningún lado y no está en las copias de seguridad.</string>
 </resources>

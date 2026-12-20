@@ -504,6 +504,7 @@ internal object RemoteImageLoader {
             }
             return last
         }
+        redditVideoPosterMediaId(uri)?.let { mediaId -> return loadVideoPoster(uri, mediaId, callFactory) }
         goneCache.get(uri)?.let { gone ->
             return loadRedditCopy(uri, callFactory, maxBytes, skipOfflineStore)
                 ?: RemoteMediaLoadResult.Failed(gone)
@@ -584,6 +585,42 @@ internal object RemoteImageLoader {
             if (!(result as RemoteMediaLoadResult.Failed).details.isRemoteMediaGone()) return result
         }
         return null
+    }
+
+    // COMMENTVIDEO01_A_VIDEO_IN_A_COMMENT_HAS_A_STILL_PICTURE_V1: the frame is kept as a picture,
+    // the length beside it, so a comment seen before needs no network.
+    private val videoDurations = LruCache<String, Long>(REMOTE_GONE_CACHE_ENTRIES)
+
+    /** How long the video behind a poster address is; null until its poster was loaded. */
+    internal fun videoDurationMs(posterUri: String): Long? = videoDurations.get(posterUri)
+
+    private suspend fun loadVideoPoster(
+        uri: String,
+        mediaId: String,
+        callFactory: Call.Factory,
+    ): RemoteMediaLoadResult<ByteArray> {
+        goneCache.get(uri)?.let { return RemoteMediaLoadResult.Failed(it) }
+        val durationKey = "$uri#duration"
+        readDiskCachedImage(uri)?.let { cached ->
+            val stored = withContext(Dispatchers.IO) { imageDiskCache?.read(durationKey) }
+            stored?.decodeToString()?.toLongOrNull()?.let { videoDurations.put(uri, it) }
+            return RemoteMediaLoadResult.Ready(cached)
+        }
+        return when (val result = loadRedditVideoPoster(mediaId, callFactory)) {
+            is RemoteMediaLoadResult.Ready -> {
+                val poster = result.value
+                poster.durationMs?.let { duration ->
+                    videoDurations.put(uri, duration)
+                    withContext(Dispatchers.IO) { imageDiskCache?.write(durationKey, duration.toString().encodeToByteArray()) }
+                }
+                if (shouldCacheEncodedImage(poster.jpeg.size)) encodedCache.put(uri, poster.jpeg)
+                writeDiskCachedImage(uri, poster.jpeg)
+                RemoteMediaLoadResult.Ready(poster.jpeg)
+            }
+            is RemoteMediaLoadResult.Failed -> result.also {
+                if (it.details.isRemoteMediaGone()) goneCache.put(uri, it.details)
+            }
+        }
     }
 
     private suspend fun readDiskCachedImage(uri: String): ByteArray? {
@@ -796,7 +833,7 @@ internal object RemoteImageLoader {
         }
     }
 
-    private fun IOException.toFailureDetails(): FailureDetails {
+    internal fun IOException.toFailureDetails(): FailureDetails {
         // NET03_TLS_ONLY_FOR_HANDSHAKE_FAILURES_V1
         val kind = toNetworkTransportFailureKind()
         return FailureDetails(
@@ -864,7 +901,7 @@ internal object RemoteImageLoader {
         )
     }
 
-    private suspend fun Call.awaitResponse(): Response =
+    internal suspend fun Call.awaitResponse(): Response =
         suspendCancellableCoroutine { continuation ->
             continuation.invokeOnCancellation { cancel() }
             enqueue(

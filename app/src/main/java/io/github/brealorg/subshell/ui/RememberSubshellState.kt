@@ -850,6 +850,11 @@ fun rememberSubshellState(
                 FullscreenCaptionMode.entries,
                 DefaultSubshellSettings.fullscreenCaptionMode,
             ),
+            initialViewerControlsHide = enumValue(
+                SubshellSettings.VIEWER_CONTROLS_HIDE,
+                ViewerControlsHide.entries,
+                DefaultSubshellSettings.viewerControlsHide,
+            ),
             initialSubredditLabelStyle = labelStyle,
             initialOpenKeyboardOnSearch = preferences.getBoolean("open_keyboard_on_search", DefaultSubshellSettings.openKeyboardOnSearch),
             initialVideoAutoplay = enumValue("video_autoplay", VideoAutoplay.entries, DefaultSubshellSettings.videoAutoplay),

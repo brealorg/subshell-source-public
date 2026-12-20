@@ -812,6 +812,7 @@ class SubshellState(
     initialMediaLabelsVisible: Boolean = false,
     initialMediaCaptionMode: MediaCaptionMode = MediaCaptionMode.OVERLAY,
     initialFullscreenCaptionMode: FullscreenCaptionMode = FullscreenCaptionMode.WITH_CONTROLS,
+    initialViewerControlsHide: ViewerControlsHide = ViewerControlsHide.AFTER_2_5_SECONDS,
     initialSubredditLabelStyle: SubredditLabelStyle = SubredditLabelStyle.MODERN,
     initialOpenKeyboardOnSearch: Boolean = true,
     initialVideoAutoplay: VideoAutoplay = VideoAutoplay.ALWAYS,
@@ -1167,6 +1168,7 @@ class SubshellState(
         initialMediaLabelsVisible = initialMediaLabelsVisible,
         initialMediaCaptionMode = initialMediaCaptionMode,
         initialFullscreenCaptionMode = initialFullscreenCaptionMode,
+        initialViewerControlsHide = initialViewerControlsHide,
         initialSubredditLabelStyle = initialSubredditLabelStyle,
         initialOpenKeyboardOnSearch = initialOpenKeyboardOnSearch,
         initialVideoAutoplay = initialVideoAutoplay,
@@ -1453,6 +1455,7 @@ class SubshellState(
     var mediaCaptionMode by settings::mediaCaptionMode
         private set
     var fullscreenCaptionMode by settings::fullscreenCaptionMode
+    var viewerControlsHide by settings::viewerControlsHide
         private set
     var subredditLabelStyle by settings::subredditLabelStyle
     var openKeyboardOnSearch by settings::openKeyboardOnSearch
@@ -2723,7 +2726,20 @@ class SubshellState(
     fun muteCommunity(
         name: String,
         expiresAtEpochMillis: Long?,
-    ): Boolean = communityPreferences.muteCommunity(name, expiresAtEpochMillis)
+    ): Boolean = communityPreferences.muteCommunity(name, expiresAtEpochMillis).also { muted ->
+        // TOPICSUGGEST02_ONLY_A_LASTING_MUTE_MAKES_A_PATTERN_V1
+        if (muted && expiresAtEpochMillis == null) communityMutedNow = name
+    }
+
+    // TOPICSUGGEST02_ONLY_A_LASTING_MUTE_MAKES_A_PATTERN_V1: a mute for an hour or a week is a
+    // pause, not a subject the reader is done with.
+    fun lastingMutedCommunityNames(): List<String> =
+        activeCommunityMuteEntries().filter { it.expiresAtEpochMillis == null }.map { it.communityName }
+
+    // TOPICSUGGEST01_A_MUTE_OFFERS_THE_TOPIC_ONCE_V1: the community just muted, until the app has
+    // looked for a pattern; and whether Content filters should open on its Topics page.
+    var communityMutedNow by mutableStateOf<String?>(null)
+    var topicsPageRequested by mutableStateOf(false)
 
     fun unmuteCommunity(name: String): Boolean =
         communityPreferences.unmuteCommunity(name)
@@ -4726,7 +4742,24 @@ class SubshellState(
         popExpectedRoute<SubshellRoute.Conversation>()
     }
 
+    /**
+     * READINGPAGE01_SETTINGS_KEEPS_ITS_PAGE_UNDER_ANOTHER_V1: true once after Settings was opened anew,
+     * so the kept page of the visit before is dropped. Coming back from a page opened over Settings
+     * (a community from Usage, a feed from Offline reading) is not a new visit.
+     */
+    private var settingsOpenedAnew = false
+
+    internal fun takeSettingsOpenedAnew(): Boolean = settingsOpenedAnew.also { settingsOpenedAnew = false }
+
+    private fun noteSecondaryOpened(destination: SecondaryDestination) {
+        val current = routeStack.current as? SubshellRoute.Secondary
+        if (destination == SecondaryDestination.SETTINGS && current?.secondaryDestination != destination) {
+            settingsOpenedAnew = true
+        }
+    }
+
     fun openSecondary(destination: SecondaryDestination) {
+        noteSecondaryOpened(destination)
         routeStack = SubshellRouteStack.forDestination(
             destination = this.destination,
             source = feedSource,
@@ -4759,6 +4792,7 @@ class SubshellState(
     ): Boolean = inboxActivity.replaceCurrentNewMessageWithConversation(item)
 
     internal fun openSecondaryOverCurrent(destination: SecondaryDestination) {
+        noteSecondaryOpened(destination)
         pushRoute(
             SubshellRoute.Secondary(
                 destination = this.destination,
@@ -6541,6 +6575,13 @@ class SubshellState(
     // ISSUE318_A_COMMUNITY_IS_HIDDEN_BY_WHAT_IT_SAYS_IT_IS_V1
     fun addTopicFilter(value: String) = updateTopicFilters(contentFilters.addingTopic(value))
 
+    // TOPICSUGGEST01_THE_MUTES_SUGGEST_THE_TOPIC_V1: a suggestion's words, added (or undone) at once.
+    fun addTopicFilters(values: Collection<String>) =
+        updateTopicFilters(values.fold(contentFilters) { filters, value -> filters.addingTopic(value) })
+
+    fun removeTopicFilters(values: Collection<String>) =
+        updateTopicFilters(values.fold(contentFilters) { filters, value -> filters.removingTopic(value) })
+
     fun removeTopicFilter(value: String) = updateTopicFilters(contentFilters.removingTopic(value))
 
     fun keepCommunityOutOfTopicFilter(community: String) =
@@ -6782,6 +6823,10 @@ class SubshellState(
         settings.updateFullscreenCaptionMode(mode)
     }
 
+    fun updateViewerControlsHide(hide: ViewerControlsHide) {
+        settings.updateViewerControlsHide(hide)
+    }
+
     fun updateSubredditLabelStyle(style: SubredditLabelStyle) {
         settings.updateSubredditLabelStyle(style)
     }
@@ -6951,6 +6996,7 @@ class SubshellState(
         mediaLabelsVisible = mediaLabelsVisible,
         mediaCaptionMode = mediaCaptionMode,
         fullscreenCaptionMode = fullscreenCaptionMode,
+        viewerControlsHide = viewerControlsHide,
         subredditLabelStyle = subredditLabelStyle,
         openKeyboardOnSearch = openKeyboardOnSearch,
         videoAutoplay = videoAutoplay,
@@ -7070,6 +7116,7 @@ class SubshellState(
         mediaLabelsVisible = settings.mediaLabelsVisible
         mediaCaptionMode = settings.mediaCaptionMode
         fullscreenCaptionMode = settings.fullscreenCaptionMode
+        viewerControlsHide = settings.viewerControlsHide
         subredditLabelStyle = settings.subredditLabelStyle
         openKeyboardOnSearch = settings.openKeyboardOnSearch
         videoAutoplay = settings.videoAutoplay

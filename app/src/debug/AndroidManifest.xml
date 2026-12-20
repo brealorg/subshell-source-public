@@ -34,6 +34,15 @@
             android:name="io.github.brealorg.subshell.debugkeystore.SlowSealProvider"
             android:authorities="${applicationId}.slow-seal"
             android:exported="false" />
+        <!-- BGCHECKNOW01_A_DEBUG_RUN_DOES_NOT_WAIT_15_MINUTES_V1: adb only (DUMP). -->
+        <receiver
+            android:name="io.github.brealorg.subshell.debugtools.BackgroundChecksNowReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="io.github.brealorg.subshell.debug.RUN_BACKGROUND_CHECKS" />
+            </intent-filter>
+        </receiver>
         <provider
             android:name="io.github.brealorg.subshell.debuglog.LaneLogProvider"
             android:authorities="${applicationId}.lane-log"

@@ -83,6 +83,12 @@ internal enum class SettingsDestination(
         descriptionRes = R.string.settings_destination_privacy_security_description,
         legacySections = setOf("Privacy"),
     ),
+    // READINGPAGE01_USAGE_IS_A_SETTINGS_AREA_V1 (owner 2026-12-19): was "Your reading", a tab in
+    // You › Library with its switch under Privacy & security.
+    USAGE(
+        titleRes = R.string.set_usage,
+        descriptionRes = R.string.reading_row_description,
+    ),
     BACKUP(
         titleRes = R.string.settings_destination_backup_restore_title,
         descriptionRes = R.string.settings_destination_what_s_backed_up_your_backups_description,
@@ -145,6 +151,7 @@ internal fun settingsRootDestinationsFor(debug: Boolean): List<SettingsDestinati
     SettingsDestination.COMMENTS,
     SettingsDestination.NOTIFICATIONS,
     SettingsDestination.PRIVACY,
+    SettingsDestination.USAGE,
     SettingsDestination.BACKUP,
     // DIAGNOSTICSAREA01_DIAGNOSTICS_IS_A_SETTINGS_AREA_V1 (owner 2026-12-03: "en egen hovedside
     // under settings", one of the app's strongest sides): its own area in every build, after

@@ -9,11 +9,24 @@ internal data class MarkdownLinkTarget(
 internal enum class RemoteCommentMediaKind {
     IMAGE,
     GIF,
+    VIDEO,
 }
 
 internal data class RemoteCommentMedia(
     val uri: String,
     val kind: RemoteCommentMediaKind,
+)
+
+/**
+ * COMMENTVIDEO01_A_VIDEO_IN_A_COMMENT_IS_A_VIDEO_V1: a video uploaded in a comment or a text post
+ * reaches the body as the bare address `reddit.com/link/<post or comment>/video/<media>/player`.
+ * The media id in it, or null for any other address.
+ */
+internal fun uploadedRedditVideoMediaId(uri: String): String? =
+    uploadedRedditVideoRegex.matchEntire(uri)?.groupValues?.get(1)
+
+private val uploadedRedditVideoRegex = Regex(
+    "(?i)https?://(?:[a-z0-9-]+\\.)?reddit\\.com/link/[a-z0-9_]+/video/([a-z0-9]+)/player/?(?:[?#].*)?",
 )
 
 internal data class CommentContentProjection(
@@ -113,8 +126,15 @@ internal fun markdownLinkTargetsForRenderedText(
 internal fun projectCommentContent(source: String): CommentContentProjection {
     val media = linkedMapOf<String, RemoteCommentMedia>()
 
-    fun record(rawUri: String): RemoteCommentMedia? {
+    // COMMENTVIDEO01: only the bare address is the video; a link the author gave words of its own
+    // stays a link.
+    fun record(rawUri: String, bare: Boolean = false): RemoteCommentMedia? {
         val normalized = normalizedCommentWebUrl(rawUri) ?: return null
+        if (bare && uploadedRedditVideoMediaId(normalized) != null) {
+            return RemoteCommentMedia(uri = normalized, kind = RemoteCommentMediaKind.VIDEO).also { item ->
+                media.putIfAbsent(normalized, item)
+            }
+        }
         val uri = canonicalRemoteCommentMediaUri(normalized)
         val kind = remoteCommentMediaKind(uri) ?: return null
         return RemoteCommentMedia(uri = uri, kind = kind).also { item ->
@@ -161,11 +181,11 @@ internal fun projectCommentContent(source: String): CommentContentProjection {
         val line = liftRedditMedia(rawLine)
         val trimmed = line.trim()
         val wholeMarkdown = commentMarkdownLinkRegex.matchEntire(trimmed)
-        if (wholeMarkdown != null && record(wholeMarkdown.groupValues[2]) != null) {
+        if (wholeMarkdown != null && record(wholeMarkdown.groupValues[2], bare = wholeMarkdown.hasAddressAsLabel()) != null) {
             return ""
         }
         val wholeUrl = commentWebUrlRegex.matchEntire(trimmed)
-        if (wholeUrl != null && record(wholeUrl.value) != null) {
+        if (wholeUrl != null && record(wholeUrl.value, bare = true) != null) {
             return ""
         }
         var projected = commentMarkdownLinkRegex.replace(line) { match ->
@@ -177,7 +197,10 @@ internal fun projectCommentContent(source: String): CommentContentProjection {
         }
         projected = commentWebUrlRegex.replace(projected) { match ->
             val uri = normalizedCommentWebUrl(match.value)
-            if (uri != null && record(match.value) != null) {
+            val before = match.range.first - 1
+            val linkTarget = projected.getOrNull(before) == '(' && projected.getOrNull(before - 1) == ']'
+            val linkLabel = projected.getOrNull(before) == '['
+            if (uri != null && record(match.value, bare = !linkTarget && !linkLabel) != null) {
                 // Keep what was trimmed off the URL, e.g. the ')' that closes "(see URL)".
                 if (match.value.startsWith(uri)) match.value.substring(uri.length) else ""
             } else {
@@ -214,6 +237,10 @@ internal fun projectCommentContent(source: String): CommentContentProjection {
         media = media.values.toList(),
     )
 }
+
+/** `[address](address)`, as Reddit's editor writes an address it made a link of. */
+private fun MatchResult.hasAddressAsLabel(): Boolean =
+    normalizedCommentWebUrl(groupValues[1]).let { label -> label != null && label == normalizedCommentWebUrl(groupValues[2]) }
 
 private fun String.unusedPrivateUseCharacter(preferred: Char, except: Char?): Char? =
     if (preferred != except && preferred !in this) {

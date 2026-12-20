@@ -1,0 +1,120 @@
+{
+  "id": "v116",
+  "release": {
+    "versionCode": 275,
+    "versionName": "1.0.16",
+    "date": "2026-12-20",
+    "headline": "Subshell 1.0.16: a clearer picture viewer, all pictures of a gallery at once, your usage in bars, and a little Christmas snow",
+    "highlights": [
+      "The picture viewer has the title on top and Share and Download below. A gallery can show all its pictures in a grid, and you choose how long the buttons stay.",
+      "Your reading is now Usage, its own area in Settings with a bar for each day or month. It is off until you turn it on, and you choose how long counts are kept.",
+      "Topics are suggested from the communities you muted, such as anime or gacha games. Nothing is hidden until you add them (Content filters › Topics).",
+      "All asks Reddit to leave out the communities you muted, so it stays full of posts however many you mute.",
+      "A video uploaded in a comment shows its first frame and length, and a tap plays it.",
+      "Merry Christmas! The subshell mark wears a Santa hat and it snows when you refresh, until 27 December.",
+      "Fixes: an open thread shows Reddit's own comment count, and deleting a comment you opened from your profile no longer shows an error."
+    ],
+    "notes": [],
+    "releaseUrl": "https://github.com/brealorg/subshell/releases/tag/v1.0.16"
+  },
+  "media": [
+    {
+      "path": "site/assets/tour/christmas-snow.webp",
+      "alt": "Popular while it refreshes: snow over the top of the feed and a Santa hat on the subshell mark."
+    },
+    {
+      "path": "site/assets/tour/picture-viewer.webp",
+      "alt": "The picture viewer: the title above, Share, Download and All pictures below."
+    },
+    {
+      "path": "site/assets/tour/gallery-grid.webp",
+      "alt": "All 20 pictures of a gallery in a grid, with Download all."
+    },
+    {
+      "path": "site/assets/tour/usage-page.webp",
+      "alt": "Settings › Usage, off by default, with an example of a week in bars."
+    }
+  ],
+  "below": [
+    {
+      "versionCode": 274,
+      "versionName": "1.0.15",
+      "date": "2026-12-18"
+    },
+    {
+      "versionCode": 273,
+      "versionName": "1.0.14",
+      "date": "2026-12-14"
+    },
+    {
+      "versionCode": 272,
+      "versionName": "1.0.13",
+      "date": "2026-12-12"
+    },
+    {
+      "versionCode": 271,
+      "versionName": "1.0.12",
+      "date": "2026-12-07"
+    },
+    {
+      "versionCode": 270,
+      "versionName": "1.0.11",
+      "date": "2026-12-02"
+    },
+    {
+      "versionCode": 269,
+      "versionName": "1.0.10",
+      "date": "2026-11-30"
+    },
+    {
+      "versionCode": 268,
+      "versionName": "1.0.9",
+      "date": "2026-11-28"
+    },
+    {
+      "versionCode": 267,
+      "versionName": "1.0.8",
+      "date": "2026-11-28"
+    },
+    {
+      "versionCode": 266,
+      "versionName": "1.0.7",
+      "date": "2026-11-27"
+    },
+    {
+      "versionCode": 265,
+      "versionName": "1.0.6",
+      "date": "2026-11-21"
+    },
+    {
+      "versionCode": 264,
+      "versionName": "1.0.5",
+      "date": "2026-11-20"
+    },
+    {
+      "versionCode": 263,
+      "versionName": "1.0.4",
+      "date": "2026-11-17"
+    },
+    {
+      "versionCode": 262,
+      "versionName": "1.0.3",
+      "date": "2026-11-15"
+    },
+    {
+      "versionCode": 261,
+      "versionName": "1.0.2",
+      "date": "2026-11-12"
+    },
+    {
+      "versionCode": 260,
+      "versionName": "1.0.1",
+      "date": "2026-11-11"
+    },
+    {
+      "versionCode": 259,
+      "versionName": "1.0.0",
+      "date": "2026-11-10"
+    }
+  ]
+}

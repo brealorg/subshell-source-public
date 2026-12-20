@@ -145,7 +145,7 @@ class ProfileAudit01ComposeTest {
     private fun following(subscriptions: RedditSubscriptionsUiState, refreshes: MutableList<Pair<String, Boolean>>) =
         mutableStateOf(subscriptions).also { holder ->
             val state = state()
-            state.selectUserProfileTab("someone", 9)
+            state.selectUserProfileTab("someone", 8) // PROFILE_FOLLOWING_TAB
             composeRule.setContent {
                 ProvideTestVideoPlayback {
                     SubshellTheme {

@@ -66,6 +66,21 @@ class ContentFilterAudit01Test {
         assertTrue(asked[2].contains("all-anime_irl"))
     }
 
+    /** REVIEW115_EACH_PAGING_HAS_ITS_OWN_EXCLUSIONS_V1: All is saved for offline while All is open. */
+    @Test
+    fun anotherReadOfRAllDoesNotChangeTheOpenFeedsNextPage() = runBlocking {
+        val asked = mutableListOf<String>()
+        dataSource(asked).posts(community = "all", sort = RedditListingSort.HOT)
+        CommunityTopics.configure(emptySet(), emptySet(), emptySet(), muted = listOf("anime_irl"))
+        dataSource(asked, LISTING.replace("t3_1abcde\",\"children", "t3_other\",\"children")).posts(community = "all", sort = RedditListingSort.HOT)
+        assertTrue(asked[1], asked[1].contains("all-anime_irl"))
+
+        dataSource(asked).posts(community = "all", request = RepositoryPageRequest(cursor = "t3_1abcde"))
+        assertFalse("the open feed: ${asked[2]}", asked[2].contains("anime_irl"))
+        dataSource(asked).posts(community = "all", request = RepositoryPageRequest(cursor = "t3_other"))
+        assertTrue("the offline copy: ${asked[3]}", asked[3].contains("all-anime_irl"))
+    }
+
     /** A_NEGATION_ENDS_AT_ITS_SENTENCE (finding 2). */
     @Test
     fun aNegationDoesNotReachIntoTheNextSentence() {

@@ -108,6 +108,7 @@ import io.github.brealorg.subshell.model.PostKind
 import io.github.brealorg.subshell.ui.FullscreenCaptionMode
 import io.github.brealorg.subshell.ui.MediaCaptionMode
 import io.github.brealorg.subshell.ui.SubshellState
+import io.github.brealorg.subshell.ui.ViewerControlsHide
 import io.github.brealorg.subshell.ui.components.GifMedia
 import io.github.brealorg.subshell.ui.components.GalleryMetadataBelow
 import io.github.brealorg.subshell.ui.components.GalleryMetadataOverlay
@@ -120,8 +121,21 @@ import io.github.brealorg.subshell.ui.components.VideoMediaActions
 import io.github.brealorg.subshell.ui.components.mediaResource
 import kotlinx.coroutines.delay
 import io.github.brealorg.subshell.ui.components.InlineProgressIndicator
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import io.github.brealorg.subshell.ui.error.ViewportErrorHostState
 
 @Composable
 fun MediaViewerScreen(
@@ -134,7 +148,8 @@ fun MediaViewerScreen(
     // closes on commit through the same onBack; playback and ownership are
     // untouched (only drawing changes during the gesture).
     val viewerBack = rememberPredictiveRouteBackState()
-    PredictiveRouteBackHandler(enabled = true, state = viewerBack, onBack = onBack)
+    var overviewOpen by rememberSaveable(post.id) { mutableStateOf(false) }
+    PredictiveRouteBackHandler(enabled = !overviewOpen, state = viewerBack, onBack = onBack)
     val toggleControlsLabel = stringResource(R.string.scr_show_or_hide_controls)
     // LOWUI5_VIEWER_BACK_SEEN_AT_START_AND_END_V1 (OCB-226): the gesture's
     // progress changes every frame; the controls only need started/ended.
@@ -183,20 +198,20 @@ fun MediaViewerScreen(
     }
 
     var controlsVisible by remember(post.id) { mutableStateOf(true) }
-    FullscreenSystemBars(controlsVisible = controlsVisible)
+    FullscreenSystemBars(controlsVisible = controlsVisible || overviewOpen)
     // ISSUE35_MEDIA_DOWNLOAD_V1: share and download the media on screen (the
     // current gallery item) from the chrome; progress and the saved tick show
     // on the button, failures in the viewport error tray.
     val mediaActionContext = LocalContext.current
     val viewerActions = remember(post.id) { MediaViewerActionState() }
-    val controlsAutoHideMillis = rememberAccessibleAutoHideMillis(IMAGE_CONTROLS_AUTO_HIDE_MS)
-    LaunchedEffect(post.id, controlsVisible, viewerActions.busy) {
-        if (controlsVisible && !viewerActions.busy) {
-            delay(controlsAutoHideMillis)
-            controlsVisible = false
-        }
-    }
+    ViewerControlsAutoHide(
+        key = post.id,
+        hide = state.viewerControlsHide,
+        waiting = controlsVisible && !overviewOpen && !viewerActions.busy && !viewerActions.downloadMenuOpen,
+        onHide = { controlsVisible = false },
+    )
     val toggleControls = { controlsVisible = !controlsVisible }
+    var bottomChromeHeight by remember(post.id) { mutableStateOf(0.dp) }
     val uriHandler = LocalUriHandler.current
     val viewerTarget = PostMediaActionTarget(
         post = post,
@@ -209,6 +224,32 @@ fun MediaViewerScreen(
     val viewerHasMedia = post.kind == PostKind.IMAGE ||
         post.kind == PostKind.GIF ||
         (post.kind == PostKind.GALLERY && viewerTarget.galleryItem != null)
+
+    val downloadGalleryItem: suspend (GalleryItem) -> io.github.brealorg.subshell.ui.MediaActionResult<String> =
+        { item -> downloadPostMedia(mediaActionContext, PostMediaActionTarget(post, item)) }
+    if (overviewOpen && post.kind == PostKind.GALLERY) {
+        val errorHost = LocalViewportErrorHostState.current
+        GalleryOverview(
+            title = mediaPostTitleShown(post),
+            items = post.gallery,
+            currentIndex = state.selectedMediaIndex,
+            downloadLabel = viewerActions.downloadLabel(stringResource(R.string.feed_download_all, post.gallery.size)),
+            downloadEnabled = !viewerActions.busy,
+            reduceMotion = state.motionReduced,
+            onDownloadAll = { viewerActions.saveAll(post.gallery, downloadGalleryItem, errorHost) },
+            onOpen = { index ->
+                state.updateMediaIndex(post.id, index)
+                controlsVisible = true
+                overviewOpen = false
+            },
+            onBack = {
+                controlsVisible = true
+                overviewOpen = false
+            },
+            modifier = modifier,
+        )
+        return
+    }
 
     Box(modifier.fillMaxSize().predictiveMediaBackdrop(viewerBack, state.motionReduced)) {
         // LOWUI7_AUTO_HIDE_FOLLOWS_THE_ACCESSIBILITY_TIMEOUT_V1 (OCB-318): the
@@ -255,6 +296,7 @@ fun MediaViewerScreen(
                     post = post,
                     state = state,
                     controlsVisible = controlsVisible,
+                    bottomChromeHeight = bottomChromeHeight,
                     onTap = toggleControls,
                 )
                 else -> Text(
@@ -275,23 +317,23 @@ fun MediaViewerScreen(
             },
             onBack = onBack,
             modifier = Modifier.align(Alignment.TopCenter),
-            actions = {
-                if (viewerHasMedia) {
-                    MediaViewerActionButtons(
-                        state = viewerActions,
-                        share = { sharePostMedia(mediaActionContext, viewerTarget) },
-                        download = { downloadPostMedia(mediaActionContext, viewerTarget) },
-                    )
-                    if (post.kind == PostKind.GALLERY && post.gallery.size > 1) {
-                        MediaViewerDownloadAllButton(
-                            state = viewerActions,
-                            items = post.gallery,
-                            download = { item -> downloadPostMedia(mediaActionContext, PostMediaActionTarget(post, item)) },
-                        )
-                    }
-                }
-            },
         )
+        if (viewerHasMedia) {
+            FullscreenMediaBottomChrome(
+                visible = controlsVisible && !viewerBackInProgress,
+                onHeightChanged = { bottomChromeHeight = it },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
+                MediaViewerActionButtons(
+                    state = viewerActions,
+                    share = { sharePostMedia(mediaActionContext, viewerTarget) },
+                    download = { downloadPostMedia(mediaActionContext, viewerTarget) },
+                    galleryItems = if (post.kind == PostKind.GALLERY) post.gallery else emptyList(),
+                    downloadItem = downloadGalleryItem,
+                    onShowAll = { overviewOpen = true },
+                )
+            }
+        }
     }
 }
 
@@ -328,20 +370,42 @@ internal fun tabletopFoldTopPx(features: List<androidx.window.layout.DisplayFeat
 private class MediaViewerActionState {
     var sharing by mutableStateOf(false)
     var download by mutableStateOf<MediaDownloadUiState?>(null)
+    var downloadMenuOpen by mutableStateOf(false)
     val busy: Boolean get() = sharing || download != null
 }
 
-/** Share and Download in the fullscreen chrome; progress and the saved tick show on the button. */
+/** Hides the viewer's controls after the chosen time; the system's longer "Time to take action" wins. */
+@Composable
+private fun ViewerControlsAutoHide(key: Any, hide: ViewerControlsHide, waiting: Boolean, onHide: () -> Unit) {
+    val chosenMillis = hide.millis ?: return
+    val millis = rememberAccessibleAutoHideMillis(chosenMillis)
+    val currentOnHide by rememberUpdatedState(onHide)
+    LaunchedEffect(key, waiting, millis) {
+        if (waiting) {
+            delay(millis)
+            currentOnHide()
+        }
+    }
+}
+
+/**
+ * Share and Download under the picture; progress and the saved tick show on the button.
+ * VIEWER01_ONE_DOWNLOAD_BUTTON_ASKS_IN_A_GALLERY_V1 (owner 2026-12-18): a gallery asks "this
+ * picture or all" in a menu; the old Download all icon read as "show all pictures".
+ */
 @Composable
 private fun MediaViewerActionButtons(
     state: MediaViewerActionState,
     share: suspend () -> io.github.brealorg.subshell.ui.MediaActionResult<Unit>,
     download: suspend () -> io.github.brealorg.subshell.ui.MediaActionResult<String>,
+    galleryItems: List<GalleryItem> = emptyList(),
+    downloadItem: suspend (GalleryItem) -> io.github.brealorg.subshell.ui.MediaActionResult<String> = { download() },
+    onShowAll: () -> Unit = {},
 ) {
     val errorHost = LocalViewportErrorHostState.current
     FullscreenChromeAction(
         icon = Symbols.Share,
-        contentDescription = stringResource(R.string.scr_share_media),
+        label = stringResource(R.string.feed_share),
         busy = state.sharing,
         enabled = !state.busy,
         onClick = {
@@ -355,106 +419,144 @@ private fun MediaViewerActionButtons(
             }
         },
     )
-    val saved = state.download is MediaDownloadUiState.Saved
-    FullscreenChromeAction(
-        icon = if (saved) Symbols.Check else Symbols.Download,
-        contentDescription = if (saved) stringResource(R.string.all_saved) else stringResource(R.string.all_download),
-        busy = state.download is MediaDownloadUiState.Saving,
-        enabled = !state.busy,
-        onClick = {
-            state.download = MediaDownloadUiState.Saving(done = 0, total = 1)
-            mediaActionScope.launch {
-                when (val saved = download()) {
-                    is io.github.brealorg.subshell.ui.MediaActionResult.Done -> {
-                        state.download = MediaDownloadUiState.Saved(
-                            count = 1,
-                            total = 1,
-                            folder = mediaDownloadFolder(saved.value),
-                        )
-                        delay(MEDIA_DOWNLOAD_SAVED_VISIBLE_MS)
-                    }
-                    is io.github.brealorg.subshell.ui.MediaActionResult.Failed ->
-                        errorHost?.reportMediaDownloadFailure(saved.reason)
-                }
-                state.download = null
+    val progress = state.download
+    val saved = progress is MediaDownloadUiState.Saved
+    val severalItems = galleryItems.size > 1
+    Box {
+        FullscreenChromeAction(
+            icon = if (saved) Symbols.Check else Symbols.Download,
+            label = state.downloadLabel(stringResource(R.string.all_download)),
+            busy = progress is MediaDownloadUiState.Saving,
+            enabled = !state.busy,
+            onClick = {
+                if (severalItems) state.downloadMenuOpen = true else state.saveOne(download, errorHost)
+            },
+        )
+        if (severalItems) {
+            DropdownMenu(expanded = state.downloadMenuOpen, onDismissRequest = { state.downloadMenuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.viewer_download_this)) },
+                    onClick = {
+                        state.downloadMenuOpen = false
+                        state.saveOne(download, errorHost)
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.feed_download_all, galleryItems.size)) },
+                    onClick = {
+                        state.downloadMenuOpen = false
+                        state.saveAll(galleryItems, downloadItem, errorHost)
+                    },
+                )
             }
-        },
-    )
+        }
+    }
+    if (severalItems) {
+        FullscreenChromeAction(
+            icon = Symbols.GridView,
+            label = stringResource(R.string.viewer_all_pictures),
+            busy = false,
+            enabled = true,
+            onClick = onShowAll,
+        )
+    }
+}
+
+/** The download button's text: how far several have come, that it is saved, or [idle]. */
+@Composable
+private fun MediaViewerActionState.downloadLabel(idle: String): String =
+    when (val progress = download) {
+        is MediaDownloadUiState.Saved -> stringResource(R.string.all_saved)
+        is MediaDownloadUiState.Saving -> if (progress.total > 1) "${progress.done} / ${progress.total}" else idle
+        null -> idle
+    }
+
+private fun MediaViewerActionState.saveOne(
+    save: suspend () -> io.github.brealorg.subshell.ui.MediaActionResult<String>,
+    errorHost: ViewportErrorHostState?,
+) {
+    download = MediaDownloadUiState.Saving(done = 0, total = 1)
+    mediaActionScope.launch {
+        when (val saved = save()) {
+            is io.github.brealorg.subshell.ui.MediaActionResult.Done -> {
+                download = MediaDownloadUiState.Saved(
+                    count = 1,
+                    total = 1,
+                    folder = mediaDownloadFolder(saved.value),
+                )
+                delay(MEDIA_DOWNLOAD_SAVED_VISIBLE_MS)
+            }
+            is io.github.brealorg.subshell.ui.MediaActionResult.Failed ->
+                errorHost?.reportMediaDownloadFailure(saved.reason)
+        }
+        download = null
+    }
 }
 
 /**
  * REFINE02_THE_GALLERY_VIEWER_DOWNLOADS_ALL_V1: the feed's media sheet had Download all, the viewer
  * only the picture shown. Saved in the same scope as the sheet's, so leaving the viewer does not stop it.
  */
-@Composable
-private fun MediaViewerDownloadAllButton(
-    state: MediaViewerActionState,
-    items: List<io.github.brealorg.subshell.model.GalleryItem>,
-    download: suspend (io.github.brealorg.subshell.model.GalleryItem) -> io.github.brealorg.subshell.ui.MediaActionResult<String>,
+private fun MediaViewerActionState.saveAll(
+    items: List<GalleryItem>,
+    save: suspend (GalleryItem) -> io.github.brealorg.subshell.ui.MediaActionResult<String>,
+    errorHost: ViewportErrorHostState?,
 ) {
-    val errorHost = LocalViewportErrorHostState.current
-    FullscreenChromeAction(
-        icon = Symbols.PhotoLibrary,
-        contentDescription = stringResource(R.string.feed_download_all, items.size),
-        busy = false,
-        enabled = !state.busy,
-        onClick = {
-            state.download = MediaDownloadUiState.Saving(done = 0, total = items.size)
-            mediaActionScope.launch {
-                val result = downloadGalleryItems(
-                    items = items,
-                    download = download,
-                    onProgress = { done, total -> state.download = MediaDownloadUiState.Saving(done, total) },
-                )
-                val firstSaved = result.savedPaths.firstOrNull()
-                if (firstSaved != null) {
-                    errorHost.noticeInfo(
-                        UiText.Resource(R.string.all_saved),
-                        UiText.Resource(R.string.viewer_saved_of, result.savedPaths.size, items.size, mediaDownloadFolder(firstSaved)),
-                    )
-                    state.download = MediaDownloadUiState.Saved(
-                        count = result.savedPaths.size,
-                        total = items.size,
-                        folder = mediaDownloadFolder(firstSaved),
-                    )
-                    delay(MEDIA_DOWNLOAD_SAVED_VISIBLE_MS)
-                } else {
-                    errorHost?.reportMediaActionFailure(
-                        title = UiText.Resource(R.string.media_could_not_download),
-                        message = io.github.brealorg.subshell.ui.components.mediaActionFailureMessage(result.failure)
-                            ?: UiText.Plural(R.plurals.gallery_none_saved, items.size, items.size),
-                    )
-                }
-                state.download = null
-            }
-        },
-    )
+    download = MediaDownloadUiState.Saving(done = 0, total = items.size)
+    mediaActionScope.launch {
+        val result = downloadGalleryItems(
+            items = items,
+            download = save,
+            onProgress = { done, total -> download = MediaDownloadUiState.Saving(done, total) },
+        )
+        val firstSaved = result.savedPaths.firstOrNull()
+        if (firstSaved != null) {
+            errorHost.noticeInfo(
+                UiText.Resource(R.string.all_saved),
+                UiText.Resource(R.string.viewer_saved_of, result.savedPaths.size, items.size, mediaDownloadFolder(firstSaved)),
+            )
+            download = MediaDownloadUiState.Saved(
+                count = result.savedPaths.size,
+                total = items.size,
+                folder = mediaDownloadFolder(firstSaved),
+            )
+            delay(MEDIA_DOWNLOAD_SAVED_VISIBLE_MS)
+        } else {
+            errorHost?.reportMediaActionFailure(
+                title = UiText.Resource(R.string.media_could_not_download),
+                message = io.github.brealorg.subshell.ui.components.mediaActionFailureMessage(result.failure)
+                    ?: UiText.Plural(R.plurals.gallery_none_saved, items.size, items.size),
+            )
+        }
+        download = null
+    }
 }
 
-/** A 48dp chrome button like Back, showing progress while [busy]. */
+/** An M3 text button with its icon above the label, showing progress in the icon's place while [busy]. */
 @Composable
 private fun FullscreenChromeAction(
     icon: ImageVector,
-    contentDescription: String,
+    label: String,
     busy: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    // M3225_MEDIA_BUTTONS_ARE_FILLED_TONAL_ICON_BUTTONS_V1 (#225, reading-14,
-    // components-11): an M3 filled tonal icon button (state layer, disabled
-    // container) instead of a circle Surface around an IconButton.
-    FilledTonalIconButton(
+    TextButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier
-            .padding(start = 8.dp)
-            .size(48.dp),
-        colors = mediaChromeIconButtonColors(),
+        colors = ButtonDefaults.textButtonColors(
+            contentColor = Color.White,
+            disabledContentColor = Color.White.copy(alpha = if (busy) 1f else 0.6f),
+        ),
     ) {
-        if (busy) {
-            InlineProgressIndicator(modifier = Modifier.semantics { this.contentDescription = contentDescription })
-        } else {
-            Icon(icon, contentDescription = contentDescription)
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                if (busy) InlineProgressIndicator() else Icon(icon, contentDescription = null)
+            }
+            Text(label, maxLines = 1)
         }
     }
 }
@@ -466,6 +568,7 @@ fun CommentMediaViewerScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     reduceMotion: Boolean = false,
+    controlsHide: ViewerControlsHide = ViewerControlsHide.AFTER_2_5_SECONDS,
 ) {
     // ISSUE27_PREDICTIVE_MEDIA_BACK_V1 (see MediaViewerScreen).
     val viewerBack = rememberPredictiveRouteBackState()
@@ -481,13 +584,12 @@ fun CommentMediaViewerScreen(
     val mediaActionContext = LocalContext.current
     val viewerActions = remember(uri) { MediaViewerActionState() }
     val commentMediaName = remember(uri) { commentMediaStableName(uri) }
-    val controlsAutoHideMillis = rememberAccessibleAutoHideMillis(IMAGE_CONTROLS_AUTO_HIDE_MS)
-    LaunchedEffect(uri, controlsVisible, viewerActions.busy) {
-        if (controlsVisible && !viewerActions.busy) {
-            delay(controlsAutoHideMillis)
-            controlsVisible = false
-        }
-    }
+    ViewerControlsAutoHide(
+        key = uri,
+        hide = controlsHide,
+        waiting = controlsVisible && !viewerActions.busy && !viewerActions.downloadMenuOpen,
+        onHide = { controlsVisible = false },
+    )
     val toggleControls = { controlsVisible = !controlsVisible }
     Box(
         modifier = modifier
@@ -524,14 +626,17 @@ fun CommentMediaViewerScreen(
             supportingText = null,
             onBack = onBack,
             modifier = Modifier.align(Alignment.TopCenter),
-            actions = {
-                MediaViewerActionButtons(
-                    state = viewerActions,
-                    share = { shareRemoteMedia(mediaActionContext, uri, MediaFormat.IMAGE, commentMediaName) },
-                    download = { downloadRemoteMedia(mediaActionContext, uri, MediaFormat.IMAGE, commentMediaName) },
-                )
-            },
         )
+        FullscreenMediaBottomChrome(
+            visible = controlsVisible && !viewerBackInProgress,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            MediaViewerActionButtons(
+                state = viewerActions,
+                share = { shareRemoteMedia(mediaActionContext, uri, MediaFormat.IMAGE, commentMediaName) },
+                download = { downloadRemoteMedia(mediaActionContext, uri, MediaFormat.IMAGE, commentMediaName) },
+            )
+        }
     }
 }
 
@@ -543,7 +648,6 @@ private fun FullscreenMediaTopChrome(
     supportingText: String?,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    actions: @Composable () -> Unit = {},
 ) {
     val safeDrawingPadding = WindowInsets.safeDrawing.asPaddingValues()
     val layoutDirection = LocalLayoutDirection.current
@@ -551,20 +655,21 @@ private fun FullscreenMediaTopChrome(
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
+        enter = fadeIn(),
+        exit = fadeOut(),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(
-                            MaterialTheme.colorScheme.scrim.copy(alpha = 0.82f),
-                            MaterialTheme.colorScheme.scrim.copy(alpha = 0.48f),
-                            Color.Transparent,
-                        ),
+                        // Dark behind all of the text, then out: a picture as tall as the screen lies under it.
+                        0f to MaterialTheme.colorScheme.scrim.copy(alpha = 0.82f),
+                        0.7f to MaterialTheme.colorScheme.scrim.copy(alpha = 0.7f),
+                        1f to Color.Transparent,
                     ),
                 )
-                .padding(bottom = 28.dp),
+                .padding(bottom = 40.dp),
         ) {
             androidx.compose.foundation.layout.Row(
                 modifier = Modifier
@@ -577,10 +682,9 @@ private fun FullscreenMediaTopChrome(
                     .padding(horizontal = 8.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                FilledTonalIconButton(
+                IconButton(
                     onClick = onBack,
-                    modifier = Modifier.size(48.dp),
-                    colors = mediaChromeIconButtonColors(),
+                    colors = IconButtonDefaults.iconButtonColors(contentColor = Color.White),
                 ) {
                     Icon(
                         Symbols.ArrowBack,
@@ -590,11 +694,11 @@ private fun FullscreenMediaTopChrome(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(horizontal = 12.dp),
+                        .padding(horizontal = 8.dp),
                 ) {
                     Text(
                         title,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         color = Color.White,
                         style = MaterialTheme.typography.titleMedium,
@@ -609,8 +713,68 @@ private fun FullscreenMediaTopChrome(
                         )
                     }
                 }
-                actions()
             }
+        }
+    }
+}
+
+/**
+ * VIEWER01_TITLE_ABOVE_ACTIONS_BELOW_V1 (owner 2026-12-18): as in Google Photos, the title has the
+ * top to itself (it had a third of the width between four buttons) and the actions sit below.
+ * [onHeightChanged] reports the height above the system bar, so a gallery caption can stay clear.
+ */
+@Composable
+private fun FullscreenMediaBottomChrome(
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+    onHeightChanged: (Dp) -> Unit = {},
+    actions: @Composable RowScope.() -> Unit,
+) {
+    val safeDrawingPadding = WindowInsets.safeDrawing.asPaddingValues()
+    val layoutDirection = LocalLayoutDirection.current
+    val density = LocalDensity.current
+    var height by remember { mutableStateOf(0.dp) }
+    val errorHost = LocalViewportErrorHostState.current
+    DisposableEffect(errorHost, visible, height) {
+        errorHost?.bottomClearance = if (visible) height else 0.dp
+        onDispose { errorHost?.bottomClearance = 0.dp }
+    }
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = fadeIn(),
+        exit = fadeOut(),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.3f to MaterialTheme.colorScheme.scrim.copy(alpha = 0.7f),
+                        1f to MaterialTheme.colorScheme.scrim.copy(alpha = 0.82f),
+                    ),
+                )
+                .padding(
+                    start = safeDrawingPadding.calculateStartPadding(layoutDirection),
+                    end = safeDrawingPadding.calculateEndPadding(layoutDirection),
+                    bottom = safeDrawingPadding.calculateBottomPadding(),
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(
+                modifier = Modifier
+                    .onSizeChanged {
+                        height = with(density) { it.height.toDp() }
+                        onHeightChanged(height)
+                    }
+                    .padding(top = 32.dp, bottom = 8.dp)
+                    .widthIn(max = 480.dp)
+                    .fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+                content = actions,
+            )
         }
     }
 }
@@ -672,6 +836,7 @@ private fun GalleryViewer(
     post: Post,
     state: SubshellState,
     controlsVisible: Boolean,
+    bottomChromeHeight: Dp,
     onTap: () -> Unit,
 ) {
     val pagerState = rememberPagerState(
@@ -702,7 +867,13 @@ private fun GalleryViewer(
             playing = pagerState.currentPage == page,
             captionMode = state.mediaCaptionMode,
             metadataVisible = metadataVisible,
-            safeBottomPadding = safeBottomPadding,
+            // Below media keeps the room in both states, so the picture does not change size on a tap.
+            captionBottomPadding = safeBottomPadding +
+                if (controlsVisible || state.mediaCaptionMode == MediaCaptionMode.BELOW_MEDIA) {
+                    bottomChromeHeight
+                } else {
+                    16.dp
+                },
             onTap = onTap,
             onZoomChanged = { zoomed ->
                 if (pagerState.currentPage == page) {
@@ -722,7 +893,7 @@ private fun GalleryViewerPage(
     playing: Boolean,
     captionMode: MediaCaptionMode,
     metadataVisible: Boolean,
-    safeBottomPadding: androidx.compose.ui.unit.Dp,
+    captionBottomPadding: Dp,
     onTap: () -> Unit,
     onZoomChanged: (Boolean) -> Unit,
     onOpenLink: (String) -> Unit,
@@ -760,7 +931,7 @@ private fun GalleryViewerPage(
                             start = 16.dp,
                             end = 16.dp,
                             top = 8.dp,
-                            bottom = safeBottomPadding + 16.dp,
+                            bottom = captionBottomPadding,
                         ),
                     onOpenLink = onOpenLink,
                 )
@@ -789,7 +960,7 @@ private fun GalleryViewerPage(
                     .padding(
                         start = 16.dp,
                         end = 16.dp,
-                        bottom = safeBottomPadding + 16.dp,
+                        bottom = captionBottomPadding,
                     ),
                 onOpenLink = onOpenLink,
             )
@@ -1123,11 +1294,3 @@ internal fun clampZoomTranslation(
 }
 
 private const val FULLSCREEN_ZOOM_PAN_THRESHOLD = 1.01f
-private const val IMAGE_CONTROLS_AUTO_HIDE_MS = 2_500L
-
-/** The media viewer's chrome buttons: the old 94 % surfaceContainerHigh circle, now with M3 states. */
-@Composable
-internal fun mediaChromeIconButtonColors() = IconButtonDefaults.filledTonalIconButtonColors(
-    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
-    contentColor = MaterialTheme.colorScheme.onSurface,
-)

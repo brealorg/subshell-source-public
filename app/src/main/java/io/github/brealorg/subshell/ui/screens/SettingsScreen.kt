@@ -15,7 +15,6 @@ import io.github.brealorg.subshell.R
 import androidx.compose.ui.res.stringResource
 import io.github.brealorg.subshell.language.SELECTABLE_LANGUAGES
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.brealorg.subshell.ui.app.onDisk
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -135,6 +134,7 @@ import io.github.brealorg.subshell.ui.followLabel
 import io.github.brealorg.subshell.ui.FeedPreviewState
 import io.github.brealorg.subshell.ui.InteractionSide
 import io.github.brealorg.subshell.ui.FullscreenCaptionMode
+import io.github.brealorg.subshell.ui.ViewerControlsHide
 import io.github.brealorg.subshell.ui.MediaCaptionMode
 import io.github.brealorg.subshell.ui.NavigationLabelMode
 import io.github.brealorg.subshell.ui.SensitiveMediaPreviewMode
@@ -230,6 +230,8 @@ internal fun SettingsScreen(
         )
     }
     var choiceDialogKey by rememberSaveable { mutableStateOf<String?>(null) }
+    // BGCHECKNOW01_A_DEBUG_RUN_DOES_NOT_WAIT_15_MINUTES_V1: what the last tap started (debug only).
+    var backgroundChecksStartedRes by remember { mutableStateOf<Int?>(null) }
     var expandedSwipeActionsTargetName by rememberSaveable {
         mutableStateOf<String?>(null)
     }
@@ -549,6 +551,11 @@ internal fun SettingsScreen(
         return
     }
 
+    if (destination == SettingsDestination.USAGE) {
+        UsageScreen(state = state, onBack = returnToSettings, modifier = pageModifier)
+        return
+    }
+
     if (destination == SettingsDestination.CONTENT_FILTERS) {
         // SETTINGSMAP02_FILTER_CHOICES_ARE_ON_THE_FILTERS_PAGE_V1: Languages is one more way to
         // filter; the filtered-post count says how filters behave.
@@ -582,6 +589,15 @@ internal fun SettingsScreen(
                 onKeepOut = state::keepCommunityOutOfTopicFilter,
                 onLetHide = state::letTopicFilterHideCommunity,
             ),
+            // TOPICSUGGEST01_THE_MUTES_SUGGEST_THE_TOPIC_V1
+            topicSuggestions = TopicSuggestionsInput(
+                account = state.activeAccountId,
+                muted = state.lastingMutedCommunityNames(),
+                onAdd = state::addTopicFilters,
+                onUndo = state::removeTopicFilters,
+            ),
+            topicsRequested = state.topicsPageRequested,
+            onTopicsRequestConsumed = { state.topicsPageRequested = false },
             joinedCommunities = io.github.brealorg.subshell.topics.CommunityTopics.joined,
         )
         return
@@ -630,10 +646,6 @@ internal fun SettingsScreen(
     val query = if (paneRole == SettingsPaneRole.DETAIL) "" else state.settingsQuery.trim()
     // ISSUE38_APP_LOCK_V1
     val appLock = LocalAppLock.current
-    // ISSUE268: the "Your reading" switch reads and writes its own store.
-    val readingStatsStore = io.github.brealorg.subshell.data.reading.ReadingStats.store(LocalContext.current)
-    val readingStatsEnabled by readingStatsStore.enabled.collectAsStateWithLifecycle()
-    LaunchedEffect(readingStatsStore) { readingStatsStore.onDisk { load() } }
     // REDDITEXPORT01_EXPORT_YOUR_REDDIT_DATA_V1
     val exportContext = LocalContext.current
     val redditDataExportStatus by remember(exportContext, state.activeAccountId) {
@@ -1009,6 +1021,17 @@ internal fun SettingsScreen(
             label = { stringResource(it.labelRes) },
             onSelect = { mode ->
                 state.updateFullscreenCaptionMode(mode)
+                choiceDialogKey = null
+            },
+            onDismiss = { choiceDialogKey = null },
+        )
+        "viewer-controls-hide" -> SettingsSingleChoiceDialog(
+            title = stringResource(R.string.set_viewer_controls_hide),
+            options = ViewerControlsHide.entries,
+            selected = state.viewerControlsHide,
+            label = { stringResource(it.labelRes) },
+            onSelect = { hide ->
+                state.updateViewerControlsHide(hide)
                 choiceDialogKey = null
             },
             onDismiss = { choiceDialogKey = null },
@@ -2662,17 +2685,6 @@ internal fun SettingsScreen(
                             state.requireDeviceUnlockForHiddenSubscriptions,
                     )
                 }
-                // ISSUE268_YOUR_READING_IS_OFF_UNTIL_TURNED_ON_V1: device-local,
-                // not in backups; turning it off deletes what was counted.
-                if (searchResult.isItemVisible("your-reading")) item("your-reading") {
-                    ToggleRow(
-                        icon = Symbols.Schedule,
-                        title = stringResource(R.string.set_your_reading),
-                        description = stringResource(R.string.set_count_opens_and_time_per_community_on),
-                        checked = readingStatsEnabled == true,
-                        onCheckedChange = { enabled -> readingStatsStore.onDisk { setEnabled(enabled) } },
-                    )
-                }
             }
 
             if (
@@ -2756,6 +2768,7 @@ internal fun SettingsScreen(
                 if (
                     searchResult.isItemVisible("media-captions") ||
                     searchResult.isItemVisible("fullscreen-captions") ||
+                    searchResult.isItemVisible("viewer-controls-hide") ||
                     searchResult.isItemVisible("media-labels")
                 ) {
                     item("media-captions-title") { SettingsSection(stringResource(R.string.all_gallery_captions_labels)) }
@@ -2776,6 +2789,15 @@ internal fun SettingsScreen(
                         description = stringResource(R.string.set_with_controls_or_always_visible),
                         value = stringResource(state.fullscreenCaptionMode.labelRes),
                         onClick = { choiceDialogKey = "fullscreen-captions" },
+                    )
+                }
+                if (searchResult.isItemVisible("viewer-controls-hide")) item("viewer-controls-hide") {
+                    ValueSettingRow(
+                        icon = Symbols.Schedule,
+                        title = stringResource(R.string.set_viewer_controls_hide),
+                        description = stringResource(R.string.set_viewer_controls_hide_description),
+                        value = stringResource(state.viewerControlsHide.labelRes),
+                        onClick = { choiceDialogKey = "viewer-controls-hide" },
                     )
                 }
                 if (searchResult.isItemVisible("media-labels")) item("media-labels") {
@@ -3164,6 +3186,27 @@ internal fun SettingsScreen(
                         onClick = { choiceDialogKey = "feed-state" },
                     )
                 }
+                if (searchResult.isItemVisible("background-checks-now")) item("background-checks-now") {
+                    ValueSettingRow(
+                        icon = Symbols.Sync,
+                        title = stringResource(R.string.set_run_background_checks_now),
+                        description = stringResource(R.string.set_run_background_checks_now_description),
+                        value = backgroundChecksStartedRes?.let { stringResource(it) }.orEmpty(),
+                        enabled = state.activeAccountIsAuthenticated,
+                        onClick = {
+                            val started = io.github.brealorg.subshell.inbox.runBackgroundChecksNow(
+                                appContext,
+                                state.activeAccountId,
+                            )
+                            backgroundChecksStartedRes = when {
+                                started.inbox && started.newPosts -> R.string.set_background_checks_both_started
+                                started.inbox -> R.string.set_background_checks_inbox_started
+                                started.newPosts -> R.string.set_background_checks_new_posts_started
+                                else -> R.string.set_background_checks_none_scheduled
+                            }
+                        },
+                    )
+                }
             }
 
             if (destination == SettingsDestination.COMMENTS && query.isBlank()) {
@@ -3501,6 +3544,28 @@ internal fun SettingsScreen(
                 }
             }
 
+            // ISSUE268_YOUR_READING_IS_OFF_UNTIL_TURNED_ON_V1: device-local, not in backups; its
+            // switch is on the page. READINGPAGE01: an area of its own, so this row is a search hit.
+            if (
+                settingsSectionVisible(
+                    destination = destination,
+                    query = query,
+                    searchResult = searchResult,
+                    section = "Usage",
+                    debug = BuildConfig.DEBUG,
+                )
+            ) {
+                item("usage-title") { SettingsSection(stringResource(R.string.set_usage)) }
+                if (searchResult.isItemVisible("your-reading")) item("your-reading") {
+                    NavigationRow(
+                        icon = Symbols.Schedule,
+                        title = stringResource(R.string.set_usage),
+                        description = stringResource(R.string.reading_row_description),
+                        onClick = { openSettingsDestination(SettingsDestination.USAGE) },
+                    )
+                }
+            }
+
             if (
                 settingsSectionVisible(
                     destination = destination,
@@ -3623,6 +3688,7 @@ private fun settingsDestinationIcon(destination: SettingsDestination): ImageVect
         SettingsDestination.COMMENTS -> Symbols.Forum
         SettingsDestination.NOTIFICATIONS -> Symbols.Notifications
         SettingsDestination.PRIVACY -> Symbols.Security
+        SettingsDestination.USAGE -> Symbols.Schedule
         SettingsDestination.VIDEO -> Symbols.Movie
         SettingsDestination.BACKUP -> Symbols.Backup
         SettingsDestination.DIAGNOSTICS -> Symbols.BugReport

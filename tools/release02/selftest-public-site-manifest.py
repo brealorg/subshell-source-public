@@ -201,6 +201,26 @@ for other_version in ("1.0.0-rc.2", "1.0.0-rc.20", "1.0.01", "11.0.0", "0.1.0.0"
     assert not module.version_present(other_version, "1.0.0"), other_version
 print("PASS=RELEASETOOL02G_WHOLE_VERSION_MATCH")
 
+# RELEASETOOL02H_NEW_IN_KEEPS_ITS_VERSION_V1: "(new in X" says when a feature came, so it stays.
+feature_copy = module.rewrite_public_copy(
+    "[Download 1.0.14](releases/tag/v1.0.14)\n"
+    "**Account filter** (new in 1.0.14, off by default)\n"
+    "What's new in 1.0.14\n",
+    "1.0.14",
+    "1.0.15",
+)
+assert feature_copy == (
+    "[Download 1.0.15](releases/tag/v1.0.15)\n"
+    "**Account filter** (new in 1.0.14, off by default)\n"
+    "What's new in 1.0.15\n"
+), feature_copy
+# Such a line alone is not the download copy the rewrite must find.
+expect_error(
+    lambda: module.rewrite_public_copy("A filter (new in 1.0.14)\n", "1.0.14", "1.0.15"),
+    "PREVIOUS_VERSION_MISSING",
+)
+print("PASS=RELEASETOOL02H_NEW_IN_KEEPS_ITS_VERSION")
+
 # RELEASE48_RELEASES_ARE_NOT_PRERELEASES_V1
 prerelease_payload = dict(payload)
 prerelease_payload["prerelease"] = True

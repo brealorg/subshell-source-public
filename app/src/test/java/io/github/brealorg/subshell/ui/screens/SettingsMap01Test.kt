@@ -22,7 +22,7 @@ class SettingsMap01Test {
             // SETTINGSMAP01_PRIVACY_AND_SECURITY_IS_ITS_OWN_AREA_V1
             SettingsDestination.PRIVACY to listOf(
                 "app-lock", "app-lock-delay", "app-lock-notifications",
-                "hidden-subscriptions-device-unlock", "your-reading",
+                "hidden-subscriptions-device-unlock",
             ),
             // SETTINGSMAP01_NOTIFICATIONS_ARE_THEIR_OWN_AREA_V1
             SettingsDestination.NOTIFICATIONS to listOf(
@@ -56,7 +56,7 @@ class SettingsMap01Test {
     @Test
     fun everySearchSectionIsShownOnOnePageOrOnlyBySearch() {
         // Backup & restore, Updates and Help & about are pages of their own; search finds their rows.
-        val searchOnly = setOf("Backup & restore", "About", "Diagnostics")
+        val searchOnly = setOf("Backup & restore", "About", "Diagnostics", "Usage")
         settingsSearchEntries.map { it.section }.distinct().forEach { section ->
             val owners = SettingsDestination.entries.filter { section in it.legacySections }
             if (section in searchOnly) {
@@ -70,7 +70,7 @@ class SettingsMap01Test {
     // SETTINGSMAP01_ADVANCED_IS_A_DEBUG_AREA_V1: in a release build it held only Diagnostics.
     // DIAGNOSTICSAREA01_DIAGNOSTICS_IS_A_SETTINGS_AREA_V1: Diagnostics is an area after Backup.
     @Test
-    fun aReleaseBuildListsTwelveAreasWithDiagnosticsAndWithoutAdvanced() {
+    fun aReleaseBuildListsThirteenAreasWithDiagnosticsAndWithoutAdvanced() {
         assertEquals(
             listOf(
                 SettingsDestination.ACCOUNTS,
@@ -81,6 +81,7 @@ class SettingsMap01Test {
                 SettingsDestination.COMMENTS,
                 SettingsDestination.NOTIFICATIONS,
                 SettingsDestination.PRIVACY,
+                SettingsDestination.USAGE,
                 SettingsDestination.BACKUP,
                 SettingsDestination.DIAGNOSTICS,
                 SettingsDestination.UPDATES,

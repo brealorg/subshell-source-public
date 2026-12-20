@@ -64,7 +64,7 @@ internal val settingsSearchTitles: Map<String, Int> = mapOf(
     "hidden-subscriptions-device-unlock" to R.string.set_require_device_unlock_to_view_hidden_communities,
     "app-lock" to R.string.set_lock_subshell,
     "app-lock-delay" to R.string.set_lock_after,
-    "your-reading" to R.string.set_your_reading,
+    "your-reading" to R.string.set_usage,
     "app-lock-notifications" to R.string.set_hide_notification_content,
     "search-keyboard" to R.string.set_open_keyboard_when_entering_search,
     "shown-languages" to R.string.set_languages,
@@ -95,11 +95,13 @@ internal val settingsSearchTitles: Map<String, Int> = mapOf(
     "download-storage" to R.string.set_downloaded_videos,
     "media-captions" to R.string.set_gallery_captions,
     "fullscreen-captions" to R.string.set_fullscreen_gallery_captions,
+    "viewer-controls-hide" to R.string.set_viewer_controls_hide,
     "media-labels" to R.string.set_media_labels,
     "landscape-video-gestures" to R.string.set_landscape_swipe_controls,
     "landscape-brightness-gesture" to R.string.set_brightness_gesture,
     "landscape-volume-gesture" to R.string.set_volume_gesture,
     "feed-state" to R.string.set_feed_preview,
+    "background-checks-now" to R.string.set_run_background_checks_now,
     "swipe-actions-enabled" to R.string.set_swipe_actions,
     "post-swipe-left" to R.string.set_post_swipe_left,
     "post-swipe-right" to R.string.set_post_swipe_right,
@@ -219,7 +221,7 @@ internal val settingsSearchEntries: List<SettingsSearchEntry> = listOf(
     setting("hidden-subscriptions-device-unlock", "Privacy", "require device unlock hidden communities subscriptions biometric screen lock"),
     setting("app-lock", "Privacy", "lock subshell app lock biometric fingerprint pin device unlock open launch"),
     setting("app-lock-delay", "Privacy", "lock after delay timeout background minutes hours immediately custom app lock"),
-    setting("your-reading", "Privacy", "your reading statistics time spent screen time communities you read usage stats on device"),
+    setting("your-reading", "Usage", "usage your reading statistics graph chart time spent screen time communities you read usage stats on device keep counts how long history month year"),
     setting("app-lock-notifications", "Privacy", "hide notification content preview app lock private messages modmail"),
 
     setting("search-keyboard", "Search", "open keyboard entering search focus suggestions scope"),
@@ -252,6 +254,7 @@ internal val settingsSearchEntries: List<SettingsSearchEntry> = listOf(
     setting("download-storage", "Media & links", "downloaded videos downloads storage offline delete all files"),
     setting("media-captions", "Media & links", "gallery captions media captions image captions overlay below media hidden links"),
     setting("fullscreen-captions", "Media & links", "fullscreen gallery captions fullscreen captions viewer controls always visible"),
+    setting("viewer-controls-hide", "Media & links", "hide picture viewer controls title share download overlay buttons stay visible timeout seconds never"),
     setting("media-labels", "Media & links", "media labels descriptive image GIF video"),
     setting("landscape-video-gestures", "Video", "fullscreen gestures landscape swipe controls video player"),
     setting("landscape-brightness-gesture", "Video", "brightness gesture fullscreen landscape swipe screen light"),
@@ -259,6 +262,7 @@ internal val settingsSearchEntries: List<SettingsSearchEntry> = listOf(
 
 
     setting("feed-state", "Developer states", "feed preview loading offline error empty content state developer"),
+    setting("background-checks-now", "Developer states", "background checks inbox new posts notifications run now worker developer"),
 
     setting("swipe-actions-enabled", "Navigation", "swipe actions gestures posts comments horizontal enable disable"),
     setting("post-swipe-left", "Navigation", "post swipe left upvote downvote save hide none gesture"),

@@ -49,9 +49,9 @@ class Issue268YourReadingComposeTest {
     fun theOffPageTurnsCountingOn() {
         store.load()
         ReadingStats.installForTest(store)
-        composeRule.setContent { ReadingStatsPanel(SubshellState()) }
+        composeRule.setContent { UsageScreen(SubshellState(), onBack = {}) }
 
-        composeRule.onNodeWithText("Turn on").performClick()
+        composeRule.onNodeWithText("Count my usage").performClick()
         waitForText("Nothing counted yet")
 
         assertEquals(true, store.enabled.value)
@@ -72,12 +72,12 @@ class Issue268YourReadingComposeTest {
                     onLeave = { left += it },
                 ),
             ) {
-                ReadingStatsPanel(state)
+                UsageScreen(state, onBack = {})
             }
         }
         waitForText("r/pics")
 
-        composeRule.onNodeWithText("2 min · 2 visits · 3 posts").assertExists()
+        composeRule.onNodeWithText("2 visits · 3 posts").assertExists()
         composeRule.onNodeWithText("r/news").assertExists()
         composeRule.onNodeWithText("r/kotlin").assertExists()
         assertTrue(composeRule.onAllNodesWithText("Hide").fetchSemanticsNodes().size == 2)
@@ -100,7 +100,7 @@ class Issue268YourReadingComposeTest {
             CompositionLocalProvider(
                 LocalReadingStatsCommunities provides ReadingStatsCommunities(subscribedNames = listOf("news")),
             ) {
-                ReadingStatsPanel(SubshellState())
+                UsageScreen(SubshellState(), onBack = {})
             }
         }
 

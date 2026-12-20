@@ -137,7 +137,9 @@ internal fun ReadingStatsEffect(state: SubshellState) {
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsStateWithLifecycle()
     val recorder = remember(store) { processReadingStatsRecorder(store) }
     val target = state.readingTarget.takeIf {
-        enabled == true && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+        // USAGEKEEP01_THE_SETUP_IS_NOT_READING_V1: Home lies under the first setup, where counting can be
+        // turned on.
+        enabled == true && !state.commentActionOnboardingVisible && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
     }
     val account = state.activeAccountId
     SideEffect { recorder.update(account, target, SystemClock.elapsedRealtime()) }

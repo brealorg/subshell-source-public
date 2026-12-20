@@ -140,6 +140,84 @@ internal fun MediaDownloadPanel(
     }
 }
 
+/** A share that is being prepared: what it is, how far it is, and Cancel. */
+@Composable
+internal fun MediaSharePreparingPanel(
+    video: Boolean,
+    percent: Int?,
+    onCancel: (() -> Unit)?,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 28.dp, vertical = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Surface(
+            modifier = Modifier.size(72.dp),
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (video) Symbols.PlayArrowFilled else Symbols.Share,
+                    contentDescription = null,
+                    modifier = Modifier.size(32.dp),
+                )
+            }
+        }
+
+        Text(
+            if (video) stringResource(R.string.all_preparing_video) else stringResource(R.string.all_preparing_media),
+            modifier = Modifier.padding(top = 18.dp),
+            style = MaterialTheme.typography.titleLarge,
+        )
+
+        Text(
+            stringResource(R.string.all_getting_it_ready_to_share),
+            modifier = Modifier.padding(top = 6.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        val shareProgressModifier = Modifier
+            .fillMaxWidth(0.88f)
+            .padding(top = 20.dp)
+            .height(6.dp)
+            .clip(CircleShape)
+        if (percent != null) {
+            LinearProgressIndicator(
+                progress = { percent / 100f },
+                modifier = shareProgressModifier,
+            )
+            Text(
+                stringResource(R.string.media_progress_percent, percent),
+                modifier = Modifier.padding(top = 8.dp),
+                style = MaterialTheme.typography.labelLarge,
+            )
+        } else {
+            LinearProgressIndicator(modifier = shareProgressModifier)
+        }
+
+        Text(
+            if (video) stringResource(R.string.all_larger_videos_can_take_a_moment) else stringResource(R.string.all_large_files_can_take_a_moment),
+            modifier = Modifier.padding(top = 10.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (onCancel != null) {
+            androidx.compose.material3.TextButton(
+                onClick = onCancel,
+                modifier = Modifier.padding(top = 12.dp),
+            ) {
+                Text(stringResource(R.string.all_cancel))
+            }
+        }
+    }
+}
+
 internal const val MEDIA_ACTION_ERROR_SCOPE = "media-actions"
 
 /** Shows a media share/download failure in the viewport error tray. */

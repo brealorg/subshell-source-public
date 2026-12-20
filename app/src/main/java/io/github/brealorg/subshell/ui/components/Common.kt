@@ -399,6 +399,7 @@ private fun RefreshableContent(
                 .padding(top = indicatorTopPadding),
             maxDistance = CaptureSafeRefreshThreshold,
         )
+        ChristmasSnow(refreshing = effectiveRefreshing, topPadding = indicatorTopPadding)
     }
 }
 
@@ -506,7 +507,7 @@ private const val LIVE_FEED_PAGING_LOG_TAG = "subshell-feed"
 @Composable
 fun SubshellMark(modifier: Modifier = Modifier) {
     Image(
-        painter = painterResource(R.drawable.ic_subshell_in_app),
+        painter = painterResource(subshellMarkDrawable()),
         contentDescription = null,
         modifier = modifier,
     )

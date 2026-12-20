@@ -27,7 +27,10 @@ import androidx.compose.ui.unit.dp
 import io.github.brealorg.subshell.model.RemoteCommentMedia
 import io.github.brealorg.subshell.model.RemoteCommentMediaKind
 import io.github.brealorg.subshell.model.projectCommentContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -36,7 +39,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.testTag
+import io.github.brealorg.subshell.media.RemoteImageLoader
+import io.github.brealorg.subshell.media.formatVideoPlaybackTime
+import io.github.brealorg.subshell.media.redditVideoPosterUri
+import io.github.brealorg.subshell.model.uploadedRedditVideoMediaId
 import androidx.compose.ui.semantics.Role
 import io.github.brealorg.subshell.ui.symbols.Symbols
 
@@ -138,13 +150,17 @@ private fun RemoteCommentMediaPreview(
     onLongClick: (() -> Unit)? = null,
 ) {
     val policy = LocalCommentMediaPolicy.current
+    if (media.kind == RemoteCommentMediaKind.VIDEO) {
+        CommentVideoTile(media = media, onLongClick = onLongClick)
+        return
+    }
     val mediaActionsLabel = onLongClick?.let { stringResource(R.string.comp_media_actions) }
     // One picture at a time: a tap loads this one, and it stays loaded while the
     // comment is on screen or comes back to it.
     var loadRequested by rememberSaveable(media.uri) { mutableStateOf(false) }
     if (!policy.loadAutomatically && !loadRequested) {
         CommentMediaPlaceholder(
-            kind = media.kind,
+            gif = media.kind == RemoteCommentMediaKind.GIF,
             onLoad = { loadRequested = true },
             onLongClick = onLongClick,
         )
@@ -154,6 +170,7 @@ private fun RemoteCommentMediaPreview(
         .fillMaxWidth()
         .clip(MaterialTheme.shapes.medium)
     when (media.kind) {
+        RemoteCommentMediaKind.VIDEO -> Unit // Drawn above, whatever the setting says.
         RemoteCommentMediaKind.IMAGE -> RemoteImage(
             uri = media.uri,
             label = stringResource(R.string.comp_comment_image),
@@ -223,18 +240,102 @@ private fun RemoteCommentMediaPreview(
     }
 }
 
+internal const val COMMENT_VIDEO_TEST_TAG = "comment-video"
+internal const val COMMENT_VIDEO_POSTER_TEST_TAG = "comment-video-poster"
+
+/**
+ * COMMENTVIDEO01_A_VIDEO_IN_A_COMMENT_IS_A_VIDEO_V1: a video uploaded in a comment or a text post
+ * was the bare address of Reddit's player. It is its first frame with a play button and its
+ * length; a tap opens the full-screen player, as a tap on the address did. Nothing plays in the
+ * thread. Where pictures in comments may not load by themselves, the tile stands without the
+ * frame and a tap plays the video at once.
+ */
+@Composable
+@OptIn(ExperimentalFoundationApi::class)
+internal fun CommentVideoTile(
+    media: RemoteCommentMedia,
+    modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
+) {
+    val uriHandler = LocalUriHandler.current
+    val posterUri = remember(media.uri) { uploadedRedditVideoMediaId(media.uri)?.let(::redditVideoPosterUri) }
+    var durationMs by remember(posterUri) { mutableStateOf(posterUri?.let(RemoteImageLoader::videoDurationMs)) }
+    val label = stringResource(R.string.comp_comment_video)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .combinedClickable(
+                role = Role.Button,
+                onClickLabel = stringResource(R.string.comp_play_video),
+                onLongClickLabel = onLongClick?.let { stringResource(R.string.comp_media_actions) },
+                onLongClick = onLongClick,
+                onClick = { uriHandler.openUri(media.uri) },
+            )
+            .semantics { contentDescription = label }
+            .testTag(COMMENT_VIDEO_TEST_TAG),
+    ) {
+        if (posterUri != null && LocalCommentMediaPolicy.current.loadAutomatically) {
+            RemoteImage(
+                uri = posterUri,
+                label = "",
+                modifier = Modifier.clearAndSetSemantics { testTag = COMMENT_VIDEO_POSTER_TEST_TAG },
+                contentScale = ContentScale.Fit,
+                adaptToSourceAspectRatio = true,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                showFittedBackdrop = true,
+                onSourceAspectRatioChanged = { durationMs = RemoteImageLoader.videoDurationMs(posterUri) },
+                // No frame to show: the tile still plays the video.
+                failureContent = { VideoPlayBadge(Modifier.align(Alignment.Center)) },
+                overlay = { VideoPlayBadge(Modifier.align(Alignment.Center)) },
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                contentAlignment = Alignment.Center,
+            ) { VideoPlayBadge() }
+        }
+        durationMs?.let { duration ->
+            Surface(
+                modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.68f),
+                contentColor = Color.White,
+            ) {
+                Text(
+                    text = formatVideoPlaybackTime(duration),
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun VideoPlayBadge(modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier.size(56.dp),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.68f),
+        contentColor = Color.White,
+    ) {
+        Icon(Symbols.PlayArrowFilled, contentDescription = null, modifier = Modifier.padding(12.dp))
+    }
+}
+
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
 private fun CommentMediaPlaceholder(
-    kind: RemoteCommentMediaKind,
+    gif: Boolean,
     onLoad: () -> Unit,
     onLongClick: (() -> Unit)?,
 ) {
     val text = stringResource(
-        when (kind) {
-            RemoteCommentMediaKind.IMAGE -> R.string.comp_comment_picture_tap_to_load
-            RemoteCommentMediaKind.GIF -> R.string.comp_comment_gif_tap_to_load
-        },
+        if (gif) R.string.comp_comment_gif_tap_to_load else R.string.comp_comment_picture_tap_to_load,
     )
     Surface(
         modifier = Modifier
@@ -258,10 +359,7 @@ private fun CommentMediaPlaceholder(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = when (kind) {
-                    RemoteCommentMediaKind.IMAGE -> Symbols.Image
-                    RemoteCommentMediaKind.GIF -> Symbols.GifBox
-                },
+                imageVector = if (gif) Symbols.GifBox else Symbols.Image,
                 contentDescription = null,
             )
             Text(text = text, style = MaterialTheme.typography.bodyMedium)

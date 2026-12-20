@@ -61,7 +61,7 @@ class SecHarden10FilePlacesTest {
         older.load()
         older.setEnabled(true)
         older.record("reddit:a", "subshell", opens = 1, seconds = 30)
-        val plain = File(directory, "days-v1.log").readText()
+        val plain = File(directory, "days-2024-10.log").readText()
 
         val store = ReadingStatsStore(directory, today = { day }, sealOf = { realSeal() })
         store.load()
@@ -70,7 +70,7 @@ class SecHarden10FilePlacesTest {
         store.record("reddit:a", "subshell", opens = 1, seconds = 30)
         assertTrue(File(directory, "days-sealed-v1.marker").isFile)
 
-        File(directory, "days-v1.log").writeText(plain.replace("subshell", "planted"))
+        File(directory, "days-2024-10.log").writeText(plain.replace("subshell", "planted"))
         val again = ReadingStatsStore(directory, today = { day }, sealOf = { realSeal() })
         again.load()
         assertTrue(again.summary("reddit:a").communities.isEmpty())

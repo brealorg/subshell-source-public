@@ -6,9 +6,7 @@ import android.content.Context
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -219,7 +217,9 @@ class Refine02GroupBComposeTest {
         )
         val state = SubshellState()
         shown { MediaViewerScreen(post = gallery, state = state, onBack = {}) }
-        assertEquals(1, composeRule.onAllNodesWithContentDescription("Download all 3").fetchSemanticsNodes().size)
-        composeRule.onAllNodesWithContentDescription("Download all 3").onFirst()
+        // VIEWER01: one Download button; the gallery's menu offers this picture or all.
+        composeRule.onNodeWithText("Download").performClick()
+        assertEquals(1, composeRule.onAllNodesWithText("Download this picture").fetchSemanticsNodes().size)
+        assertEquals(1, composeRule.onAllNodesWithText("Download all 3").fetchSemanticsNodes().size)
     }
 }

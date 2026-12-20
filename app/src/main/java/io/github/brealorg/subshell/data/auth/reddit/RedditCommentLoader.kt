@@ -187,6 +187,7 @@ internal class RedditCommentLoader(
                         fromCache = false,
                         suggestedSort = result.value.suggestedSort,
                         authorFullnames = result.value.authorFullnames,
+                        postCommentCount = result.value.postCommentCount,
                     )
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -372,6 +373,7 @@ internal class RedditCommentLoader(
         // CORRECT03_FULL_REFRESH_KEEPS_AUTHOR_FULLNAMES_V1 (OCB-493): the avatars
         // of authors seen only in the full discussion (and the repair load).
         var repairAuthorFullnames = emptyMap<String, String>()
+        var targetGone = false
         var mergedComments = if (canonicalTargetPresent) {
             canonical.comments
         } else {
@@ -401,6 +403,17 @@ internal class RedditCommentLoader(
                         comments = focused.comments,
                         focusedCommentId = targetId,
                     )
+                    // COMMENTGONE01_A_DELETED_TARGET_IS_NOT_A_BROKEN_ANSWER_V1 (phone round
+                    // 2026-12-18): Reddit answered the comment's own read well and without it, so
+                    // it is gone (the reader deleted it, or it was removed). The whole thread is
+                    // the canonical state; a broken answer still fails as before.
+                    if (networkFocusedContext.isEmpty()) {
+                        targetGone = true
+                        android.util.Log.d(
+                            "SubshellCommentNav",
+                            "phase=canonical_target_gone post=$postId target=$targetId",
+                        )
+                    }
                     mergedComments = mergeFocusedCommentContext(
                         current = canonical.comments,
                         focused = networkFocusedContext,
@@ -424,7 +437,7 @@ internal class RedditCommentLoader(
             comments = mergedComments,
             focusedCommentId = targetId,
         ).isNotEmpty()
-        if (!mergedTargetPresent) {
+        if (!mergedTargetPresent && !targetGone) {
             android.util.Log.e(
                 "SubshellCommentNav",
                 "phase=canonical_target_repair_failed post=$postId target=$targetId " +
@@ -459,6 +472,7 @@ internal class RedditCommentLoader(
             fromCache = false,
             suggestedSort = canonical.suggestedSort,
             authorFullnames = repairAuthorFullnames + canonical.authorFullnames,
+            postCommentCount = canonical.postCommentCount,
         )
     }
 
@@ -512,6 +526,7 @@ internal class RedditCommentLoader(
                 fromCache = false,
                 suggestedSort = result.value.suggestedSort,
                 authorFullnames = result.value.authorFullnames,
+                postCommentCount = result.value.postCommentCount,
             )
             is NetworkResult.HttpFailure -> AuthenticatedRedditCommentResult.Failed(
                 kind = AuthenticatedRedditCommentFailureKind.HTTP,

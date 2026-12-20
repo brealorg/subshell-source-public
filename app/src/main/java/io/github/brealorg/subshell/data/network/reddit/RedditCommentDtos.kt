@@ -54,6 +54,8 @@ internal data class RedditCommentDataDto(
     val distinguished: String? = null,
     @SerialName("is_submitter") val isSubmitter: Boolean = false,
     @SerialName("total_awards_received") val totalAwardsReceived: Int = 0,
+    // THREADCOUNT01_THE_OPEN_THREAD_SHOWS_REDDITS_COMMENT_COUNT_V1: on the post (t3) of a thread read.
+    @SerialName("num_comments") val numComments: Long? = null,
     @SerialName("parent_id") val parentId: String? = null,
     // FOLLOWTHREAD02: a community's comment stream names the post of each comment.
     @SerialName("link_id") val linkId: String? = null,
@@ -79,6 +81,18 @@ internal data class RedditCommentDataDto(
     val removed: Boolean = false,
     @SerialName("banned_by") val bannedBy: JsonElement? = null,
 )
+
+// THREADCOUNT01_THE_OPEN_THREAD_SHOWS_REDDITS_COMMENT_COUNT_V1 (phone round 2026-12-18): the post's comment count in the same read as
+// its comments, so the open thread does not keep the count it was opened with.
+internal fun List<RedditCommentListingDto>.threadPostCommentCount(): Int? =
+    firstOrNull()
+        ?.data
+        ?.children
+        ?.firstOrNull { thing -> thing.kind == "t3" }
+        ?.data
+        ?.numComments
+        ?.coerceIn(0L, Int.MAX_VALUE.toLong())
+        ?.toInt()
 
 internal fun List<RedditCommentListingDto>.suggestedCommentSort(): RedditCommentSort? =
     firstOrNull()

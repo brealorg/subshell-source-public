@@ -89,7 +89,7 @@ class SettingsMap01ComposeTest {
     @Test
     fun privacyAndSecurityHoldsTheAppLockAndTheHiddenCommunities() {
         render(SettingsDestination.PRIVACY)
-        assertOnPage("App lock", "Lock subshell", "Require device unlock to view hidden communities", "Your reading")
+        assertOnPage("App lock", "Lock subshell", "Require device unlock to view hidden communities")
     }
 
     @Test

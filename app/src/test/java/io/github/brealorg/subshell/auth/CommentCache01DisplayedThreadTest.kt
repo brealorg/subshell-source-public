@@ -95,7 +95,7 @@ class CommentCache01DisplayedThreadTest {
             commentLoader = loader,
             accountDirectory = directory,
             clientMode = null,
-            onThreadUpdated = { _, comments -> shown = comments },
+            onThreadUpdated = { _, comments, _, _ -> shown = comments },
             displayedThread = { displayed },
         )
 

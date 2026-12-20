@@ -25,6 +25,7 @@ import io.github.brealorg.subshell.ui.DrawerCommunitiesMode
 import io.github.brealorg.subshell.ui.FeedPreviewState
 import io.github.brealorg.subshell.ui.InteractionSide
 import io.github.brealorg.subshell.ui.FullscreenCaptionMode
+import io.github.brealorg.subshell.ui.ViewerControlsHide
 import io.github.brealorg.subshell.ui.MediaCaptionMode
 import io.github.brealorg.subshell.ui.NavigationLabelMode
 import io.github.brealorg.subshell.ui.SensitiveMediaPreviewMode
@@ -88,6 +89,7 @@ class SettingsBackupContractTest {
         mediaLabelsVisible = true,
         mediaCaptionMode = MediaCaptionMode.BELOW_MEDIA,
         fullscreenCaptionMode = FullscreenCaptionMode.ALWAYS_VISIBLE,
+        viewerControlsHide = ViewerControlsHide.NEVER,
         subredditLabelStyle = SubredditLabelStyle.CLASSIC,
         openKeyboardOnSearch = false,
         videoAutoplay = VideoAutoplay.WIFI_ONLY,
@@ -281,6 +283,7 @@ class SettingsBackupContractTest {
             setOf(
                 SubshellSettings.MEDIA_CAPTION_MODE,
                 SubshellSettings.FULLSCREEN_CAPTION_MODE,
+                SubshellSettings.VIEWER_CONTROLS_HIDE,
             )
         val restored = SubshellSettings.fromStorageMap(legacy)
 
@@ -289,6 +292,7 @@ class SettingsBackupContractTest {
             FullscreenCaptionMode.WITH_CONTROLS,
             restored.fullscreenCaptionMode,
         )
+        assertEquals(ViewerControlsHide.AFTER_2_5_SECONDS, restored.viewerControlsHide)
     }
 
     @Test

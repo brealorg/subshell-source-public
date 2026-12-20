@@ -97,7 +97,7 @@ class Write01a3bCommentAuthSubmitInstrumentedTest {
                 commentLoader = loader,
                 accountDirectory = directory,
                 clientMode = OAuthClientMode.REDREADER_COMPATIBILITY,
-                onThreadUpdated = { _, comments -> visibleThread = comments },
+                onThreadUpdated = { _, comments, _, _ -> visibleThread = comments },
             )
             val request = CommentWriteRequest(
                 accountStableId = accountId,

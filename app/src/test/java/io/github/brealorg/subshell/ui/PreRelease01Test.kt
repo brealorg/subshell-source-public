@@ -27,7 +27,7 @@ import io.github.brealorg.subshell.share.sharedMediaDirectory
 import io.github.brealorg.subshell.ui.app.settingsRootAreaOf
 import io.github.brealorg.subshell.ui.screens.ContentFilterEntryChips
 import io.github.brealorg.subshell.ui.screens.ContentFilterEntryView
-import io.github.brealorg.subshell.ui.screens.ReadingStatsPanel
+import io.github.brealorg.subshell.ui.screens.UsageScreen
 import io.github.brealorg.subshell.ui.screens.SettingsDestination
 import io.github.brealorg.subshell.ui.screens.SettingsScreen
 import io.github.brealorg.subshell.ui.screens.conversationDayLabel
@@ -122,10 +122,10 @@ class PreRelease01Test {
         val later = ReadingStatsStore(directory, today = { 20_030L }, sealOf = { CipherCachePayloadSeal(SoftwareAesCipher(2)) })
         later.load()
         ReadingStats.installForTest(later)
-        composeRule.setContent { SubshellTheme { ReadingStatsPanel(state) } }
+        composeRule.setContent { SubshellTheme { UsageScreen(state, onBack = {}) } }
         composeRule.waitUntil(5_000) { shown(text(R.string.reading_counts_could_not_be_read)) == 1 }
         assertEquals(1, shown(text(R.string.scr_clear)))
-        assertEquals(1, shown(text(R.string.scr_turn_off)))
+        assertEquals(1, shown(text(R.string.reading_count_switch)))
     }
 
     // PRERELEASE01_ONLY_THE_CROSS_REMOVES_A_FILTER_V1

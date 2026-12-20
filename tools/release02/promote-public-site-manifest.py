@@ -348,10 +348,17 @@ def rewrite_public_copy(text: str, previous: str, current: str) -> str:
         fail("PUBLIC_COPY_PREVIOUS_EQUALS_CURRENT")
     if version_present(text, current):
         fail("PUBLIC_COPY_CURRENT_VERSION_ALREADY_PRESENT_AT_BASE")
-    count = text.count(previous)
+    # RELEASETOOL02H_NEW_IN_KEEPS_ITS_VERSION_V1: "(new in X" in the copy says when a feature
+    # came. Rewriting it moved the account filter from 1.0.12 to 1.0.15, one release at a time.
+    # "What's new in X" has no parenthesis and still follows the release.
+    rewritten, count = re.subn(
+        r"(?<!\(new in )" + re.escape(previous),
+        lambda _: current,
+        text,
+    )
     if count <= 0:
         fail("PUBLIC_COPY_PREVIOUS_VERSION_MISSING")
-    return text.replace(previous, current)
+    return rewritten
 
 
 def render_update_manifest(
