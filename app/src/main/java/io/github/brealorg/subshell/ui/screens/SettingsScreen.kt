@@ -1036,6 +1036,39 @@ internal fun SettingsScreen(
             },
             onDismiss = { choiceDialogKey = null },
         )
+        "viewer-swipe-close" -> SettingsSingleChoiceDialog(
+            title = stringResource(R.string.set_viewer_swipe_close),
+            options = io.github.brealorg.subshell.ui.ViewerSwipeClose.entries,
+            selected = state.viewerSwipeClose,
+            label = { stringResource(it.labelRes) },
+            onSelect = { choice ->
+                state.updateViewerSwipeClose(choice)
+                choiceDialogKey = null
+            },
+            onDismiss = { choiceDialogKey = null },
+        )
+        "viewer-close-animation" -> SettingsSingleChoiceDialog(
+            title = stringResource(R.string.set_viewer_close_animation),
+            options = io.github.brealorg.subshell.ui.ViewerCloseAnimation.entries,
+            selected = state.viewerCloseAnimation,
+            label = { stringResource(it.labelRes) },
+            onSelect = { choice ->
+                state.updateViewerCloseAnimation(choice)
+                choiceDialogKey = null
+            },
+            onDismiss = { choiceDialogKey = null },
+        )
+        "viewer-motion-speed" -> SettingsSingleChoiceDialog(
+            title = stringResource(R.string.set_viewer_motion_speed),
+            options = io.github.brealorg.subshell.ui.ViewerMotionSpeed.entries,
+            selected = state.viewerMotionSpeed,
+            label = { stringResource(it.labelRes) },
+            onSelect = { choice ->
+                state.updateViewerMotionSpeed(choice)
+                choiceDialogKey = null
+            },
+            onDismiss = { choiceDialogKey = null },
+        )
         "comment-hierarchy-style" -> SettingsSingleChoiceDialog(
             title = stringResource(R.string.set_comment_hierarchy),
             options = CommentHierarchyStyle.entries,
@@ -1730,6 +1763,15 @@ internal fun SettingsScreen(
                                 RedditDataExportScheduler.enqueue(exportContext, activeProductAccount.stableId)
                                 settingsNoticeHost.noticeInfo(REDDIT_EXPORT_NOTICE_TITLE, REDDIT_EXPORT_NOTICE_MESSAGE)
                             },
+                            onStop = { RedditDataExportScheduler.cancel(exportContext, activeProductAccount.stableId) },
+                            onOpenDownloads = {
+                                bestEffort {
+                                    exportContext.startActivity(
+                                        android.content.Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)
+                                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                                    )
+                                }
+                            },
                         )
                     }
                 }
@@ -2188,6 +2230,27 @@ internal fun SettingsScreen(
                             enabled = !wallpaperColours,
                         )
                     }
+                    // CHRISTMAS02_SNOW_HAS_A_SWITCH_V1 (owner 2026-12-22)
+                    item("christmas-snow") {
+                        ToggleRow(
+                            icon = Symbols.Refresh,
+                            title = stringResource(R.string.set_christmas_snow),
+                            description = stringResource(R.string.set_christmas_snow_description),
+                            checked = state.christmasSnow,
+                            onCheckedChange = state::updateChristmasSnow,
+                        )
+                    }
+                }
+                if (!(destination == SettingsDestination.APPEARANCE && query.isBlank()) &&
+                    searchResult.isItemVisible("christmas-snow")
+                ) item("christmas-snow") {
+                    ToggleRow(
+                        icon = Symbols.Refresh,
+                        title = stringResource(R.string.set_christmas_snow),
+                        description = stringResource(R.string.set_christmas_snow_description),
+                        checked = state.christmasSnow,
+                        onCheckedChange = state::updateChristmasSnow,
+                    )
                 }
                 // ISSUE317_APPEARANCE_IS_REGROUPED_V1 (#317): after the theme block, Size & text and
                 // Voting; the Colours & fonts section is gone. Theme & colours is no page of its own
@@ -2768,7 +2831,6 @@ internal fun SettingsScreen(
                 if (
                     searchResult.isItemVisible("media-captions") ||
                     searchResult.isItemVisible("fullscreen-captions") ||
-                    searchResult.isItemVisible("viewer-controls-hide") ||
                     searchResult.isItemVisible("media-labels")
                 ) {
                     item("media-captions-title") { SettingsSection(stringResource(R.string.all_gallery_captions_labels)) }
@@ -2791,6 +2853,25 @@ internal fun SettingsScreen(
                         onClick = { choiceDialogKey = "fullscreen-captions" },
                     )
                 }
+                if (searchResult.isItemVisible("media-labels")) item("media-labels") {
+                    ToggleRow(
+                        icon = Symbols.Image,
+                        title = stringResource(R.string.set_media_labels),
+                        description = stringResource(R.string.set_show_short_labels_over_images_gifs_and),
+                        checked = state.mediaLabelsVisible,
+                        onCheckedChange = state::updateMediaLabelsVisible,
+                    )
+                }
+                // SWIPECLOSE02_THE_VIEWER_HAS_ITS_OWN_HEADING_V1 (review 2026-12-22): the viewer's rows were
+                // under the captions heading.
+                if (
+                    searchResult.isItemVisible("viewer-controls-hide") ||
+                    searchResult.isItemVisible("viewer-swipe-close") ||
+                    searchResult.isItemVisible("viewer-close-animation") ||
+                    searchResult.isItemVisible("viewer-motion-speed")
+                ) {
+                    item("media-viewer-title") { SettingsSection(stringResource(R.string.all_full_screen_viewer)) }
+                }
                 if (searchResult.isItemVisible("viewer-controls-hide")) item("viewer-controls-hide") {
                     ValueSettingRow(
                         icon = Symbols.Schedule,
@@ -2800,13 +2881,32 @@ internal fun SettingsScreen(
                         onClick = { choiceDialogKey = "viewer-controls-hide" },
                     )
                 }
-                if (searchResult.isItemVisible("media-labels")) item("media-labels") {
-                    ToggleRow(
-                        icon = Symbols.Image,
-                        title = stringResource(R.string.set_media_labels),
-                        description = stringResource(R.string.set_show_short_labels_over_images_gifs_and),
-                        checked = state.mediaLabelsVisible,
-                        onCheckedChange = state::updateMediaLabelsVisible,
+                // SWIPECLOSE02_THE_VIEWER_MOTION_IS_THE_READERS_CHOICE_V1
+                if (searchResult.isItemVisible("viewer-swipe-close")) item("viewer-swipe-close") {
+                    ValueSettingRow(
+                        icon = Symbols.Swipe,
+                        title = stringResource(R.string.set_viewer_swipe_close),
+                        description = stringResource(R.string.set_viewer_swipe_close_description),
+                        value = stringResource(state.viewerSwipeClose.labelRes),
+                        onClick = { choiceDialogKey = "viewer-swipe-close" },
+                    )
+                }
+                if (searchResult.isItemVisible("viewer-close-animation")) item("viewer-close-animation") {
+                    ValueSettingRow(
+                        icon = Symbols.FullscreenExit,
+                        title = stringResource(R.string.set_viewer_close_animation),
+                        description = stringResource(R.string.set_viewer_close_animation_description),
+                        value = stringResource(state.viewerCloseAnimation.labelRes),
+                        onClick = { choiceDialogKey = "viewer-close-animation" },
+                    )
+                }
+                if (searchResult.isItemVisible("viewer-motion-speed")) item("viewer-motion-speed") {
+                    ValueSettingRow(
+                        icon = Symbols.Speed,
+                        title = stringResource(R.string.set_viewer_motion_speed),
+                        description = stringResource(R.string.set_viewer_motion_speed_description),
+                        value = stringResource(state.viewerMotionSpeed.labelRes),
+                        onClick = { choiceDialogKey = "viewer-motion-speed" },
                     )
                 }
 
@@ -4090,11 +4190,52 @@ private fun DestructiveNavigationRow(
 internal val REDDIT_EXPORT_NOTICE_TITLE: UiText = UiText.Resource(R.string.export_notification_running)
 internal val REDDIT_EXPORT_NOTICE_MESSAGE: UiText = UiText.Resource(R.string.export_notice_message)
 
+// REFINE05_THE_EXPORT_ROW_STOPS_OR_OPENS_THE_FILE_V1: a tap while it waits or runs asks whether to
+// stop it (there was no way to); a tap on a saved export offers Downloads, as its notification
+// opens, or a new export (it started one at once).
 @Composable
 internal fun RedditDataExportRow(
     status: RedditDataExportStatus?,
     onExport: () -> Unit,
+    onStop: () -> Unit = {},
+    onOpenDownloads: () -> Unit = {},
 ) {
+    var stopDialog by remember { mutableStateOf(false) }
+    var savedDialog by remember { mutableStateOf(false) }
+    val busy = status == RedditDataExportStatus.Waiting || status is RedditDataExportStatus.Running
+    // REFINE05_AN_EXPORT_DIALOG_CLOSES_WITH_ITS_STATE_V1 (review 2026-12-21): a dialog the status
+    // took away is closed, not hidden; its flag left up opened it unasked at the next run.
+    val saved = status is RedditDataExportStatus.Saved
+    LaunchedEffect(busy, saved) {
+        if (!busy) stopDialog = false
+        if (!saved) savedDialog = false
+    }
+    if (stopDialog && busy) {
+        AlertDialog(
+            onDismissRequest = { stopDialog = false },
+            title = { Text(stringResource(R.string.export_stop_title)) },
+            text = { Text(stringResource(R.string.export_stop_text)) },
+            confirmButton = {
+                TextButton(onClick = { stopDialog = false; onStop() }) { Text(stringResource(R.string.export_stop_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { stopDialog = false }) { Text(stringResource(R.string.export_keep_going)) }
+            },
+        )
+    }
+    if (savedDialog && status is RedditDataExportStatus.Saved) {
+        AlertDialog(
+            onDismissRequest = { savedDialog = false },
+            title = { Text(stringResource(R.string.export_notification_saved)) },
+            text = { Text(exportSavedText(status.location, status.items, status.incompleteLists).asString()) },
+            confirmButton = {
+                TextButton(onClick = { savedDialog = false; onOpenDownloads() }) { Text(stringResource(R.string.export_open_downloads)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { savedDialog = false; onExport() }) { Text(stringResource(R.string.export_again)) }
+            },
+        )
+    }
     NavigationRow(
         icon = Symbols.Download,
         title = stringResource(R.string.set_export_your_reddit_data),
@@ -4106,7 +4247,11 @@ internal fun RedditDataExportRow(
             is RedditDataExportStatus.Failed -> stringResource(status.reason.textRes)
         },
         onClick = {
-            if (status != RedditDataExportStatus.Waiting && status !is RedditDataExportStatus.Running) onExport()
+            when {
+                busy -> stopDialog = true
+                status is RedditDataExportStatus.Saved -> savedDialog = true
+                else -> onExport()
+            }
         },
     )
 }

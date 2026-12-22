@@ -86,11 +86,26 @@ internal fun sharePostLink(context: Context, post: Post, notices: ViewportErrorH
     }
 }
 
-internal fun shareCommentLink(context: Context, post: Post, commentId: String, notices: ViewportErrorHostState?) {
+internal fun shareCommentLink(context: Context, post: Post, commentId: String, notices: ViewportErrorHostState?) =
+    shareCommentLink(context, post.title, canonicalRedditCommentUrl(post, commentId), notices)
+
+/**
+ * REFINE05_A_PROFILE_OR_SAVED_COMMENT_IS_SHARED_COPIED_AND_SWIPED_V1: a profile or saved comment
+ * knows its post's id, not the post; Reddit opens /comments/POST/_/COMMENT/ as the comment.
+ */
+internal fun canonicalRedditCommentUrl(postId: String, commentId: String): String? {
+    val post = postId.trim().lowercase().removePrefix("t3_").takeIf { it.isNotEmpty() && it.all(Char::isLetterOrDigit) }
+        ?: return null
+    val comment = commentId.trim().lowercase().removePrefix("t1_").takeIf { it.isNotEmpty() && it.all(Char::isLetterOrDigit) }
+        ?: return null
+    return redditWebUrl("/comments/$post/_/$comment/")
+}
+
+internal fun shareCommentLink(context: Context, subject: String?, url: String, notices: ViewportErrorHostState?) {
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
-        putExtra(Intent.EXTRA_SUBJECT, post.title)
-        putExtra(Intent.EXTRA_TEXT, canonicalRedditCommentUrl(post, commentId))
+        subject?.let { putExtra(Intent.EXTRA_SUBJECT, it) }
+        putExtra(Intent.EXTRA_TEXT, url)
     }
     runCatching {
         context.startActivity(Intent.createChooser(send, context.getString(R.string.sysact_share_comment)))

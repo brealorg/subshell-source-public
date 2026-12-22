@@ -112,11 +112,26 @@ internal object SubshellWidgetData {
                 widgetReadOrNull { processRuntimeCacheStore(context).liveInboxSnapshot(id) }
             }
         }
+        val lifecycle = account?.let { id ->
+            withContext(Dispatchers.IO) {
+                widgetReadOrNull {
+                    val preferences = SealedKeysPreferences.of(context)
+                    preferences.getStringSet(
+                        io.github.brealorg.subshell.ui.inboxActivityDismissedPreferenceKey(id),
+                        emptySet(),
+                    ).orEmpty().toSet() to
+                        preferences.getLong(io.github.brealorg.subshell.ui.inboxActivityClearBoundaryPreferenceKey(id), 0L)
+                }
+            }
+        }
         return inboxWidgetContent(
             accountStableId = account,
             items = snapshot?.items,
             locallySeenIds = snapshot?.locallySeenIds.orEmpty(),
             hidesContent = false,
+            updatedEpochMs = snapshot?.lastSuccessfulRefreshEpochMs,
+            dismissedActivityIds = lifecycle?.first.orEmpty(),
+            activityClearBoundaryEpochSeconds = lifecycle?.second ?: 0L,
         )
     }
 

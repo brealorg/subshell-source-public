@@ -89,6 +89,7 @@ internal fun AppSheetsHost(
     if (mutedCommunitiesSheetVisible) {
         MutedCommunitiesSheet(
             mutes = state.activeCommunityMuteEntries(),
+            directVisitsShowPosts = state.mutedCommunityDirectViewMode == io.github.brealorg.subshell.ui.MutedCommunityDirectViewMode.SHOW_POSTS,
             nowEpochMillis = state.communityMuteClockEpochMillis,
             communityLabel = state::subredditLabel,
             onDismiss = { mutedCommunitiesSheetVisible = false },
@@ -106,6 +107,7 @@ internal fun AppSheetsHost(
         val currentMute = state.communityMuteFor(communityName)
         CommunityMuteSheet(
             communityLabel = state.subredditLabel(communityName),
+            directVisitsShowPosts = state.mutedCommunityDirectViewMode == io.github.brealorg.subshell.ui.MutedCommunityDirectViewMode.SHOW_POSTS,
             nowEpochMillis = System.currentTimeMillis(),
             onDismiss = { communityMuteEditorName = null },
             onMute = { expiresAtEpochMillis ->

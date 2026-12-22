@@ -8859,4 +8859,148 @@
     <string name="reading_setup_switch">How often you open a community and for how long, nothing about what you read</string>
     <!-- Used in: FirstRunSetup -->
     <string name="reading_setup_text">Which communities you read, and for how long. Counted only on this device, never sent anywhere and not in backups.</string>
+    <!-- REFINE05 E1: Diagnostics page -->
+    <string name="diag_ui_report_failed_problem">Couldn\'t create problem report</string>
+    <string name="diag_ui_report_failed">Couldn\'t create diagnostic report</string>
+    <string name="diag_ui_access_sign_in">Couldn\'t check. Sign in to Reddit, then try again</string>
+    <string name="diag_ui_access_failed">Couldn\'t check Reddit access. Try again</string>
+    <string name="diag_ui_clear_title">Clear diagnostic history?</string>
+    <string name="diag_ui_clear_text">This deletes the local diagnostic event history and crash records. It does not change your Reddit data or app settings.</string>
+    <string name="diag_ui_cleared">Diagnostic history cleared</string>
+    <string name="diag_ui_filter_subsystem">Filter by subsystem</string>
+    <string name="diag_ui_all_subsystems">All subsystems</string>
+    <string name="diag_ui_github_copied">Report copied. Paste it into Diagnostic report on GitHub</string>
+    <string name="diag_ui_github_not_copied">GitHub issue opened. Copy the report here to add it</string>
+    <string name="diag_ui_no_browser">No browser is available to open the GitHub issue</string>
+    <string name="diag_ui_email_ready">Diagnostic report ready to email</string>
+    <string name="diag_ui_no_email">No email app is available to send the report</string>
+    <string name="diag_ui_copied">Diagnostics copied</string>
+    <string name="diag_ui_clipboard_unavailable">Clipboard unavailable</string>
+    <string name="diag_ui_share_ready">Diagnostic report ready to share</string>
+    <string name="diag_ui_no_share">No app is available to share the report</string>
+    <string name="diag_ui_title">Diagnostics</string>
+    <string name="diag_ui_more_options">More options</string>
+    <string name="diag_ui_clear_menu">Clear diagnostic history</string>
+    <string name="diag_ui_creating">Creating report…</string>
+    <string name="diag_ui_create">Create diagnostic report</string>
+    <string name="diag_ui_incident_title">Something went wrong?</string>
+    <string name="diag_ui_incident_text">Mark this moment and open a diagnostic report preview. No screenshot, typed description or Reddit content is captured.</string>
+    <string name="diag_ui_report_problem">Report a problem</string>
+    <string name="diag_ui_event_history">Event history</string>
+    <string name="diag_ui_newest_first">Newest events first</string>
+    <string name="diag_ui_filtered_history">Filtered event history</string>
+    <string name="diag_ui_active">Diagnostics active</string>
+    <string name="diag_ui_always_on">Always on · stored locally</string>
+    <string name="diag_ui_access_title">Reddit access</string>
+    <string name="diag_ui_access_text">Asks Reddit once for each kind of thing subshell reads, with your account, and shows which ones Reddit answers. Nothing on Reddit changes. The result goes into the diagnostic report.</string>
+    <string name="diag_ui_access_checked">Checked %1$s: %2$d of %3$d work</string>
+    <string name="diag_ui_checking">Checking Reddit access…</string>
+    <string name="diag_ui_check">Check Reddit access</string>
+    <string name="diag_ui_check_again">Check again</string>
+    <string name="diag_ui_ep_me">Your account</string>
+    <string name="diag_ui_ep_prefs">Account preferences</string>
+    <string name="diag_ui_ep_subscriptions">Joined communities</string>
+    <string name="diag_ui_ep_best">Home feed</string>
+    <string name="diag_ui_ep_popular">Popular</string>
+    <string name="diag_ui_ep_community_about">Community page</string>
+    <string name="diag_ui_ep_thread">Post with comments</string>
+    <string name="diag_ui_ep_api_info">Post lookup</string>
+    <string name="diag_ui_ep_by_id">Post by ID</string>
+    <string name="diag_ui_ep_morechildren">More replies</string>
+    <string name="diag_ui_ep_duplicates">Other discussions</string>
+    <string name="diag_ui_ep_user_about">Your profile</string>
+    <string name="diag_ui_ep_user_comments">Your comments</string>
+    <string name="diag_ui_ep_inbox">Inbox</string>
+    <string name="diag_ui_ep_search_posts">Search posts</string>
+    <string name="diag_ui_ep_search_communities">Search communities</string>
+    <string name="diag_ui_ep_multis">Custom feeds</string>
+    <string name="diag_ui_st_works">Works</string>
+    <string name="diag_ui_st_not_checked">Not checked</string>
+    <string name="diag_ui_st_unreadable">Unreadable answer</string>
+    <string name="diag_ui_st_no_connection">No connection</string>
+    <string name="diag_ui_st_blocked">Blocked by Reddit (%1$d)</string>
+    <string name="diag_ui_st_too_many">Too many requests (429)</string>
+    <string name="diag_ui_st_refused">Refused (%1$d)</string>
+    <string name="diag_ui_private_design">Private by design</string>
+    <string name="diag_ui_cannot_open">%1$d private values cannot be opened</string>
+    <string name="diag_ui_no_content">No Reddit content or credentials are collected</string>
+    <string name="diag_ui_no_matching">No matching events</string>
+    <string name="diag_ui_no_events">No diagnostic events yet</string>
+    <string name="diag_ui_change_filters">Change the filters to see more of the stored history.</string>
+    <string name="diag_ui_will_add">subshell will add structured events here as the app runs.</string>
+    <string name="diag_ui_report_title">Diagnostic report</string>
+    <string name="diag_ui_preview_note">Preview · the shared report holds the last 14 days of events</string>
+    <string name="diag_ui_open_github">Open prefilled GitHub issue</string>
+    <string name="diag_ui_send_email">Send report by email</string>
+    <string name="diag_ui_copy">Copy diagnostics</string>
+    <string name="diag_ui_share_other">Share another way</string>
+    <string name="diag_ui_share">Share report</string>
+    <!-- REFINE05 E4: launcher shortcut -->
+    <string name="shortcut_hidden_community_disabled">This community is hidden in subshell</string>
+    <!-- REFINE05 E1: Diagnostics page, second pass -->
+    <string name="diag_ui_severity">Severity</string>
+    <string name="diag_ui_all_levels">All</string>
+    <string name="diag_ui_metric_events">Events</string>
+    <string name="diag_ui_metric_stored">Stored</string>
+    <string name="diag_ui_metric_on">On</string>
+    <string name="diag_ui_metric_auto_prune">Auto-prune</string>
+    <string name="diag_ui_pruned">%1$d old events pruned</string>
+    <string name="diag_ui_invalid">%1$d invalid records ignored</string>
+    <string name="diag_ui_hide">Hide</string>
+    <string name="diag_ui_details">Details</string>
+    <string name="diag_ui_private_details">subshell stores structured app events only. OAuth tokens, cookies, usernames, request/response bodies and message text are excluded from the diagnostic buffer.</string>
+    <string name="diag_ui_subsystem">Subsystem</string>
+    <string name="diag_ui_level_info">Info</string>
+    <string name="diag_ui_level_warning">Warning</string>
+    <string name="diag_ui_level_error">Error</string>
+    <!-- REFINE05 F2: community search status -->
+    <string name="search_communities_searching">Searching Reddit communities for “%1$s”…</string>
+    <string name="search_communities_none_found">No communities found for “%1$s”.</string>
+    <string name="error_read_couldn_t_load_reddit_communities_submit">Couldn\'t load Reddit communities. Submit the search again to retry.</string>
+    <!-- REFINE05 F4: mute sheets and About only -->
+    <string name="comp_hide_posts_direct_visits_about_only">Hide posts from Home, Popular and All. A direct visit shows only the community\'s About; saved posts still work.</string>
+    <string name="comp_posts_stay_hidden_direct_visits_about_only">Posts stay hidden from Home, Popular and All. A direct visit shows only the community\'s About.</string>
+    <!-- REFINE05 G4: new-post notifications off in Android -->
+    <string name="notifications_new_posts_channel_off_title">Android has turned off new-post notifications</string>
+    <string name="notifications_new_posts_channel_off_text">New posts from the communities below are not shown until this category is allowed in Android\'s settings.</string>
+    <!-- REFINE05 G7: stop an export, open a saved one -->
+    <string name="export_stop_title">Stop the export?</string>
+    <string name="export_stop_text">Nothing is saved from an export that is stopped.</string>
+    <string name="export_stop_confirm">Stop</string>
+    <string name="export_keep_going">Keep exporting</string>
+    <string name="export_open_downloads">Open Downloads</string>
+    <string name="export_again">Export again</string>
+    <!-- REFINE05 H4: a community that does not exist -->
+    <string name="error_forbidden_not_found">Couldn\'t find %1$s</string>
+    <string name="error_forbidden_not_found_message">No community has this name. It may have been renamed, or it never existed.</string>
+    <string name="error_forbidden_search_communities">Search communities</string>
+    <!-- REFINE05 H1: locked or archived thread -->
+    <string name="post_thread_locked_title">Comments are locked</string>
+    <string name="post_thread_locked_message">The moderators locked this thread, so it takes no new comments.</string>
+    <string name="post_thread_archived_title">This thread is archived</string>
+    <string name="post_thread_archived_message">Reddit archived this thread, so it takes no new comments.</string>
+    <!-- REFINE05 H3: vote on a profile or saved comment -->
+    <string name="profile_comment_upvoted">You upvoted</string>
+    <string name="profile_comment_downvoted">You downvoted</string>
+    <!-- CHRISTMAS02_SNOW_HAS_A_SWITCH_V1 -->
+    <string name="set_christmas_snow">Snow while refreshing</string>
+    <string name="set_christmas_snow_description">A little snow over a list while it refreshes, 1 to 27 December</string>
+    <!-- SWIPECLOSE02_THE_VIEWER_MOTION_IS_THE_READERS_CHOICE_V1 -->
+    <string name="set_viewer_swipe_close">Swipe to close</string>
+    <string name="set_viewer_swipe_close_description">Which way a swipe closes a full-screen picture or video</string>
+    <string name="viewer_swipe_close_up_and_down">Up and down</string>
+    <string name="viewer_swipe_close_down_only">Down only</string>
+    <string name="viewer_swipe_close_off">Off</string>
+    <string name="set_viewer_close_animation">Open and close animation</string>
+    <string name="set_viewer_close_animation_description">How a full-screen picture or video comes and goes</string>
+    <string name="viewer_close_animation_fly_to_place">From and back to its place</string>
+    <string name="viewer_close_animation_slide_away">Slide away</string>
+    <string name="viewer_close_animation_none">None</string>
+    <string name="set_viewer_motion_speed">Animation speed</string>
+    <string name="set_viewer_motion_speed_description">Opening and closing full-screen pictures and videos</string>
+    <string name="viewer_motion_speed_calm">Calm</string>
+    <string name="viewer_motion_speed_normal">Normal</string>
+    <string name="viewer_motion_speed_fast">Fast</string>
+    <!-- SWIPECLOSE02_THE_VIEWER_HAS_ITS_OWN_HEADING_V1 -->
+    <string name="all_full_screen_viewer">Full-screen viewer</string>
 </resources>

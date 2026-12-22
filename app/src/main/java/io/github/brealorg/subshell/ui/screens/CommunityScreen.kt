@@ -153,6 +153,8 @@ import io.github.brealorg.subshell.ui.error.redditFeedErrorPresentation
 import io.github.brealorg.subshell.ui.error.communityForbiddenReason
 import io.github.brealorg.subshell.ui.error.communityForbiddenPresentation
 import io.github.brealorg.subshell.ui.error.CommunityForbiddenReason
+import io.github.brealorg.subshell.ui.error.communityFeedTrayRetry
+import io.github.brealorg.subshell.ui.error.CommunityFeedTrayRetry
 import io.github.brealorg.subshell.ui.uiDebugLog
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -742,9 +744,17 @@ fun CommunityScreen(
         presentation = degradedCommunityFeedPresentation,
         failureDetails = activeRedditFeedState.failureDetails,
         onRetry = if (degradedCommunityFeedPresentation != null) {
-            if (forbiddenReason == CommunityForbiddenReason.QUARANTINED) {
+            // REFINE05_A_FAILED_NEXT_PAGE_IS_RETRIED_NOT_SEARCHED_V1 (review 2026-12-21): a next page
+            // refused as forbidden or not found is retried; only the first page opts in or searches.
+            val retry = communityFeedTrayRetry(
+                forbiddenReason,
+                appendFailed = activeRedditFeedState.failedOperation == RepositoryLoadOperation.APPEND,
+            )
+            if (retry == CommunityFeedTrayRetry.VIEW_QUARANTINED) {
                 { viewQuarantinedCommunity() }
-            } else if (activeRedditFeedState.failedOperation == RepositoryLoadOperation.APPEND) {
+            } else if (retry == CommunityFeedTrayRetry.SEARCH_COMMUNITIES) {
+                { state.searchCommunitiesFor(community.name) }
+            } else if (retry == CommunityFeedTrayRetry.LOAD_NEXT_PAGE) {
                 {
                     onAppendRedditFeed(
                         state.activeAccountId,
@@ -1585,6 +1595,12 @@ fun CommunityScreen(
                                             !appendFailed
                                         ) {
                                             viewQuarantinedCommunity()
+                                        } else if (
+                                            action == ErrorActionKind.RETRY &&
+                                            forbiddenReason == CommunityForbiddenReason.NOT_FOUND &&
+                                            !appendFailed
+                                        ) {
+                                            state.searchCommunitiesFor(community.name)
                                         } else if (action == ErrorActionKind.RETRY && appendFailed) {
                                             onAppendRedditFeed(
                                                 state.activeAccountId,
@@ -1756,6 +1772,7 @@ fun CommunityScreen(
     if (muteSheetVisible.value) {
         CommunityMuteSheet(
             communityLabel = state.subredditLabel(community.name),
+            directVisitsShowPosts = state.mutedCommunityDirectViewMode == io.github.brealorg.subshell.ui.MutedCommunityDirectViewMode.SHOW_POSTS,
             nowEpochMillis = System.currentTimeMillis(),
             onDismiss = { muteSheetVisible.value = false },
             onMute = { expiresAtEpochMillis ->

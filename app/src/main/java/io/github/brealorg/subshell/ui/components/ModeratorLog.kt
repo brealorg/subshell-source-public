@@ -52,6 +52,8 @@ import java.time.Instant
 data class ModeratorLogEntryPoints(
     val canInspect: (String) -> Boolean = { false },
     val open: (String) -> Unit = {},
+    // REFINE05_MOD_LISTS_AND_LOG_SHOW_PRIVATE_NOTES_V1
+    val userTagFor: (String) -> io.github.brealorg.subshell.ui.UserTag? = { null },
 )
 
 val LocalModeratorLog = staticCompositionLocalOf { ModeratorLogEntryPoints() }
@@ -321,11 +323,13 @@ private fun ModeratorLogRow(entry: RedditModeratorLogEntry) {
                         )
                     }
                     entry.targetAuthor?.let { author ->
-                        Text(
-                            text = stringResource(R.string.comp_target_u, author),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        NameWithUserTag(tag = LocalModeratorLog.current.userTagFor(author)) {
+                            Text(
+                                text = stringResource(R.string.comp_target_u, author),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                     val note = entry.details ?: entry.description
                     note?.let { text ->

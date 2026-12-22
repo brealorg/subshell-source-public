@@ -20,6 +20,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import io.github.brealorg.subshell.ui.screens.commentViewerSourceKey
+import io.github.brealorg.subshell.ui.screens.viewerSource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -174,7 +176,8 @@ private fun RemoteCommentMediaPreview(
         RemoteCommentMediaKind.IMAGE -> RemoteImage(
             uri = media.uri,
             label = stringResource(R.string.comp_comment_image),
-            modifier = baseModifier.combinedClickable(
+            // SWIPECLOSE02_THE_PICTURE_FLIES_BACK_TO_ITS_PLACE_V1
+            modifier = baseModifier.viewerSource(commentViewerSourceKey(media.uri)).combinedClickable(
                 onClickLabel = stringResource(R.string.comp_open_comment_image_fullscreen),
                 onLongClickLabel = onLongClick?.let { stringResource(R.string.all_media_actions) },
                 onLongClick = onLongClick,

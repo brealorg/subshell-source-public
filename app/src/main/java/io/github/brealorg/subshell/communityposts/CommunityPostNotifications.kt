@@ -7,8 +7,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.res.Resources
 import android.content.pm.PackageManager
+import android.content.res.Resources
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
@@ -23,7 +23,10 @@ import io.github.brealorg.subshell.bestEffort
 import io.github.brealorg.subshell.data.auth.CommunityComment
 import io.github.brealorg.subshell.data.privateprefs.SealedKeysPreferences
 import io.github.brealorg.subshell.model.Post
+import io.github.brealorg.subshell.ui.SubredditLabelStyle
+import io.github.brealorg.subshell.ui.communityLabelIn
 import io.github.brealorg.subshell.ui.hiddenCommunityNamesPreferenceKey
+import io.github.brealorg.subshell.widget.widgetLabelStyle
 
 internal const val COMMUNITY_POSTS_NOTIFICATION_CHANNEL_ID = "subshell_community_posts"
 internal const val COMMUNITY_COMMENTS_NOTIFICATION_CHANNEL_ID = "subshell_community_comments"
@@ -44,11 +47,12 @@ internal fun communityPostNotificationText(
     communityName: String,
     post: Post,
     hideContent: Boolean,
+    style: SubredditLabelStyle = SubredditLabelStyle.MODERN,
 ): CommunityPostNotificationText {
     if (hideContent) {
         return CommunityPostNotificationText(title = APP_NAME, text = resources.getString(R.string.notif_community_new_posts))
     }
-    val title = resources.getString(R.string.notif_community_new_post_in, "r/$communityName")
+    val title = resources.getString(R.string.notif_community_new_post_in, postPlaceLabel(communityName, style))
     return when {
         post.nsfw -> CommunityPostNotificationText(title, resources.getString(R.string.notif_community_nsfw_post_title_hidden))
         else -> CommunityPostNotificationText(
@@ -73,11 +77,12 @@ internal fun communityCommentNotificationText(
     communityName: String,
     comment: CommunityComment,
     hideContent: Boolean,
+    style: SubredditLabelStyle = SubredditLabelStyle.MODERN,
 ): CommunityPostNotificationText {
     if (hideContent) {
         return CommunityPostNotificationText(title = APP_NAME, text = resources.getString(R.string.notif_community_new_comments))
     }
-    val title = resources.getString(R.string.notif_community_new_comment_in, "r/$communityName")
+    val title = resources.getString(R.string.notif_community_new_comment_in, postPlaceLabel(communityName, style))
     if (comment.nsfw) {
         return CommunityPostNotificationText(title, resources.getString(R.string.notif_community_nsfw_comment_text_hidden))
     }
@@ -102,11 +107,12 @@ internal fun postMentionNotificationText(
     resources: Resources,
     post: Post,
     hideContent: Boolean,
+    style: SubredditLabelStyle = SubredditLabelStyle.MODERN,
 ): CommunityPostNotificationText {
     if (hideContent) {
         return CommunityPostNotificationText(title = APP_NAME, text = resources.getString(R.string.notif_post_mentions))
     }
-    val title = resources.getString(R.string.notif_post_mention_title, "u/${post.author}", postPlaceLabel(post.community))
+    val title = resources.getString(R.string.notif_post_mention_title, "u/${post.author}", postPlaceLabel(post.community, style))
     return when {
         post.nsfw -> CommunityPostNotificationText(title, resources.getString(R.string.notif_community_nsfw_post_title_hidden))
         else -> CommunityPostNotificationText(
@@ -139,7 +145,9 @@ internal fun followedPostNotificationText(
  * POSTMENTION02_A_PROFILE_POST_IS_ON_A_PROFILE_V1: where a post was made as people read it: a
  * profile's own community u_name is "u/name", any other "r/name".
  */
-internal fun postPlaceLabel(community: String): String {
+/** REFINE05_NOTIFICATIONS_FOLLOW_THE_LABEL_STYLE_V1: r/name, /r/name or name, as the reader chose (A8 missed these). */
+internal fun postPlaceLabel(community: String, style: SubredditLabelStyle = SubredditLabelStyle.MODERN): String {
+    if (style != SubredditLabelStyle.MODERN) return communityLabelIn(style, community, keepCase = true)
     val name = community.trim().removePrefix("/").removePrefix("r/")
     return if (name.startsWith("u_", ignoreCase = true) && name.length > 2) "u/" + name.drop(2) else "r/$name"
 }
@@ -339,7 +347,7 @@ internal object CommunityPostNotificationCenter {
             items = posts.map { post ->
                 GroupItem(
                     key = "community_post:$accountStableId:${post.id}",
-                    text = { hide -> communityPostNotificationText(resources, communityName, post, hide) },
+                    text = { hide -> communityPostNotificationText(resources, communityName, post, hide, widgetLabelStyle(context)) },
                     link = communityPostLink(communityName, post),
                     nsfw = post.nsfw,
                     turnOff = CommunityWatchStopReceiver.pendingIntent(context, accountStableId, communityName),
@@ -369,7 +377,7 @@ internal object CommunityPostNotificationCenter {
             items = comments.map { comment ->
                 GroupItem(
                     key = "community_comment:$accountStableId:${comment.id}",
-                    text = { hide -> communityCommentNotificationText(resources, communityName, comment, hide) },
+                    text = { hide -> communityCommentNotificationText(resources, communityName, comment, hide, widgetLabelStyle(context)) },
                     link = communityCommentLink(communityName, comment),
                     nsfw = comment.nsfw,
                     turnOff = CommunityWatchStopReceiver.pendingIntent(context, accountStableId, communityName),
@@ -398,7 +406,7 @@ internal object CommunityPostNotificationCenter {
                 items = inCommunity.map { post ->
                     GroupItem(
                         key = "post_mention:$accountStableId:${post.id}",
-                        text = { hide -> postMentionNotificationText(resources, post, hide) },
+                        text = { hide -> postMentionNotificationText(resources, post, hide, widgetLabelStyle(context)) },
                         link = communityPostLink(communityName, post),
                         nsfw = post.nsfw,
                     )
@@ -465,6 +473,7 @@ internal object CommunityPostNotificationCenter {
     ): Int {
         val appContext = context.applicationContext
         if (items.isEmpty() || !canPost(appContext)) return 0
+        val labelStyle = widgetLabelStyle(appContext)
         val manager = NotificationManagerCompat.from(appContext)
         // SECAUDIT29_HIDDEN_COMMUNITIES_ARE_NOTIFIED_WITHOUT_THEIR_NAME_V1
         // (security audit #29): a community the reader hid from the Communities
@@ -513,7 +522,7 @@ internal object CommunityPostNotificationCenter {
                         val label = if (hideContent) {
                             appContext.getString(R.string.notif_turn_off_this_community)
                         } else {
-                            appContext.getString(R.string.notif_turn_off_for_community, postPlaceLabel(communityName))
+                            appContext.getString(R.string.notif_turn_off_for_community, postPlaceLabel(communityName, labelStyle))
                         }
                         addAction(0, label, turnOff)
                     }
@@ -526,7 +535,7 @@ internal object CommunityPostNotificationCenter {
             val summaryText = items.first().text(hideContent)
             val summary = NotificationCompat.Builder(appContext, channelId)
                 .setSmallIcon(R.drawable.ic_notification_subshell)
-                .setContentTitle(if (hideContent) summaryText.title else postPlaceLabel(communityName))
+                .setContentTitle(if (hideContent) summaryText.title else postPlaceLabel(communityName, labelStyle))
                 .setContentText(publicText)
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setPublicVersion(publicVersion)

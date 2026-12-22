@@ -86,12 +86,16 @@ class SettingsStateCharacterisationTest {
         Setter("updateLandscapeVideoGesturesEnabled", listOf(true, false), { s, v -> s.updateLandscapeVideoGesturesEnabled(v as Boolean) }, { it.landscapeVideoGesturesEnabled }, { v -> SubshellSettings.LANDSCAPE_VIDEO_GESTURES_ENABLED to v.toString() }),
         Setter("updateLandscapeBrightnessGestureEnabled", listOf(true, false), { s, v -> s.updateLandscapeBrightnessGestureEnabled(v as Boolean) }, { it.landscapeBrightnessGestureEnabled }, { v -> SubshellSettings.LANDSCAPE_BRIGHTNESS_GESTURE_ENABLED to v.toString() }),
         Setter("updateLandscapeVolumeGestureEnabled", listOf(true, false), { s, v -> s.updateLandscapeVolumeGestureEnabled(v as Boolean) }, { it.landscapeVolumeGestureEnabled }, { v -> SubshellSettings.LANDSCAPE_VOLUME_GESTURE_ENABLED to v.toString() }),
+        Setter("updateViewerSwipeClose", ViewerSwipeClose.entries.reversed(), { s, v -> s.updateViewerSwipeClose(v as ViewerSwipeClose) }, { it.viewerSwipeClose }, { v -> SubshellSettings.VIEWER_SWIPE_CLOSE to (v as ViewerSwipeClose).name }),
+        Setter("updateViewerCloseAnimation", ViewerCloseAnimation.entries.reversed(), { s, v -> s.updateViewerCloseAnimation(v as ViewerCloseAnimation) }, { it.viewerCloseAnimation }, { v -> SubshellSettings.VIEWER_CLOSE_ANIMATION to (v as ViewerCloseAnimation).name }),
+        Setter("updateViewerMotionSpeed", ViewerMotionSpeed.entries.reversed(), { s, v -> s.updateViewerMotionSpeed(v as ViewerMotionSpeed) }, { it.viewerMotionSpeed }, { v -> SubshellSettings.VIEWER_MOTION_SPEED to (v as ViewerMotionSpeed).name }),
+        Setter("updateChristmasSnow", listOf(false, true), { s, v -> s.updateChristmasSnow(v as Boolean) }, { it.christmasSnow }, { v -> SubshellSettings.CHRISTMAS_SNOW to v.toString() }),
         Setter("updateFeedPreviewState", FeedPreviewState.entries, { s, v -> s.updateFeedPreviewState(v as FeedPreviewState) }, { it.feedPreviewState }, { v -> SubshellSettings.FEED_PREVIEW_STATE to (v as FeedPreviewState).name }),
     )
 
     @Test
     fun everySetterUpdatesItsFieldAndPersistsExactlyOnePreferenceWithTheExpectedKeyAndValue() {
-        assertEquals(63, setters.size) // VIEWER01 adds the viewer controls; #311: the playback speed setter is gone; APPEARANCE01: reduce motion too
+        assertEquals(67, setters.size) // VIEWER01 adds the viewer controls; #311: the playback speed setter is gone; APPEARANCE01: reduce motion too; CHRISTMAS02: snow; SWIPECLOSE02: three viewer motion settings
         setters.forEach { setter ->
             val writes = mutableListOf<Pair<String, String>>()
             val state = state(writes)

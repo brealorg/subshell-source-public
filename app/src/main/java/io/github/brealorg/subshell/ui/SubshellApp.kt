@@ -2,6 +2,7 @@ package io.github.brealorg.subshell.ui
 
 
 
+import io.github.brealorg.subshell.data.account.CommentTargetLookup
 import io.github.brealorg.subshell.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
@@ -115,10 +116,12 @@ import io.github.brealorg.subshell.ui.components.ModeratorLogDialog
 import io.github.brealorg.subshell.ui.components.LocalModeratorUserManagement
 import io.github.brealorg.subshell.ui.components.ModeratorUserManagementEntryPoints
 import io.github.brealorg.subshell.ui.components.ModeratorUserManagementDialog
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -143,6 +146,9 @@ import io.github.brealorg.subshell.model.Post
 import io.github.brealorg.subshell.media.ProvideVideoPlaybackCoordinator
 import io.github.brealorg.subshell.media.VideoPlaybackCoordinator
 import io.github.brealorg.subshell.ui.screens.CreatePostScreen
+import io.github.brealorg.subshell.ui.screens.ViewerBackdrop
+import io.github.brealorg.subshell.ui.screens.recordForViewerBackdrop
+import io.github.brealorg.subshell.ui.screens.viewerBackdrop
 import io.github.brealorg.subshell.ui.screens.InboxContextualSelection
 import io.github.brealorg.subshell.ui.screens.InboxModSection
 import io.github.brealorg.subshell.ui.screens.InboxPrimaryTab
@@ -246,14 +252,14 @@ fun SubshellApp(
         String,
         String,
         String,
-        (Post?) -> Unit,
-    ) -> Unit = { _, _, _, onResolved -> onResolved(null) },
+        (CommentTargetLookup) -> Unit,
+    ) -> Unit = { _, _, _, onResolved -> onResolved(CommentTargetLookup.Failed) },
     onResolveRedditSavedCommentTarget: (
         String,
         String,
         String,
-        (Post?) -> Unit,
-    ) -> Unit = { _, _, _, onResolved -> onResolved(null) },
+        (CommentTargetLookup) -> Unit,
+    ) -> Unit = { _, _, _, onResolved -> onResolved(CommentTargetLookup.Failed) },
     onAuthorizeRedditProfileHistory: (String, String) -> Unit = { _, _ -> },
     redditComments: CommentLoadingEntryPoints = CommentLoadingEntryPoints(),
     redditUserFlairState: UserFlairUiState = UserFlairUiState(),
@@ -574,6 +580,7 @@ fun SubshellApp(
             palette = state.themePalette,
             codeFontFamily = state.codeFont.fontFamily,
             reduceMotion = state.motionReduced,
+            christmasSnow = state.christmasSnow,
             manageSystemBarContrast =
                 state.currentNavigationRoute !is SubshellRoute.Media &&
                     state.currentNavigationRoute !is SubshellRoute.CommentMedia,
@@ -1099,6 +1106,25 @@ fun SubshellApp(
         val createButtonVisible = createPostButtonVisible || messageButtonVisible
 
         val predictiveRouteBackState = rememberPredictiveRouteBackState()
+        // SWIPECLOSE02_THE_SCREEN_BEHIND_SHOWS_THROUGH_V1: a still picture of the app, taken as a
+        // viewer opens, shows through the viewer's fading black while it is dragged or swiped back.
+        val viewerBackdrop = remember { ViewerBackdrop() }
+        val viewerBackdropLayer = rememberGraphicsLayer()
+        val viewerBackdropScope = rememberCoroutineScope()
+        DisposableEffect(state, viewerBackdrop) {
+            state.beforeViewerOpens = { sourceKey ->
+                // Review 2026-12-22: nothing shows the picture when the swipe and the animation are off.
+                val shown = !state.motionReduced &&
+                    !(state.viewerSwipeClose == ViewerSwipeClose.OFF && state.viewerCloseAnimation == ViewerCloseAnimation.NONE)
+                if (shown) viewerBackdrop.capture(viewerBackdropScope, sourceKey)
+            }
+            onDispose { state.beforeViewerOpens = null }
+        }
+        val viewerRouteShown = state.currentNavigationRoute is SubshellRoute.Media ||
+            state.currentNavigationRoute is SubshellRoute.CommentMedia
+        LaunchedEffect(viewerRouteShown) {
+            if (!viewerRouteShown) viewerBackdrop.clear()
+        }
         val backExitNoticeState = rememberViewportErrorHostState()
         RootBackHandlers(
             state = state,
@@ -1239,6 +1265,13 @@ fun SubshellApp(
                 CompositionLocalProvider(
                     LocalLayoutDirection provides layoutDirection,
                     LocalViewportErrorHostState provides viewportErrorHostState,
+                    io.github.brealorg.subshell.ui.screens.LocalViewerBackdrop provides viewerBackdrop,
+                    io.github.brealorg.subshell.ui.screens.LocalViewerMotionPrefs provides
+                        io.github.brealorg.subshell.ui.screens.ViewerMotionPrefs(
+                            swipe = state.viewerSwipeClose,
+                            animation = state.viewerCloseAnimation,
+                            speed = state.viewerMotionSpeed,
+                        ),
                     io.github.brealorg.subshell.ui.app.LocalRandomCommunityAction provides randomCommunityAction,
                     io.github.brealorg.subshell.ui.app.LocalCommunityTextReader provides redditCommunity.communityTexts,
                     io.github.brealorg.subshell.ui.screens.LocalReadingStatsCommunities provides readingStatsCommunities,
@@ -1284,7 +1317,7 @@ fun SubshellApp(
                         )
                     }
                     Scaffold(
-                modifier = Modifier.weight(1f).predictiveRouteBack(
+                modifier = Modifier.weight(1f).recordForViewerBackdrop(viewerBackdrop, viewerBackdropLayer).predictiveRouteBack(
                     state = predictiveRouteBackState,
                     backdrop = MaterialTheme.colorScheme.surfaceDim,
                     reduceMotion = state.motionReduced,
@@ -1397,7 +1430,7 @@ fun SubshellApp(
                     when (val route = state.currentNavigationRoute) {
                         is SubshellRoute.CommentMedia -> {
                             CommentMediaViewerScreen(
-                                modifier = Modifier,
+                                modifier = Modifier.viewerBackdrop(viewerBackdrop),
                                 uri = route.uri,
                                 onBack = { state.closeCommentMedia() },
                                 reduceMotion = state.motionReduced,
@@ -1410,7 +1443,7 @@ fun SubshellApp(
                                 LaunchedEffect(route.postId) { state.closeMedia() }
                             } else {
                                 MediaViewerScreen(
-                                    modifier = Modifier,
+                                    modifier = Modifier.viewerBackdrop(viewerBackdrop),
                                     post = post,
                                     state = state,
                                     onBack = state::closeMedia,

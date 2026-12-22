@@ -244,6 +244,8 @@ internal sealed interface AuthenticatedRedditCommentResult {
         // THREADCOUNT01_THE_OPEN_THREAD_SHOWS_REDDITS_COMMENT_COUNT_V1: Reddit's count for the post, from a whole-thread read;
         // null when this result did not read the post (cache, more loads, a submit).
         val postCommentCount: Int? = null,
+        // REFINE05_A_LOCKED_OR_ARCHIVED_THREAD_SAYS_SO_BEFORE_A_REPLY_V1: as the count; never cached.
+        val postStatus: io.github.brealorg.subshell.data.network.reddit.RedditThreadPostStatus? = null,
     ) : AuthenticatedRedditCommentResult
 
     data class Failed(

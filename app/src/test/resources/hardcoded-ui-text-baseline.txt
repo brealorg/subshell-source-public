@@ -19,11 +19,12 @@
 1 io/github/brealorg/subshell/ui/components/ModeratorQueueThumbnail.kt
 1 io/github/brealorg/subshell/ui/components/RemovalResponseSection.kt
 2 io/github/brealorg/subshell/ui/screens/BackupRestoreScreen.kt
+37 io/github/brealorg/subshell/ui/screens/DiagnosticsScreen.kt
 1 io/github/brealorg/subshell/ui/screens/HomeScreen.kt
 1 io/github/brealorg/subshell/ui/screens/PostScreen.kt
-15 io/github/brealorg/subshell/ui/screens/Settings03Navigation.kt
+14 io/github/brealorg/subshell/ui/screens/Settings03Navigation.kt
 18 io/github/brealorg/subshell/ui/screens/SettingsScreen.kt
-21 io/github/brealorg/subshell/ui/screens/UserProfileScreen.kt
+20 io/github/brealorg/subshell/ui/screens/UserProfileScreen.kt
 1 io/github/brealorg/subshell/ui/state/IdentityMetadataState.kt
 2 io/github/brealorg/subshell/update/UpdateApkDownload.kt
 2 io/github/brealorg/subshell/update/UpdateManifestClient.kt

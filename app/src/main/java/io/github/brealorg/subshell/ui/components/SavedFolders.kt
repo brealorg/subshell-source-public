@@ -124,7 +124,7 @@ private fun SavedFolderSheet(state: SubshellState) {
         )
         LazyColumn {
             items(library?.folders.orEmpty(), key = { it.id }) { folder ->
-                val size = library?.entries.orEmpty().count { folder.id in it.folderIds }
+                val size = savedFolderShownSize(library?.entries.orEmpty(), folder.id, state::showsSavedItem)
                 ListItem(
                     content = { Text(folder.name) },
                     supportingContent = { Text(pluralStringResource(R.plurals.saved_items, size, size)) },
@@ -227,3 +227,13 @@ internal fun savedFolderNameTaken(name: String, taken: List<String>): Boolean =
 /** As the store's own limit (SAVED_FOLDER_NAME_MAX_LENGTH). */
 private const val SAVED_FOLDER_NAME_LIMIT = 50
 private const val DELETED = "[deleted]"
+
+/**
+ * REFINE05_THE_FOLDER_SHEET_COUNTS_ONLY_WHAT_THE_FOLDER_SHOWS_V1: hidden communities and NSFW were
+ * counted in "Add to folder" but not in the folder, which told a reader they were there.
+ */
+internal fun savedFolderShownSize(
+    entries: List<io.github.brealorg.subshell.data.account.SavedLibraryUiEntry>,
+    folderId: String,
+    shows: (io.github.brealorg.subshell.data.account.RedditSavedHistoryUiItem) -> Boolean,
+): Int = entries.count { folderId in it.folderIds && shows(it.item) }

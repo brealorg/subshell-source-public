@@ -40,6 +40,8 @@ fun MutedCommunitiesSheet(
     onDismiss: () -> Unit,
     onChange: (String) -> Unit,
     onUnmute: (String) -> Unit,
+    // REFINE05_THE_MUTE_SHEETS_SAY_WHAT_A_DIRECT_VISIT_SHOWS_V1
+    directVisitsShowPosts: Boolean = true,
 ) {
     val context = LocalContext.current
     val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
@@ -58,7 +60,13 @@ fun MutedCommunitiesSheet(
                 style = MaterialTheme.typography.headlineSmall,
             )
             Text(
-                text = stringResource(R.string.comp_posts_stay_hidden_from_home_popular_and),
+                text = stringResource(
+                    if (directVisitsShowPosts) {
+                        R.string.comp_posts_stay_hidden_from_home_popular_and
+                    } else {
+                        R.string.comp_posts_stay_hidden_direct_visits_about_only
+                    },
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp, bottom = 10.dp),

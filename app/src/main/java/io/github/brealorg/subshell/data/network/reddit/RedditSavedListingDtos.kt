@@ -53,6 +53,8 @@ internal data class RedditSavedCommentDataDto(
     val author: String? = null,
     val body: String = "",
     val score: Long = 0L,
+    // REFINE05_A_PROFILE_OR_SAVED_COMMENT_IS_SHARED_COPIED_AND_SWIPED_V1
+    val likes: Boolean? = null,
     @SerialName("created_utc") val createdUtc: Double? = null,
     @SerialName("link_id") val linkId: String? = null,
     val subreddit: String? = null,
@@ -162,6 +164,7 @@ private fun RedditSavedCommentDataDto.toProfileComment(
             subreddit = subreddit,
         ),
         postTitle = linkTitle?.trim()?.takeIf(String::isNotEmpty),
+        vote = redditLikesVote(likes),
     )
 }
 

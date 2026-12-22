@@ -23,7 +23,10 @@ import io.github.brealorg.subshell.ui.DrawerSidePreference
 import io.github.brealorg.subshell.ui.explicitDrawerSidePreference
 import io.github.brealorg.subshell.ui.FeedPreviewState
 import io.github.brealorg.subshell.ui.FullscreenCaptionMode
+import io.github.brealorg.subshell.ui.ViewerCloseAnimation
 import io.github.brealorg.subshell.ui.ViewerControlsHide
+import io.github.brealorg.subshell.ui.ViewerMotionSpeed
+import io.github.brealorg.subshell.ui.ViewerSwipeClose
 import io.github.brealorg.subshell.ui.InteractionSide
 import io.github.brealorg.subshell.ui.MediaCaptionMode
 import io.github.brealorg.subshell.ui.NavigationLabelMode
@@ -127,6 +130,9 @@ internal class SettingsState(
     initialMediaCaptionMode: MediaCaptionMode,
     initialFullscreenCaptionMode: FullscreenCaptionMode,
     initialViewerControlsHide: ViewerControlsHide,
+    initialViewerSwipeClose: ViewerSwipeClose = ViewerSwipeClose.UP_AND_DOWN,
+    initialViewerCloseAnimation: ViewerCloseAnimation = ViewerCloseAnimation.FLY_TO_PLACE,
+    initialViewerMotionSpeed: ViewerMotionSpeed = ViewerMotionSpeed.NORMAL,
     initialSubredditLabelStyle: SubredditLabelStyle,
     initialOpenKeyboardOnSearch: Boolean,
     initialVideoAutoplay: VideoAutoplay,
@@ -147,6 +153,7 @@ internal class SettingsState(
     initialLandscapeVideoGesturesEnabled: Boolean,
     initialLandscapeBrightnessGestureEnabled: Boolean,
     initialLandscapeVolumeGestureEnabled: Boolean,
+    initialChristmasSnow: Boolean = true,
     initialSystemRemovesAnimations: Boolean = false,
     initialFeedPreviewState: FeedPreviewState,
     private val persistPreference: (String, String) -> Unit,
@@ -274,6 +281,12 @@ internal class SettingsState(
         internal set
     var viewerControlsHide by mutableStateOf(initialViewerControlsHide)
         internal set
+    var viewerSwipeClose by mutableStateOf(initialViewerSwipeClose)
+        internal set
+    var viewerCloseAnimation by mutableStateOf(initialViewerCloseAnimation)
+        internal set
+    var viewerMotionSpeed by mutableStateOf(initialViewerMotionSpeed)
+        internal set
     var subredditLabelStyle by mutableStateOf(initialSubredditLabelStyle)
     var openKeyboardOnSearch by mutableStateOf(initialOpenKeyboardOnSearch)
     var videoAutoplay by mutableStateOf(initialVideoAutoplay)
@@ -296,6 +309,8 @@ internal class SettingsState(
     var landscapeBrightnessGestureEnabled by mutableStateOf(initialLandscapeBrightnessGestureEnabled)
         internal set
     var landscapeVolumeGestureEnabled by mutableStateOf(initialLandscapeVolumeGestureEnabled)
+        internal set
+    var christmasSnow by mutableStateOf(initialChristmasSnow)
         internal set
     // SETTINGSREVIEW01_REDUCE_MOTION_FOLLOWS_ANDROID_V1 (owner 2026-10-17): Android's
     // "Remove animations" (animator duration scale 0) reduces motion in subshell; read by
@@ -665,6 +680,21 @@ internal class SettingsState(
         persistPreference(SubshellSettings.VIEWER_CONTROLS_HIDE, hide.name)
     }
 
+    fun updateViewerSwipeClose(choice: ViewerSwipeClose) {
+        viewerSwipeClose = choice
+        persistPreference(SubshellSettings.VIEWER_SWIPE_CLOSE, choice.name)
+    }
+
+    fun updateViewerCloseAnimation(choice: ViewerCloseAnimation) {
+        viewerCloseAnimation = choice
+        persistPreference(SubshellSettings.VIEWER_CLOSE_ANIMATION, choice.name)
+    }
+
+    fun updateViewerMotionSpeed(choice: ViewerMotionSpeed) {
+        viewerMotionSpeed = choice
+        persistPreference(SubshellSettings.VIEWER_MOTION_SPEED, choice.name)
+    }
+
     fun updateSubredditLabelStyle(style: SubredditLabelStyle) {
         subredditLabelStyle = style
         persistPreference("subreddit_label_style", style.name)
@@ -753,6 +783,11 @@ internal class SettingsState(
     fun updateLandscapeVolumeGestureEnabled(enabled: Boolean) {
         landscapeVolumeGestureEnabled = enabled
         persistPreference(SubshellSettings.LANDSCAPE_VOLUME_GESTURE_ENABLED, enabled.toString())
+    }
+
+    fun updateChristmasSnow(enabled: Boolean) {
+        christmasSnow = enabled
+        persistPreference(SubshellSettings.CHRISTMAS_SNOW, enabled.toString())
     }
 
     fun updateFeedPreviewState(value: FeedPreviewState) {

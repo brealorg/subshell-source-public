@@ -837,6 +837,7 @@ fun InboxScreen(
     )
 
     var openingTargetKeys by remember(accountStableId) { mutableStateOf(emptySet<String>()) }
+    val pendingQueueRequests = remember(accountStableId) { mutableMapOf<String, () -> Unit>() }
     val targetNoticeHost = LocalViewportErrorHostState.current
     // ISSUE124_INBOX_TARGET_FAILURES_ARE_SHOWN_V1 / ISSUE107_ONE_OPEN_PER_INBOX_ITEM_V1:
     // a reply, post or queue item is read from Reddit before it opens. One
@@ -964,9 +965,17 @@ fun InboxScreen(
         }
     }
 
-    fun openModeratorItem(item: RedditModeratorQueueItem) {
+    // REFINE05_THE_QUEUE_FLAIR_REQUEST_WAITS_FOR_ITS_POST_V1 (review 2026-12-21): [beforeOpen] runs
+    // only once the post resolved, for this account and route; a request made before the lookup
+    // stayed behind when it failed and opened the flair sheet on a later visit.
+    fun openModeratorItem(item: RedditModeratorQueueItem, beforeOpen: (() -> Unit)? = null) {
         val target = item.canonicalModerationTarget() ?: return
+        // REFINE05_A_FLAIR_REQUEST_DURING_AN_OPEN_IS_KEPT_V1 (review 2026-12-22): a request made while
+        // the same item's open is under way waits for that open; one left by a failed open is dropped.
+        if (item.fullname !in openingTargetKeys) pendingQueueRequests.remove(item.fullname)
+        if (beforeOpen != null) pendingQueueRequests[item.fullname] = beforeOpen
         resolveTargetThenOpen(item.fullname, target.postId, onResolveRedditModerationTarget) { resolvedPost ->
+            pendingQueueRequests.remove(item.fullname)?.invoke()
             onOpenModerationItemSelection?.invoke(
                 item,
                 resolvedPost,
@@ -1565,6 +1574,11 @@ fun InboxScreen(
                                         item = item,
                                         actionUiState = moderationActionState,
                                         onOpen = { openModeratorItem(item) },
+                                        onChangeFlair = {
+                                            openModeratorItem(item) {
+                                                state.requestPostManage(item.fullname, asModerator = true)
+                                            }
+                                        },
                                         authorTag = state.userTagFor(item.author),
                                         thumbnail = { thumbnailModifier ->
                                             ModeratorQueueItemThumbnail(item, state, thumbnailModifier)

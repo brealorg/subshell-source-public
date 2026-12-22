@@ -2,6 +2,7 @@ package io.github.brealorg.subshell.widget
 
 import io.github.brealorg.subshell.ui.communityLabelIn
 import io.github.brealorg.subshell.communityposts.communityPostLink
+import io.github.brealorg.subshell.inbox.hiddenByActivityLifecycle
 import io.github.brealorg.subshell.model.ActivityKind
 import io.github.brealorg.subshell.model.InboxItem
 import io.github.brealorg.subshell.model.Post
@@ -41,6 +42,9 @@ internal sealed interface InboxWidgetContent {
         val accountStableId: String,
         val unreadCount: Int,
         val rows: List<InboxWidgetRow>,
+        // REFINE05_THE_INBOX_WIDGET_SAYS_HOW_OLD_V1: when the stored Inbox was read from Reddit, as
+        // the Posts widget says.
+        val updatedEpochMs: Long? = null,
     ) : InboxWidgetContent
 }
 
@@ -91,10 +95,17 @@ internal fun inboxWidgetContent(
     locallySeenIds: Set<String>,
     hidesContent: Boolean,
     limit: Int = INBOX_WIDGET_ROWS,
+    updatedEpochMs: Long? = null,
+    dismissedActivityIds: Set<String> = emptySet(),
+    activityClearBoundaryEpochSeconds: Long = 0L,
 ): InboxWidgetContent {
     if (hidesContent) return InboxWidgetContent.Locked
     val account = accountStableId ?: return InboxWidgetContent.SignedOut
-    val stored = items ?: return InboxWidgetContent.NotStored(account)
+    // REFINE05_THE_INBOX_WIDGET_LEAVES_OUT_DISMISSED_ACTIVITY_V1: as the Inbox does; activity the
+    // reader dismissed or cleared was listed and counted on the widget.
+    val stored = items
+        ?.filterNot { item -> item.hiddenByActivityLifecycle(dismissedActivityIds, activityClearBoundaryEpochSeconds) }
+        ?: return InboxWidgetContent.NotStored(account)
     fun InboxItem.isUnread() = unread && id !in locallySeenIds
     return InboxWidgetContent.Shown(
         accountStableId = account,
@@ -110,6 +121,7 @@ internal fun inboxWidgetContent(
                 kind = item.kind,
             )
         },
+        updatedEpochMs = updatedEpochMs?.takeIf { it > 0L },
     )
 }
 

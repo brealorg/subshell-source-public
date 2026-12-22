@@ -2,6 +2,22 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "versionCode": 276,
+      "versionName": "1.0.17",
+      "date": "2026-12-22",
+      "headline": "Subshell 1.0.17: full-screen pictures that follow your finger and fly back to their place, a switch for the snow, and refinements across the app",
+      "highlights": [
+        "Swipe a picture, GIF, gallery or video up or down to close it. It follows your finger, the screen behind shows through, and it flies back to its place.",
+        "Choose which way a swipe closes full-screen media, how it opens and closes, and how fast (Settings › Media & links).",
+        "The December snow while a list refreshes has its own switch: Settings › Appearance › Snow while refreshing. The hat and greeting stay.",
+        "Compact and List cards show the post's flair. Comments on a profile and in Saved swipe like comments in a thread, with Share and Copy in their menu.",
+        "Moderators: banned, muted and approved lists load as you scroll, your note on a user shows on queue cards and in the mod log, and a queue card can change a post's flair.",
+        "Fixes: many smaller fixes and refinements across the app."
+      ],
+      "notes": [],
+      "releaseUrl": "https://github.com/brealorg/subshell/releases/tag/v1.0.17"
+    },
+    {
       "versionCode": 275,
       "versionName": "1.0.16",
       "date": "2026-12-20",

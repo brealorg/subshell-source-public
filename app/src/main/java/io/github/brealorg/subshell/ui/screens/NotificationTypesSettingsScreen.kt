@@ -108,29 +108,10 @@ fun NotificationTypesSettingsScreen(
 
             if (!androidAllows) {
                 item("notification-types-android-off") {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.large,
-                        color = MaterialTheme.colorScheme.errorContainer,
-                    ) {
-                        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 4.dp)) {
-                            Text(
-                                stringResource(R.string.notifications_android_off_title),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                            )
-                            Text(
-                                stringResource(R.string.notifications_android_off_text),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                modifier = Modifier.padding(top = 4.dp, end = 8.dp),
-                            )
-                            TextButton(
-                                onClick = { bestEffort { context.startActivity(appNotificationSettingsIntent(context)) } },
-                                modifier = Modifier.align(Alignment.End),
-                            ) { Text(stringResource(R.string.notifications_android_off_open)) }
-                        }
-                    }
+                    AndroidNotificationsOffCard(
+                        title = stringResource(R.string.notifications_android_off_title),
+                        text = stringResource(R.string.notifications_android_off_text),
+                    )
                 }
             }
 
@@ -292,6 +273,35 @@ internal fun NotificationTypeDivider() {
         modifier = Modifier.padding(horizontal = 16.dp),
         color = MaterialTheme.colorScheme.outlineVariant,
     )
+}
+
+/** REFINE02_ANDROID_TURNED_OFF_NOTIFICATIONS_IS_SAID_V1: what Android turned off, and the way to its settings. */
+@Composable
+internal fun AndroidNotificationsOffCard(title: String, text: String) {
+    val context = LocalContext.current
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.errorContainer,
+    ) {
+        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 4.dp)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+            )
+            Text(
+                text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier.padding(top = 4.dp, end = 8.dp),
+            )
+            TextButton(
+                onClick = { bestEffort { context.startActivity(appNotificationSettingsIntent(context)) } },
+                modifier = Modifier.align(Alignment.End),
+            ) { Text(stringResource(R.string.notifications_android_off_open)) }
+        }
+    }
 }
 
 private fun notificationTypeBlockedChannels(context: android.content.Context): Set<String> =

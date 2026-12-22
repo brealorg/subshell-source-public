@@ -33,9 +33,11 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.Density
+import io.github.brealorg.subshell.R
 import io.github.brealorg.subshell.ui.ComposerMediaAttachment
 import io.github.brealorg.subshell.ui.MarkdownAction
 
@@ -58,7 +60,10 @@ fun PostStyleComposerEditor(
     placeholder: String,
     focusRequester: FocusRequester,
     onFormat: (MarkdownAction) -> Unit,
-    onMediaReceived: (ComposerMediaAttachment) -> Unit,
+    // REFINE05_A_FIELD_WITHOUT_MEDIA_LEAVES_KEYBOARD_IMAGES_TO_THE_KEYBOARD_V1: null where a
+    // picture cannot be added (edits, removal message); a keyboard GIF or pasted image was
+    // taken and silently dropped there. Unconsumed, the keyboard says it cannot insert it.
+    onMediaReceived: ((ComposerMediaAttachment) -> Unit)?,
     modifier: Modifier = Modifier,
     minLines: Int = 1,
     maxLines: Int = 5,
@@ -76,7 +81,8 @@ fun PostStyleComposerEditor(
     val currentInputLocked by rememberUpdatedState(inputLocked)
     val receiveContentListener = remember(context) {
         ReceiveContentListener { transferableContent ->
-            if (currentInputLocked) {
+            val mediaHandler = currentOnMediaReceived
+            if (currentInputLocked || mediaHandler == null) {
                 transferableContent
             } else if (transferableContent.hasMediaType(MediaType.Image)) {
                 val sourceLinkUri = transferableContent.platformTransferableContent
@@ -84,7 +90,7 @@ fun PostStyleComposerEditor(
                     ?.toString()
                 transferableContent.consume { item ->
                     item.uri?.let { uri ->
-                        currentOnMediaReceived(
+                        mediaHandler(
                             composerMediaAttachment(
                                 context = context,
                                 uri = uri,
@@ -102,28 +108,34 @@ fun PostStyleComposerEditor(
     }
 
     val markdownStyling = rememberComposerMarkdownStyling()
+    // REFINE05_THE_SELECTION_MENU_IS_TRANSLATED_V1: the menu's labels were English literals.
+    val boldLabel = stringResource(R.string.comp_format_bold)
+    val italicLabel = stringResource(R.string.comp_format_italic)
+    val linkLabel = stringResource(R.string.comp_format_link)
+    val codeBlockLabel = stringResource(R.string.comp_format_code_block)
+    val inlineCodeLabel = stringResource(R.string.comp_format_inline_code)
     val fieldModifier = modifier
         .focusRequester(focusRequester)
-        .contentReceiver(receiveContentListener)
+        .then(if (onMediaReceived != null) Modifier.contentReceiver(receiveContentListener) else Modifier)
         .appendTextContextMenuComponents {
             separator()
-            item(key = SharedBoldContextKey, label = "Bold") {
+            item(key = SharedBoldContextKey, label = boldLabel) {
                 onFormat(MarkdownAction.BOLD)
                 close()
             }
-            item(key = SharedItalicContextKey, label = "Italic") {
+            item(key = SharedItalicContextKey, label = italicLabel) {
                 onFormat(MarkdownAction.ITALIC)
                 close()
             }
-            item(key = SharedLinkContextKey, label = "Link") {
+            item(key = SharedLinkContextKey, label = linkLabel) {
                 onFormat(MarkdownAction.LINK)
                 close()
             }
-            item(key = SharedCodeBlockContextKey, label = "Code block") {
+            item(key = SharedCodeBlockContextKey, label = codeBlockLabel) {
                 onFormat(MarkdownAction.CODE_BLOCK)
                 close()
             }
-            item(key = SharedInlineCodeContextKey, label = "Inline code") {
+            item(key = SharedInlineCodeContextKey, label = inlineCodeLabel) {
                 onFormat(MarkdownAction.INLINE_CODE)
                 close()
             }

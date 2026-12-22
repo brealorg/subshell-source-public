@@ -168,6 +168,8 @@ fun SubshellTheme(
     codeFontFamily: FontFamily = FontFamily.Monospace,
     manageSystemBarContrast: Boolean = true,
     reduceMotion: Boolean = false,
+    // CHRISTMAS02_SNOW_HAS_A_SWITCH_V1: null keeps what an outer theme gave (the Appearance preview).
+    christmasSnow: Boolean? = null,
     content: @Composable () -> Unit,
 ) {
     val dark = when (mode) {
@@ -238,6 +240,8 @@ fun SubshellTheme(
         LocalCodeFontFamily provides codeFontFamily,
         LocalDensity provides scaledDensity,
         LocalReduceMotion provides reduceMotion,
+        io.github.brealorg.subshell.ui.components.LocalChristmasSnow provides
+            (christmasSnow ?: io.github.brealorg.subshell.ui.components.LocalChristmasSnow.current),
         LocalUiScale provides appliedUiScale,
         LocalAppliedUiScale provides appliedUiScale,
         // ISSUE278_TOUCH_TARGETS_STAY_48_DP_V1 (owner): a smaller UI keeps Google's

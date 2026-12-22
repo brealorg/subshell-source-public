@@ -16,7 +16,7 @@ import io.github.brealorg.subshell.ui.redditWebUrl
  * this item, stays as written. SAVEDRESPONSES01: a Modmail reply and a ban
  * message fill a saved response the same way (author and subreddit; no post).
  */
-internal data class RemovalPlaceholderValues(
+data class RemovalPlaceholderValues(
     val author: String? = null,
     val kind: RedditModeratorQueueKind? = null,
     val community: String? = null,

@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.ui.app
 
+import io.github.brealorg.subshell.data.account.CommentTargetLookup
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -36,8 +37,8 @@ internal fun userProfileContents(
     redditSavedHistoryState: RedditSavedHistoryUiState,
     onRefreshRedditSavedHistory: (String, String) -> Unit,
     onAppendRedditSavedHistory: (String, String) -> Unit,
-    onResolveRedditProfileCommentTarget: (String, String, String, (Post?) -> Unit) -> Unit,
-    onResolveRedditSavedCommentTarget: (String, String, String, (Post?) -> Unit) -> Unit,
+    onResolveRedditProfileCommentTarget: (String, String, String, (CommentTargetLookup) -> Unit) -> Unit,
+    onResolveRedditSavedCommentTarget: (String, String, String, (CommentTargetLookup) -> Unit) -> Unit,
     onAuthorizeRedditProfileHistory: (String, String) -> Unit,
     contentSafetyState: ContentSafetyUiState,
     onRefreshBlockedAccounts: (String) -> Unit,

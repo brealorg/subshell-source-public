@@ -227,9 +227,9 @@ internal fun DiagnosticsScreen(
             }.onFailure {
                 showMessage(
                     if (markUserIncident) {
-                        "Couldn't create problem report"
+                        context.getString(R.string.diag_ui_report_failed_problem)
                     } else {
-                        "Couldn't create diagnostic report"
+                        context.getString(R.string.diag_ui_report_failed)
                     },
                 )
             }
@@ -241,11 +241,15 @@ internal fun DiagnosticsScreen(
     fun runRedditAccessCheck(check: suspend () -> RedditAccessCheckResult) {
         accessCheckBusy = true
         coroutineScope.launch {
+            // REFINE05_A_FAILED_ACCESS_CHECK_DOES_NOT_ASK_TO_SIGN_IN_V1: a dropped connection is
+            // not a missing sign-in; only NotChecked (no session) asks the reader to sign in.
+            var failed = false
             val result = try {
                 check()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
+                failed = true
                 RedditAccessCheckResult.NotChecked
             } finally {
                 accessCheckBusy = false
@@ -255,7 +259,7 @@ internal fun DiagnosticsScreen(
                 withContext(Dispatchers.IO) { accessCheckStore.write(result.probes, now) }
                 accessCheck = RedditAccessCheckRecord(now, result.probes)
             } else {
-                showMessage("Couldn't check. Sign in to Reddit, then try again")
+                showMessage(context.getString(R.string.diag_ui_access_failed).takeIf { failed } ?: context.getString(R.string.diag_ui_access_sign_in))
             }
         }
     }
@@ -279,12 +283,9 @@ internal fun DiagnosticsScreen(
     if (clearConfirmationVisible) {
         AlertDialog(
             onDismissRequest = { clearConfirmationVisible = false },
-            title = { Text("Clear diagnostic history?") },
+            title = { Text(stringResource(R.string.diag_ui_clear_title)) },
             text = {
-                Text(
-                    "This deletes the local diagnostic event history and crash records. " +
-                        "It does not change your Reddit data or app settings.",
-                )
+                Text(stringResource(R.string.diag_ui_clear_text))
             },
             confirmButton = {
                 TextButton(
@@ -307,16 +308,16 @@ internal fun DiagnosticsScreen(
                             }
                             accessCheck = null
                             reloadDetailed()
-                            showMessage("Diagnostic history cleared")
+                            showMessage(context.getString(R.string.diag_ui_cleared))
                         }
                     },
                 ) {
-                    Text("Clear")
+                    Text(stringResource(R.string.all_clear))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { clearConfirmationVisible = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.all_cancel))
                 }
             },
         )
@@ -389,13 +390,13 @@ internal fun DiagnosticsScreen(
                     .selectableGroup(),
             ) {
                 Text(
-                    text = "Filter by subsystem",
+                    text = stringResource(R.string.diag_ui_filter_subsystem),
                     style = MaterialTheme.typography.headlineSmall,
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
                 )
                 SubsystemSheetRow(
                     selected = subsystemFilterName == ALL_FILTER,
-                    label = "All subsystems",
+                    label = stringResource(R.string.diag_ui_all_subsystems),
                     onClick = {
                         subsystemFilterName = ALL_FILTER
                         subsystemSheetVisible = false
@@ -438,11 +439,11 @@ internal fun DiagnosticsScreen(
                         showMessage(
                             when (outcome) {
                                 PrefilledDiagnosticIssueOutcome.OPENED_REPORT_COPIED ->
-                                    "Report copied. Paste it into Diagnostic report on GitHub"
+                                    context.getString(R.string.diag_ui_github_copied)
                                 PrefilledDiagnosticIssueOutcome.OPENED_REPORT_NOT_COPIED ->
-                                    "GitHub issue opened. Copy the report here to add it"
+                                    context.getString(R.string.diag_ui_github_not_copied)
                                 PrefilledDiagnosticIssueOutcome.NOT_OPENED ->
-                                    "No browser is available to open the GitHub issue"
+                                    context.getString(R.string.diag_ui_no_browser)
                             },
                         )
                     }
@@ -457,9 +458,9 @@ internal fun DiagnosticsScreen(
                         )
                         showMessage(
                             if (shared) {
-                                "Diagnostic report ready to email"
+                                context.getString(R.string.diag_ui_email_ready)
                             } else {
-                                "No email app is available to send the report"
+                                context.getString(R.string.diag_ui_no_email)
                             },
                         )
                     }
@@ -468,9 +469,9 @@ internal fun DiagnosticsScreen(
                     val copied = copyDiagnosticReport(context, report)
                     showMessage(
                         if (copied) {
-                            "Diagnostics copied"
+                            context.getString(R.string.diag_ui_copied)
                         } else {
-                            "Clipboard unavailable"
+                            context.getString(R.string.diag_ui_clipboard_unavailable)
                         },
                     )
                 },
@@ -478,9 +479,9 @@ internal fun DiagnosticsScreen(
                     val shared = shareDiagnosticReport(context, report)
                     showMessage(
                         if (shared) {
-                            "Diagnostic report ready to share"
+                            context.getString(R.string.diag_ui_share_ready)
                         } else {
-                            "No app is available to share the report"
+                            context.getString(R.string.diag_ui_no_share)
                         },
                     )
                 },
@@ -505,10 +506,10 @@ internal fun DiagnosticsScreen(
         val routeTopBarScroll = rememberRouteTopBarScrollBehavior()
         Column(Modifier.fillMaxSize().nestedScroll(routeTopBarScroll.nestedScrollConnection)) {
             RouteTopBar(
-                title = { Text("Diagnostics") },
+                title = { Text(stringResource(R.string.diag_ui_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Symbols.ArrowBack, contentDescription = "Back")
+                        Icon(Symbols.ArrowBack, contentDescription = stringResource(R.string.all_back))
                     }
                 },
                 actions = {
@@ -517,14 +518,14 @@ internal fun DiagnosticsScreen(
                             onClick = { overflowVisible = true },
                             enabled = snapshot.events.isNotEmpty(),
                         ) {
-                            Icon(Symbols.MoreVert, contentDescription = "More options")
+                            Icon(Symbols.MoreVert, contentDescription = stringResource(R.string.diag_ui_more_options))
                         }
                         DropdownMenu(
                             expanded = overflowVisible,
                             onDismissRequest = { overflowVisible = false },
                         ) {
                             DropdownMenuItem(
-                                text = { Text("Clear diagnostic history") },
+                                text = { Text(stringResource(R.string.diag_ui_clear_menu)) },
                                 onClick = {
                                     overflowVisible = false
                                     clearConfirmationVisible = true
@@ -571,7 +572,7 @@ internal fun DiagnosticsScreen(
                             )
                             Spacer(Modifier.width(10.dp))
                         }
-                        Text(if (reportBusy) "Creating report…" else "Create diagnostic report")
+                        Text(if (reportBusy) stringResource(R.string.diag_ui_creating) else stringResource(R.string.diag_ui_create))
                     }
                 }
 
@@ -588,12 +589,11 @@ internal fun DiagnosticsScreen(
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Text(
-                                text = "Something went wrong?",
+                                text = stringResource(R.string.diag_ui_incident_title),
                                 style = MaterialTheme.typography.titleMedium,
                             )
                             Text(
-                                text = "Mark this moment and open a diagnostic report preview. " +
-                                    "No screenshot, typed description or Reddit content is captured.",
+                                text = stringResource(R.string.diag_ui_incident_text),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -610,7 +610,7 @@ internal fun DiagnosticsScreen(
                                     modifier = Modifier.size(18.dp),
                                 )
                                 Spacer(Modifier.width(8.dp))
-                                Text("Report a problem")
+                                Text(stringResource(R.string.diag_ui_report_problem))
                             }
                         }
                     }
@@ -675,7 +675,7 @@ internal fun DiagnosticsScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Text(
-                            text = "Severity",
+                            text = stringResource(R.string.diag_ui_severity),
                             style = MaterialTheme.typography.titleSmall,
                         )
                         // LOWUI7_PREVIEWS_GROW_WITH_LARGE_TEXT_V1 (OCB-316): the chips
@@ -688,7 +688,7 @@ internal fun DiagnosticsScreen(
                         ) {
                             DiagnosticFilterChip(
                                 selected = levelFilterName == ALL_FILTER,
-                                label = "All",
+                                label = stringResource(R.string.diag_ui_all_levels),
                                 onClick = { levelFilterName = ALL_FILTER },
                             )
                             DiagnosticLevel.entries.forEach { level ->
@@ -702,7 +702,7 @@ internal fun DiagnosticsScreen(
 
                         SubsystemFilterSurface(
                             selectedLabel = subsystemFilter?.let(::diagnosticSubsystemLabel)
-                                ?: "All subsystems",
+                                ?: stringResource(R.string.diag_ui_all_subsystems),
                             onClick = { subsystemSheetVisible = true },
                         )
                     }
@@ -717,14 +717,14 @@ internal fun DiagnosticsScreen(
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(
-                                "Event history",
+                                stringResource(R.string.diag_ui_event_history),
                                 style = MaterialTheme.typography.titleLarge,
                             )
                             Text(
                                 if (levelFilter == null && subsystemFilter == null) {
-                                    "Newest events first"
+                                    stringResource(R.string.diag_ui_newest_first)
                                 } else {
-                                    "Filtered event history"
+                                    stringResource(R.string.diag_ui_filtered_history)
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -810,11 +810,11 @@ private fun DiagnosticsStatusCard(
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        "Diagnostics active",
+                        stringResource(R.string.diag_ui_active),
                         style = MaterialTheme.typography.titleLarge,
                     )
                     Text(
-                        "Always on · stored locally",
+                        stringResource(R.string.diag_ui_always_on),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -827,32 +827,34 @@ private fun DiagnosticsStatusCard(
             ) {
                 DiagnosticMetric(
                     value = "${snapshot.events.size}",
-                    label = "Events",
+                    label = stringResource(R.string.diag_ui_metric_events),
                     modifier = Modifier.weight(1f),
                 )
                 DiagnosticMetric(
                     value = formatDiagnosticBytes(snapshot.bytesUsed),
-                    label = "Stored",
+                    label = stringResource(R.string.diag_ui_metric_stored),
                     modifier = Modifier.weight(1f),
                 )
                 DiagnosticMetric(
-                    value = "On",
-                    label = "Auto-prune",
+                    value = stringResource(R.string.diag_ui_metric_on),
+                    label = stringResource(R.string.diag_ui_metric_auto_prune),
                     modifier = Modifier.weight(1f),
                 )
             }
 
             if (snapshot.invalidRecordCount > 0 || snapshot.droppedEventCount > 0L) {
+                val prunedText = stringResource(R.string.diag_ui_pruned, snapshot.droppedEventCount)
+                val invalidText = stringResource(R.string.diag_ui_invalid, snapshot.invalidRecordCount)
                 Text(
                     buildString {
                         if (snapshot.droppedEventCount > 0L) {
-                            append("${snapshot.droppedEventCount} old events pruned")
+                            append(prunedText)
                         }
                         if (snapshot.droppedEventCount > 0L && snapshot.invalidRecordCount > 0) {
                             append(" · ")
                         }
                         if (snapshot.invalidRecordCount > 0) {
-                            append("${snapshot.invalidRecordCount} invalid records ignored")
+                            append(invalidText)
                         }
                     },
                     style = MaterialTheme.typography.labelMedium,
@@ -911,13 +913,11 @@ private fun RedditAccessCheckCard(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
-                text = "Reddit access",
+                text = stringResource(R.string.diag_ui_access_title),
                 style = MaterialTheme.typography.titleMedium,
             )
             Text(
-                text = "Asks Reddit once for each kind of thing subshell reads, with your account, " +
-                    "and shows which ones Reddit answers. Nothing on Reddit changes. " +
-                    "The result goes into the diagnostic report.",
+                text = stringResource(R.string.diag_ui_access_text),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -925,7 +925,7 @@ private fun RedditAccessCheckCard(
                 val asked = checked.probes.filter { it.outcome != RedditAccessProbeOutcome.SKIPPED }
                 val working = asked.count { it.outcome == RedditAccessProbeOutcome.ANSWERED }
                 Text(
-                    text = "Checked ${diagnosticEventTime(checked.checkedAtEpochMs)}: $working of ${asked.size} work",
+                    text = stringResource(R.string.diag_ui_access_checked, diagnosticEventTime(checked.checkedAtEpochMs), working, asked.size),
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.padding(top = 8.dp),
                 )
@@ -961,45 +961,47 @@ private fun RedditAccessCheckCard(
                 if (busy) {
                     InlineProgressIndicator()
                     Spacer(Modifier.width(8.dp))
-                    Text("Checking Reddit access…")
+                    Text(stringResource(R.string.diag_ui_checking))
                 } else {
-                    Text(if (record == null) "Check Reddit access" else "Check again")
+                    Text(if (record == null) stringResource(R.string.diag_ui_check) else stringResource(R.string.diag_ui_check_again))
                 }
             }
         }
     }
 }
 
+@Composable
 internal fun redditAccessEndpointLabel(endpoint: String): String = when (endpoint) {
-    "me" -> "Your account"
-    "prefs" -> "Account preferences"
-    "subscriptions" -> "Joined communities"
-    "best" -> "Home feed"
-    "popular" -> "Popular"
-    "community_about" -> "Community page"
-    "thread" -> "Post with comments"
-    "api_info" -> "Post lookup"
-    "by_id" -> "Post by ID"
-    "morechildren" -> "More replies"
-    "duplicates" -> "Other discussions"
-    "user_about" -> "Your profile"
-    "user_comments" -> "Your comments"
-    "inbox" -> "Inbox"
-    "search_posts" -> "Search posts"
-    "search_communities" -> "Search communities"
-    "multis" -> "Custom feeds"
+    "me" -> stringResource(R.string.diag_ui_ep_me)
+    "prefs" -> stringResource(R.string.diag_ui_ep_prefs)
+    "subscriptions" -> stringResource(R.string.diag_ui_ep_subscriptions)
+    "best" -> stringResource(R.string.diag_ui_ep_best)
+    "popular" -> stringResource(R.string.diag_ui_ep_popular)
+    "community_about" -> stringResource(R.string.diag_ui_ep_community_about)
+    "thread" -> stringResource(R.string.diag_ui_ep_thread)
+    "api_info" -> stringResource(R.string.diag_ui_ep_api_info)
+    "by_id" -> stringResource(R.string.diag_ui_ep_by_id)
+    "morechildren" -> stringResource(R.string.diag_ui_ep_morechildren)
+    "duplicates" -> stringResource(R.string.diag_ui_ep_duplicates)
+    "user_about" -> stringResource(R.string.diag_ui_ep_user_about)
+    "user_comments" -> stringResource(R.string.diag_ui_ep_user_comments)
+    "inbox" -> stringResource(R.string.diag_ui_ep_inbox)
+    "search_posts" -> stringResource(R.string.diag_ui_ep_search_posts)
+    "search_communities" -> stringResource(R.string.diag_ui_ep_search_communities)
+    "multis" -> stringResource(R.string.diag_ui_ep_multis)
     else -> endpoint
 }
 
+@Composable
 internal fun redditAccessProbeStatus(probe: RedditAccessProbe): String = when (probe.outcome) {
-    RedditAccessProbeOutcome.ANSWERED -> "Works"
-    RedditAccessProbeOutcome.SKIPPED -> "Not checked"
-    RedditAccessProbeOutcome.PROTOCOL_FAILURE -> "Unreadable answer"
-    RedditAccessProbeOutcome.TRANSPORT_FAILURE -> "No connection"
+    RedditAccessProbeOutcome.ANSWERED -> stringResource(R.string.diag_ui_st_works)
+    RedditAccessProbeOutcome.SKIPPED -> stringResource(R.string.diag_ui_st_not_checked)
+    RedditAccessProbeOutcome.PROTOCOL_FAILURE -> stringResource(R.string.diag_ui_st_unreadable)
+    RedditAccessProbeOutcome.TRANSPORT_FAILURE -> stringResource(R.string.diag_ui_st_no_connection)
     RedditAccessProbeOutcome.HTTP_FAILURE -> when {
-        probe.detail == REDDIT_BLOCK_PAGE_REASON -> "Blocked by Reddit (${probe.statusCode})"
-        probe.statusCode == 429 -> "Too many requests (429)"
-        else -> "Refused (${probe.statusCode})"
+        probe.detail == REDDIT_BLOCK_PAGE_REASON -> stringResource(R.string.diag_ui_st_blocked, probe.statusCode ?: 0)
+        probe.statusCode == 429 -> stringResource(R.string.diag_ui_st_too_many)
+        else -> stringResource(R.string.diag_ui_st_refused, probe.statusCode ?: 0)
     }
 }
 
@@ -1036,16 +1038,16 @@ private fun PrivacyBoundaryCard(
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
-                        "Private by design",
+                        stringResource(R.string.diag_ui_private_design),
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
                         // PRIVATEPREFS03_PRIVATE_DATA_STATUS_V1: a lost key is visible without opening Details.
                         if (privateData != null && privateData.cannotOpen > 0) {
-                            "${privateData.cannotOpen} private values cannot be opened"
+                            stringResource(R.string.diag_ui_cannot_open, privateData.cannotOpen)
                         } else {
-                            "No Reddit content or credentials are collected"
+                            stringResource(R.string.diag_ui_no_content)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1054,14 +1056,12 @@ private fun PrivacyBoundaryCard(
                     )
                 }
                 TextButton(onClick = onToggle) {
-                    Text(if (expanded) "Hide" else "Details")
+                    Text(if (expanded) stringResource(R.string.diag_ui_hide) else stringResource(R.string.diag_ui_details))
                 }
             }
             AnimatedVisibility(visible = expanded) {
                 Text(
-                    text = "subshell stores structured app events only. OAuth tokens, cookies, " +
-                        "usernames, request/response bodies and message text are excluded from " +
-                        "the diagnostic buffer." +
+                    text = stringResource(R.string.diag_ui_private_details) +
                         (privateData?.let { "\n\n" + it.line() } ?: ""),
                     modifier = Modifier.padding(top = 10.dp),
                     style = MaterialTheme.typography.bodySmall,
@@ -1113,7 +1113,7 @@ private fun SubsystemFilterSurface(
                 modifier = Modifier.size(20.dp),
             )
             Text(
-                "Subsystem",
+                stringResource(R.string.diag_ui_subsystem),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1178,14 +1178,14 @@ private fun DiagnosticsEmptyState(filtered: Boolean) {
                 }
             }
             Text(
-                text = if (filtered) "No matching events" else "No diagnostic events yet",
+                text = if (filtered) stringResource(R.string.diag_ui_no_matching) else stringResource(R.string.diag_ui_no_events),
                 style = MaterialTheme.typography.titleMedium,
             )
             Text(
                 text = if (filtered) {
-                    "Change the filters to see more of the stored history."
+                    stringResource(R.string.diag_ui_change_filters)
                 } else {
-                    "subshell will add structured events here as the app runs."
+                    stringResource(R.string.diag_ui_will_add)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1346,18 +1346,18 @@ private fun DiagnosticReportPreviewSheet(
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    "Diagnostic report",
+                    stringResource(R.string.diag_ui_report_title),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    "Preview · the shared report holds the last 14 days of events",
+                    stringResource(R.string.diag_ui_preview_note),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             IconButton(onClick = onClose) {
-                Icon(Symbols.Close, contentDescription = "Close")
+                Icon(Symbols.Close, contentDescription = stringResource(R.string.all_close))
             }
         }
 
@@ -1390,7 +1390,7 @@ private fun DiagnosticReportPreviewSheet(
                     .heightIn(min = 52.dp),
                 shape = MaterialTheme.shapes.extraLarge,
             ) {
-                Text("Open prefilled GitHub issue")
+                Text(stringResource(R.string.diag_ui_open_github))
             }
         }
 
@@ -1402,7 +1402,7 @@ private fun DiagnosticReportPreviewSheet(
                     .heightIn(min = 52.dp),
                 shape = MaterialTheme.shapes.extraLarge,
             ) {
-                Text("Send report by email")
+                Text(stringResource(R.string.diag_ui_send_email))
             }
         }
 
@@ -1419,7 +1419,7 @@ private fun DiagnosticReportPreviewSheet(
                 modifier = Modifier.size(20.dp),
             )
             Spacer(Modifier.width(10.dp))
-            Text("Copy diagnostics")
+            Text(stringResource(R.string.diag_ui_copy))
         }
 
         Button(
@@ -1435,7 +1435,7 @@ private fun DiagnosticReportPreviewSheet(
                 modifier = Modifier.size(20.dp),
             )
             Spacer(Modifier.width(10.dp))
-            Text(if (canonicalDestinationsConfigured) "Share another way" else "Share report")
+            Text(if (canonicalDestinationsConfigured) stringResource(R.string.diag_ui_share_other) else stringResource(R.string.diag_ui_share))
         }
     }
 }
@@ -1483,10 +1483,11 @@ private fun diagnosticOperationLabel(event: DiagnosticEvent): String = when (eve
     DiagnosticOperation.NSFW_COMMUNITIES_NONE_OFFERED -> "Reddit offered no NSFW communities"
 }
 
+@Composable
 private fun diagnosticLevelLabel(level: DiagnosticLevel): String = when (level) {
-    DiagnosticLevel.INFO -> "Info"
-    DiagnosticLevel.WARNING -> "Warning"
-    DiagnosticLevel.ERROR -> "Error"
+    DiagnosticLevel.INFO -> stringResource(R.string.diag_ui_level_info)
+    DiagnosticLevel.WARNING -> stringResource(R.string.diag_ui_level_warning)
+    DiagnosticLevel.ERROR -> stringResource(R.string.diag_ui_level_error)
 }
 
 private fun diagnosticSubsystemLabel(subsystem: DiagnosticSubsystem): String =

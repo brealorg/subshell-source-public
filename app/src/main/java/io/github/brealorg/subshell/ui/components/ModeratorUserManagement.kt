@@ -95,11 +95,33 @@ data class ModeratorUserManagementEntryPoints(
     val searchPeople: (String) -> Unit = {},
     // REFINE03_THE_MODERATE_SHEET_BANS_OR_MUTES_THE_AUTHOR_V1: opens the Ban or Mute editor
     // with the name filled in; the editor still sends nothing until its own button.
-    val openEditor: (String, String, ModeratorUserEditorKind) -> Unit = { _, _, _ -> },
+    // REFINE05_A_BAN_FROM_A_POST_FILLS_THE_POSTS_PLACEHOLDERS_V1: the post's title, link and kind
+    // go along, so a saved response's {{title}}/{{link}}/{{kind}} are filled as in Remove.
+    val openEditor: (String, String, ModeratorUserEditorKind, RemovalPlaceholderValues?) -> Unit = { _, _, _, _ -> },
     val editorPrefill: ModeratorUserEditorPrefill? = null,
+    // REFINE05_MOD_LISTS_AND_LOG_SHOW_PRIVATE_NOTES_V1: the reader's private note on a user, as on
+    // queue cards and in Modmail.
+    val userTagFor: (String) -> io.github.brealorg.subshell.ui.UserTag? = { null },
 )
 
 enum class ModeratorUserEditorKind { BAN, MUTE }
+
+/**
+ * REFINE05_A_BAN_FROM_A_POST_FILLS_THE_POSTS_PLACEHOLDERS_V1: the post's values while the editor
+ * still bans the author it was opened for; author and community always.
+ */
+internal fun banPlaceholderValues(
+    postPlaceholders: RemovalPlaceholderValues?,
+    initialUsername: String,
+    normalizedUsername: String?,
+    communityName: String,
+): RemovalPlaceholderValues =
+    (
+        postPlaceholders?.takeIf {
+            normalizedUsername != null &&
+                normalizedUsername.equals(initialUsername.trim().removePrefix("u/"), ignoreCase = true)
+        } ?: RemovalPlaceholderValues.NONE
+    ).copy(author = placeholderAuthor(normalizedUsername), community = communityName)
 
 /** The editor User management opens with, taken once by the dialog of the same account and community. */
 @androidx.compose.runtime.Stable
@@ -109,6 +131,7 @@ class ModeratorUserEditorPrefill {
         val communityName: String,
         val username: String,
         val kind: ModeratorUserEditorKind,
+        val placeholders: RemovalPlaceholderValues? = null,
     )
 
     var request by mutableStateOf<Request?>(null)
@@ -179,6 +202,7 @@ fun ModeratorUserManagementDialog(
     var showMuteEditor by remember(accountStableId, community) { mutableStateOf(false) }
     var showApproveEditor by remember(accountStableId, community) { mutableStateOf(false) }
     var prefilledUsername by remember(accountStableId, community) { mutableStateOf("") }
+    var prefilledPlaceholders by remember(accountStableId, community) { mutableStateOf<RemovalPlaceholderValues?>(null) }
     val prefillHolder = entryPoints.editorPrefill
     val prefill = prefillHolder?.request?.takeIf { request ->
         request.accountStableId == accountStableId && request.communityName.equals(community, ignoreCase = true)
@@ -187,6 +211,7 @@ fun ModeratorUserManagementDialog(
         val request = prefill ?: return@LaunchedEffect
         prefillHolder.request = null // non-null: a prefill came from it
         prefilledUsername = request.username
+        prefilledPlaceholders = request.placeholders
         showApproveEditor = false
         when (request.kind) {
             ModeratorUserEditorKind.BAN -> {
@@ -202,7 +227,10 @@ fun ModeratorUserManagementDialog(
         }
     }
     LaunchedEffect(showBanEditor, showMuteEditor) {
-        if (!showBanEditor && !showMuteEditor) prefilledUsername = ""
+        if (!showBanEditor && !showMuteEditor) {
+            prefilledUsername = ""
+            prefilledPlaceholders = null
+        }
     }
     var pendingUnban by remember(accountStableId, community) {
         mutableStateOf<RedditBannedUser?>(null)
@@ -343,6 +371,7 @@ fun ModeratorUserManagementDialog(
                         ) {
                             ModeratorBanUserEditor(
                                 initialUsername = prefilledUsername,
+                                postPlaceholders = prefilledPlaceholders,
                                 accountStableId = accountStableId,
                                 communityName = community,
                                 activeUsername = activeUsername,
@@ -914,10 +943,12 @@ private fun ModeratorBannedUserCard(
                 )
             },
             content = {
-                Text(
-                    text = stringResource(R.string.comp_u, user.username),
-                    fontWeight = FontWeight.SemiBold,
-                )
+                NameWithUserTag(tag = LocalModeratorUserManagement.current.userTagFor(user.username)) {
+                    Text(
+                        text = stringResource(R.string.comp_u, user.username),
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             },
             supportingContent = {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -989,7 +1020,9 @@ private fun ModeratorMutedUserCard(
                 ModeratorUserAvatar(user.username, user.avatarImageUri, 44)
             },
             content = {
-                Text(stringResource(R.string.comp_u, user.username), fontWeight = FontWeight.SemiBold)
+                NameWithUserTag(tag = LocalModeratorUserManagement.current.userTagFor(user.username)) {
+                    Text(stringResource(R.string.comp_u, user.username), fontWeight = FontWeight.SemiBold)
+                }
             },
             supportingContent = {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1056,7 +1089,9 @@ private fun ModeratorApprovedUserCard(
                 ModeratorUserAvatar(user.username, user.avatarImageUri, 44)
             },
             content = {
-                Text(stringResource(R.string.comp_u, user.username), fontWeight = FontWeight.SemiBold)
+                NameWithUserTag(tag = LocalModeratorUserManagement.current.userTagFor(user.username)) {
+                    Text(stringResource(R.string.comp_u, user.username), fontWeight = FontWeight.SemiBold)
+                }
             },
             supportingContent = {
                 user.createdEpochSeconds?.let { epoch ->
@@ -1089,6 +1124,7 @@ private fun ModeratorBanUserEditor(
     onConfirm: (RedditModeratorUserBanRequest) -> Unit,
     onBack: () -> Unit,
     initialUsername: String = "",
+    postPlaceholders: RemovalPlaceholderValues? = null,
 ) {
     var username by rememberSaveable { mutableStateOf("") }
     var selectedPerson by remember { mutableStateOf<RedditPeopleSearchItem?>(null) }
@@ -1327,7 +1363,7 @@ private fun ModeratorBanUserEditor(
                     onUse = { text ->
                         messageToUser = fillRemovalPlaceholders(
                             text,
-                            RemovalPlaceholderValues(author = placeholderAuthor(normalizedUsername), community = communityName),
+                            banPlaceholderValues(postPlaceholders, initialUsername, normalizedUsername, communityName),
                         ).take(MODERATOR_BAN_MESSAGE_MAX_CHARS)
                     },
                 )

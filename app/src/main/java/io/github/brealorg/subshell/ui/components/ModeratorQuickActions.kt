@@ -294,13 +294,13 @@ internal fun ModeratorQuickActionsHost(
             onBanAuthor = manageUsers?.let { name ->
                 { author: String ->
                     closeSheet()
-                    userManagement.openEditor(name, author, ModeratorUserEditorKind.BAN)
+                    userManagement.openEditor(name, author, ModeratorUserEditorKind.BAN, removalPlaceholderValues(target, removalSubject))
                 }
             },
             onMuteAuthor = manageUsers?.let { name ->
                 { author: String ->
                     closeSheet()
-                    userManagement.openEditor(name, author, ModeratorUserEditorKind.MUTE)
+                    userManagement.openEditor(name, author, ModeratorUserEditorKind.MUTE, null)
                 }
             },
         )
@@ -460,6 +460,9 @@ internal fun ModeratorQuickActionsHost(
 internal fun ModeratorQueueItemActions(
     item: RedditModeratorQueueItem,
     inProgress: Boolean,
+    // REFINE05_THE_QUEUE_SHEET_CHANGES_A_POSTS_FLAIR_V1: as the sheet from a post's menu; null where
+    // the card cannot open its post (Mod tools' list).
+    onChangeFlair: (() -> Unit)? = null,
 ) {
     val entries = LocalModeratorQuickActions.current ?: return
     val target = item.reportTarget()
@@ -486,7 +489,7 @@ internal fun ModeratorQueueItemActions(
             Text(stringResource(R.string.comp_remove))
         }
         Spacer(Modifier.weight(1f))
-        IconButton(onClick = { entries.openSheet(target, null, item.author, item.removalSubject().postTitle) }) {
+        IconButton(onClick = { entries.openSheet(target, onChangeFlair.takeIf { item.kind == RedditModeratorQueueKind.POST }, item.author, item.removalSubject().postTitle) }) {
             Icon(Symbols.MoreVert, contentDescription = stringResource(R.string.comp_more_moderator_actions))
         }
     }

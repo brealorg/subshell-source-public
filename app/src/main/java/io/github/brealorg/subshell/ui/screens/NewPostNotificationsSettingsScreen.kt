@@ -23,6 +23,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import io.github.brealorg.subshell.communityposts.COMMUNITY_COMMENTS_NOTIFICATION_CHANNEL_ID
+import io.github.brealorg.subshell.communityposts.COMMUNITY_POSTS_NOTIFICATION_CHANNEL_ID
 import io.github.brealorg.subshell.communityposts.MAX_WATCHED_COMMUNITIES
 import io.github.brealorg.subshell.ui.SubshellState
 import io.github.brealorg.subshell.ui.components.RouteTopBar
@@ -41,6 +45,19 @@ internal fun NewPostNotificationsSettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val watched = state.watchedCommunityNames
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // REFINE05_NEW_POSTS_SAYS_ANDROID_TURNED_THEM_OFF_V1: as Notification types does; the page
+    // listed the watched communities while Android showed none of their posts.
+    var androidAllows by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf(io.github.brealorg.subshell.update.androidAllowsNotifications(context))
+    }
+    var blockedChannels by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf(newPostBlockedChannels(context))
+    }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        androidAllows = io.github.brealorg.subshell.update.androidAllowsNotifications(context)
+        blockedChannels = newPostBlockedChannels(context)
+    }
     val routeTopBarScroll = rememberRouteTopBarScrollBehavior()
     Column(modifier.fillMaxSize().nestedScroll(routeTopBarScroll.nestedScrollConnection)) {
         RouteTopBar(
@@ -65,6 +82,25 @@ internal fun NewPostNotificationsSettingsScreen(
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
+            if (state.communityPostNotificationsAvailable && !androidAllows) {
+                item("new-posts-android-off") {
+                    AndroidNotificationsOffCard(
+                        title = stringResource(R.string.notifications_android_off_title),
+                        text = stringResource(R.string.notifications_android_off_text),
+                    )
+                }
+            } else if (
+                state.communityPostNotificationsAvailable &&
+                watched.isNotEmpty() &&
+                COMMUNITY_POSTS_NOTIFICATION_CHANNEL_ID in blockedChannels
+            ) {
+                item("new-posts-channel-off") {
+                    AndroidNotificationsOffCard(
+                        title = stringResource(R.string.notifications_new_posts_channel_off_title),
+                        text = stringResource(R.string.notifications_new_posts_channel_off_text),
+                    )
+                }
+            }
             // ISSUE239_NEW_COMMENTS_IN_A_WATCHED_COMMUNITY_V1 (owner): the reader
             // decides; off by default. Their own posts and comments never notify.
             item("new-posts-comments") {
@@ -76,6 +112,7 @@ internal fun NewPostNotificationsSettingsScreen(
                     NotificationTypeRow(
                         title = stringResource(R.string.sw_also_new_comments),
                         description = stringResource(R.string.scr_a_notification_for_each_new_comment),
+                        offInAndroid = androidAllows && COMMUNITY_COMMENTS_NOTIFICATION_CHANNEL_ID in blockedChannels,
                         checked = state.notifyNewComments,
                         enabled = state.communityPostNotificationsAvailable,
                         onCheckedChange = state::updateNotifyNewComments,
@@ -115,6 +152,12 @@ internal fun NewPostNotificationsSettingsScreen(
         }
     }
 }
+
+private fun newPostBlockedChannels(context: android.content.Context): Set<String> =
+    io.github.brealorg.subshell.inbox.InboxNotificationChannels.blockedChannelIds(
+        context,
+        listOf(COMMUNITY_POSTS_NOTIFICATION_CHANNEL_ID, COMMUNITY_COMMENTS_NOTIFICATION_CHANNEL_ID),
+    )
 
 @Composable
 internal fun newPostNotificationsExplanation(available: Boolean, empty: Boolean): String = when {

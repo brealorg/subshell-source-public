@@ -855,6 +855,21 @@ fun rememberSubshellState(
                 ViewerControlsHide.entries,
                 DefaultSubshellSettings.viewerControlsHide,
             ),
+            initialViewerSwipeClose = enumValue(
+                SubshellSettings.VIEWER_SWIPE_CLOSE,
+                ViewerSwipeClose.entries,
+                DefaultSubshellSettings.viewerSwipeClose,
+            ),
+            initialViewerCloseAnimation = enumValue(
+                SubshellSettings.VIEWER_CLOSE_ANIMATION,
+                ViewerCloseAnimation.entries,
+                DefaultSubshellSettings.viewerCloseAnimation,
+            ),
+            initialViewerMotionSpeed = enumValue(
+                SubshellSettings.VIEWER_MOTION_SPEED,
+                ViewerMotionSpeed.entries,
+                DefaultSubshellSettings.viewerMotionSpeed,
+            ),
             initialSubredditLabelStyle = labelStyle,
             initialOpenKeyboardOnSearch = preferences.getBoolean("open_keyboard_on_search", DefaultSubshellSettings.openKeyboardOnSearch),
             initialVideoAutoplay = enumValue("video_autoplay", VideoAutoplay.entries, DefaultSubshellSettings.videoAutoplay),
@@ -911,6 +926,10 @@ fun rememberSubshellState(
             initialLandscapeVolumeGestureEnabled = preferences.getBoolean(
                 SubshellSettings.LANDSCAPE_VOLUME_GESTURE_ENABLED,
                 DefaultSubshellSettings.landscapeVolumeGestureEnabled,
+            ),
+            initialChristmasSnow = preferences.getBoolean(
+                SubshellSettings.CHRISTMAS_SNOW,
+                DefaultSubshellSettings.christmasSnow,
             ),
             initialSwipeActionsEnabled = preferences.getBoolean(
                 SubshellSettings.SWIPE_ACTIONS_ENABLED,

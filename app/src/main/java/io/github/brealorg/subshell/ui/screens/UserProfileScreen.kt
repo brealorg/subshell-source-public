@@ -1,5 +1,13 @@
 package io.github.brealorg.subshell.ui.screens
 
+import io.github.brealorg.subshell.data.account.CommentTargetLookup
+import io.github.brealorg.subshell.ui.components.SwipeActionSurface
+import io.github.brealorg.subshell.ui.components.commentSwipeActionVisual
+import io.github.brealorg.subshell.ui.components.commentSwipeActionEnabled
+import io.github.brealorg.subshell.ui.components.dispatchCommentSwipeAction
+import io.github.brealorg.subshell.ui.components.voteDirectionTint
+import io.github.brealorg.subshell.ui.components.voteDirectionIcon
+import io.github.brealorg.subshell.ui.theme.isDarkScheme
 import io.github.brealorg.subshell.ui.components.stickyHeaderOutsideCapture
 import io.github.brealorg.subshell.ui.components.scrollCaptureInProgress
 import androidx.compose.ui.res.pluralStringResource
@@ -63,6 +71,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import io.github.brealorg.subshell.ui.noticeFailure
 import io.github.brealorg.subshell.ui.error.LocalViewportErrorHostState
+import io.github.brealorg.subshell.ui.app.RedditLinkUnavailableReason
+import io.github.brealorg.subshell.ui.app.presentRedditLinkUnavailable
 import io.github.brealorg.subshell.ui.error.presentNotice
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
@@ -356,14 +366,14 @@ fun UserProfileScreen(
         String,
         String,
         String,
-        (Post?) -> Unit,
-    ) -> Unit = { _, _, _, onResolved -> onResolved(null) },
+        (CommentTargetLookup) -> Unit,
+    ) -> Unit = { _, _, _, onResolved -> onResolved(CommentTargetLookup.Failed) },
     onResolveRedditSavedCommentTarget: (
         String,
         String,
         String,
-        (Post?) -> Unit,
-    ) -> Unit = { _, _, _, onResolved -> onResolved(null) },
+        (CommentTargetLookup) -> Unit,
+    ) -> Unit = { _, _, _, onResolved -> onResolved(CommentTargetLookup.Failed) },
     onAuthorizeRedditProfileHistory: (String, String) -> Unit = { _, _ -> },
     blockedAccountsState: RedditBlockedAccountsUiState = RedditBlockedAccountsUiState(),
     onRefreshBlockedAccounts: (String) -> Unit = {},
@@ -724,6 +734,21 @@ fun UserProfileScreen(
     // for this account and this tab only.
     var savedSelection by remember(state.activeAccountId, authenticatedRedditMixedSaved) { mutableStateOf(emptySet<String>()) }
     val savedSelectionNotices = LocalViewportErrorHostState.current
+    // REFINE05_A_COMMENT_WHOSE_POST_CANNOT_BE_READ_SAYS_SO_V1: the tap did nothing (search links
+    // said so since ISSUE114); a switch to another account meanwhile stays silent.
+    fun commentPostUnavailable(tappedAccount: String) {
+        if (state.activeAccountId == tappedAccount) {
+            savedSelectionNotices?.presentRedditLinkUnavailable(RedditLinkUnavailableReason.POST_UNAVAILABLE)
+        }
+    }
+
+    // REFINE05_AN_UNREADABLE_COMMENT_POST_IS_TOLD_APART_FROM_A_FAILED_READ_V1: only a post Reddit
+    // does not have says so; a failed read is left to the history's own notice.
+    fun commentTargetPost(lookup: CommentTargetLookup, tappedAccount: String): Post? = when (lookup) {
+        is CommentTargetLookup.Found -> lookup.post
+        CommentTargetLookup.NotFound -> null.also { commentPostUnavailable(tappedAccount) }
+        CommentTargetLookup.Failed -> null
+    }
     val savedSelected = savedHistoryItems.filter { it.fullname in savedSelection }
     LaunchedEffect(savedHistoryItems) {
         val shown = savedHistoryItems.mapTo(HashSet()) { it.fullname }
@@ -2070,11 +2095,13 @@ fun UserProfileScreen(
                             if (authenticatedRedditProfileComments) {
                                 {
                                     captureCommentReturn(comment.id)
+                                    val tappedAccount = state.activeAccountId
                                     onResolveRedditProfileCommentTarget(
-                                        state.activeAccountId,
+                                        tappedAccount,
                                         username,
                                         comment.postId,
-                                    ) { post ->
+                                    ) { lookup ->
+                                        val post = commentTargetPost(lookup, tappedAccount)
                                         if (post != null) {
                                             uiDebugLog(
                                                 "SubshellCommentNav",
@@ -2293,11 +2320,13 @@ fun UserProfileScreen(
                                         onOpen = target?.let { resolvedTarget ->
                                             {
                                                 captureSavedCommentReturn(item)
+                                                val tappedAccount = state.activeAccountId
                                                 onResolveRedditSavedCommentTarget(
-                                                    state.activeAccountId,
+                                                    tappedAccount,
                                                     username,
                                                     resolvedTarget.postId,
-                                                ) { post ->
+                                                ) { lookup ->
+                                                    val post = commentTargetPost(lookup, tappedAccount)
                                                     if (post != null) {
                                                         openContentSelection(
                                                             selectedPost = post,
@@ -2308,6 +2337,7 @@ fun UserProfileScreen(
                                             }
                                         },
                                         savedMenu = { SavedCommentMenu(item, state) },
+                                        swipeEnabled = savedSelection.isEmpty(),
                                     )
                                 }
                             }
@@ -3424,7 +3454,11 @@ internal fun ProfileComment(
     onOpen: (() -> Unit)?,
     saved: Boolean = false,
     savedMenu: (@Composable () -> Unit)? = null,
+    // REFINE05_A_PROFILE_OR_SAVED_COMMENT_IS_SHARED_COPIED_AND_SWIPED_V1: off while Saved selects.
+    swipeEnabled: Boolean = true,
 ) {
+    val voteTarget = profileCommentVoteTarget(comment)
+    val swipeVote = state.effectiveCommentVote(voteTarget)
     val communityName = (comment.community ?: relatedPost?.community)
         ?.trim()
         ?.removePrefix("/r/")
@@ -3444,10 +3478,36 @@ internal fun ProfileComment(
         ?: stringResource(R.string.all_open_discussion)
     val communityLabel = communityName?.let(state::subredditLabel) ?: stringResource(R.string.all_reddit)
 
+    // REFINE05_A_PROFILE_OR_SAVED_COMMENT_IS_SHARED_COPIED_AND_SWIPED_V1: the thread's comment swipes.
+    SwipeActionSurface(
+        modifier = Modifier.fillMaxWidth(),
+        enabled = swipeEnabled && state.swipeActionsEnabled,
+        reduceMotion = state.motionReduced,
+        leftAction = commentSwipeActionVisual(
+            action = state.commentSwipeLeftAction,
+            vote = swipeVote,
+            enabled = commentSwipeActionEnabled(state, voteTarget, state.commentSwipeLeftAction),
+            voteColorPalette = state.voteColorPalette,
+            voteControlMode = state.voteControlMode,
+            darkTheme = isDarkScheme(),
+            accent = MaterialTheme.colorScheme.primary,
+        ),
+        rightAction = commentSwipeActionVisual(
+            action = state.commentSwipeRightAction,
+            vote = swipeVote,
+            enabled = commentSwipeActionEnabled(state, voteTarget, state.commentSwipeRightAction),
+            voteColorPalette = state.voteColorPalette,
+            voteControlMode = state.voteControlMode,
+            darkTheme = isDarkScheme(),
+            accent = MaterialTheme.colorScheme.primary,
+        ),
+        onLeft = { dispatchCommentSwipeAction(state, voteTarget, state.commentSwipeLeftAction, threadPostId = comment.postId) },
+        onRight = { dispatchCommentSwipeAction(state, voteTarget, state.commentSwipeRightAction, threadPostId = comment.postId) },
+    ) { swipeModifier ->
     // M3225_LIST_ROWS_ARE_LIST_ITEMS_V1: a comment card (Markdown body, not a
     // list row); its click is clipped to the card and says it is a button.
     Surface(
-        modifier = Modifier
+        modifier = swipeModifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
             .clickable(enabled = onOpen != null, role = Role.Button) { onOpen?.invoke() },
@@ -3506,7 +3566,7 @@ internal fun ProfileComment(
                         modifier = Modifier.size(18.dp),
                     )
                 }
-                savedMenu?.invoke()
+                if (savedMenu != null) savedMenu() else CommentCardMenu(comment, state)
             }
             Text(
                 text = postTitle,
@@ -3520,15 +3580,49 @@ internal fun ProfileComment(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Text(
-                text = pluralStringResource(R.plurals.profile_points, comment.score, comment.score),
-                modifier = Modifier.padding(top = 8.dp),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            val score = state.effectiveCommentScore(voteTarget)
+            // A vote shows by colour and by its icon's shape (ISSUE218_VOTE_TINTS_PER_THEME_V1).
+            val voteTint = if (swipeVote == 0) {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            } else {
+                voteDirectionTint(swipeVote, state.voteColorPalette, isDarkScheme(), MaterialTheme.colorScheme.primary)
+            }
+            Row(modifier = Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (swipeVote != 0) {
+                    Icon(
+                        imageVector = voteDirectionIcon(swipeVote, state.voteControlMode),
+                        contentDescription = stringResource(
+                            if (swipeVote > 0) R.string.profile_comment_upvoted else R.string.profile_comment_downvoted,
+                        ),
+                        tint = voteTint,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                }
+                Text(
+                    text = pluralStringResource(R.plurals.profile_points, score, score),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (swipeVote != 0) FontWeight.Bold else null,
+                    color = voteTint,
+                )
+            }
         }
     }
+    }
 }
+
+/** REFINE05_A_PROFILE_OR_SAVED_COMMENT_IS_SHARED_COPIED_AND_SWIPED_V1: what a vote on the card acts on. */
+internal fun profileCommentVoteTarget(comment: ProfileCommentFixture): io.github.brealorg.subshell.model.Comment =
+    io.github.brealorg.subshell.model.Comment(
+        id = comment.id,
+        author = comment.author,
+        age = comment.age,
+        body = comment.body,
+        score = comment.score,
+        depth = 0,
+        accent = 0L,
+        vote = comment.vote,
+    )
 
 internal data class ProfileEmptyPresentation(
     val title: io.github.brealorg.subshell.ui.UiText,

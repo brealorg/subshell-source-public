@@ -318,6 +318,9 @@ internal fun InboxWidgetBody(
             title = context.getString(R.string.widget_inbox_title),
             badge = content.unreadCount.takeIf { count -> count > 0 }?.let { count -> context.getString(R.string.widget_inbox_unread_count, count) },
             onHeaderClick = actionStartActivity(actions.openInbox(content.accountStableId)),
+            note = content.updatedEpochMs?.let { at ->
+                context.getString(R.string.widget_posts_updated, android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(at)))
+            },
         ) {
             if (content.rows.isEmpty()) {
                 WidgetHint(context.getString(R.string.widget_inbox_empty))

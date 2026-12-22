@@ -337,6 +337,9 @@ data class RedditCommentsUiState(
     // The comments that count holds already: those read with it, and the reader's own from before it (a
     // big thread's read leaves most comments out, but its count has them).
     val countedCommentIds: Set<String> = emptySet(),
+    // REFINE05_A_LOCKED_OR_ARCHIVED_THREAD_SAYS_SO_BEFORE_A_REPLY_V1: from the last whole read of the
+    // post; null until then (a thread opened from the cache only offers Reply as before).
+    val postStatus: io.github.brealorg.subshell.data.network.reddit.RedditThreadPostStatus? = null,
 ) {
     val ownCommentsSinceCount: Int get() = ownCommentIds.size
 
@@ -379,6 +382,11 @@ internal fun io.github.brealorg.subshell.model.Post.withThreadCommentCount(
     return if (count == comments) this else copy(comments = count)
 }
 
+/** REFINE05_A_LOCKED_OR_ARCHIVED_THREAD_SAYS_SO_BEFORE_A_REPLY_V1: a read without the post changes nothing. */
+internal fun RedditCommentsUiState.withThreadPostStatus(
+    status: io.github.brealorg.subshell.data.network.reddit.RedditThreadPostStatus?,
+): RedditCommentsUiState = if (status == null) this else copy(postStatus = status)
+
 /** THREADCOUNT01: Reddit's [count] came with [comments]; without a count nothing changes. */
 internal fun RedditCommentsUiState.withRedditsCount(count: Int?, comments: List<Comment>): RedditCommentsUiState =
     if (count == null) {
@@ -417,6 +425,7 @@ internal fun RedditCommentsUiState.beginSortLoad(
         suggestedSort = previousForPost?.suggestedSort,
         // THREADCOUNT01: the same post's count stays while it is read again.
         postCommentCount = previousForPost?.postCommentCount,
+        postStatus = previousForPost?.postStatus,
         ownCommentIds = previousForPost?.ownCommentIds.orEmpty(),
         countedCommentIds = previousForPost?.countedCommentIds.orEmpty(),
         loading = true,

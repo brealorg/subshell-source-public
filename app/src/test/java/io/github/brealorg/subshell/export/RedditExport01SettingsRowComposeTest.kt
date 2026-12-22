@@ -126,16 +126,27 @@ class RedditExport01SettingsRowComposeTest {
         status.value = RedditDataExportStatus.Running(done = 3, total = 11)
         composeRule.waitForIdle()
         assertTrue(shows("Exporting… 3 of 11 lists"))
+        // REFINE05_THE_EXPORT_ROW_STOPS_OR_OPENS_THE_FILE_V1: a tap while it runs or waits asks
+        // whether to stop it, and keeping it starts nothing.
+        fun press(text: String) {
+            composeRule.onNode(hasText(text)).performSemanticsAction(SemanticsActions.OnClick)
+            composeRule.waitForIdle()
+        }
         tap()
+        press("Keep exporting")
         status.value = RedditDataExportStatus.Waiting
         composeRule.waitForIdle()
         tap()
+        press("Keep exporting")
         assertEquals(1, started)
 
         status.value = RedditDataExportStatus.Saved("Downloads/subshell/x.zip", items = 1234, incompleteLists = 1)
         composeRule.waitForIdle()
         assertTrue(shows("1234 items saved to Downloads/subshell/x.zip. 1 list is incomplete"))
+        // A tap on a saved export offers the file or a new export; only the latter starts one.
         tap()
+        assertEquals(1, started)
+        press("Export again")
         assertEquals(2, started)
     }
 

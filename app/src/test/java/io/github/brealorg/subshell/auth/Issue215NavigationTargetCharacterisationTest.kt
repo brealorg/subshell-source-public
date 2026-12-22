@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.auth
 
+import io.github.brealorg.subshell.data.account.CommentTargetLookup
 import android.app.Application
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
@@ -90,6 +91,21 @@ class Issue215NavigationTargetCharacterisationTest {
         assertNull(resolveProfile(viewModel, account, "not a name!", "abc"))
         assertNull(resolveProfile(viewModel, account, "alice", "t3_"))
         assertNull(resolveProfile(viewModel, " ", "alice", "abc"))
+        assertTrue(history.targetCalls.isEmpty())
+    }
+
+    // REFINE05_A_TAP_THAT_CANNOT_BE_READ_STILL_SAYS_SO_V1 (review 2026-12-22): a tap that never
+    // reaches Reddit leaves no history notice, so it says the post cannot be opened.
+    @Test
+    fun aTapThatNeverReachesRedditIsNotFoundNotASilentFailure() {
+        val history = FakeHistory { AuthenticatedRedditProfileCommentTargetResult.Loaded(target, fromCache = false) }
+        val viewModel = viewModel(history = history)
+        // Review 2026-12-22: no open history of that user has nothing to say (it moved on).
+        assertEquals(CommentTargetLookup.Failed, lookupProfile(viewModel, account, "alice", "abc"))
+        viewModel.reading().refreshRedditAccountHistory(account, "alice", RedditAccountHistoryKind.COMMENTS)
+        idle()
+        assertEquals(CommentTargetLookup.NotFound, lookupProfile(viewModel, account, "not a name!", "abc"))
+        assertEquals(CommentTargetLookup.NotFound, lookupSaved(viewModel, account, "alice", "t3_"))
         assertTrue(history.targetCalls.isEmpty())
     }
 
@@ -190,7 +206,7 @@ class Issue215NavigationTargetCharacterisationTest {
         val viewModel = viewModel(history = FakeHistory { gate.await() })
         viewModel.reading().refreshRedditAccountHistory(account, "alice", RedditAccountHistoryKind.COMMENTS)
         idle()
-        val answers = mutableListOf<Post?>()
+        val answers = mutableListOf<CommentTargetLookup>()
         viewModel.reading().resolveRedditProfileCommentTarget(account, "alice", "abc") { answers += it }
         idle()
 
@@ -199,7 +215,7 @@ class Issue215NavigationTargetCharacterisationTest {
         gate.complete(AuthenticatedRedditProfileCommentTargetResult.Loaded(target, fromCache = false))
         idle()
 
-        assertEquals(listOf<Post?>(null), answers)
+        assertEquals("a history that moved on is a failed read, not a missing post", listOf<CommentTargetLookup>(CommentTargetLookup.Failed), answers)
         assertEquals("bob", viewModel.reading().redditAccountHistoryUiState.value.username)
     }
 
@@ -261,7 +277,7 @@ class Issue215NavigationTargetCharacterisationTest {
         val viewModel = viewModel(history = FakeHistory { gate.await() })
         viewModel.reading().refreshRedditSavedHistory(account, "alice")
         idle()
-        val answers = mutableListOf<Post?>()
+        val answers = mutableListOf<CommentTargetLookup>()
         viewModel.reading().resolveRedditSavedCommentTarget(account, "alice", "abc") { answers += it }
         idle()
 
@@ -270,17 +286,31 @@ class Issue215NavigationTargetCharacterisationTest {
         gate.complete(AuthenticatedRedditProfileCommentTargetResult.Loaded(target, fromCache = false))
         idle()
 
-        assertEquals(listOf<Post?>(null), answers)
+        assertEquals("a history that moved on is a failed read, not a missing post", listOf<CommentTargetLookup>(CommentTargetLookup.Failed), answers)
     }
 
     private fun resolveInbox(viewModel: AuthConnectViewModel, account: String, postId: String): Post? =
         collect { viewModel.reading().resolveRedditNavigationTargetPost(account, postId, it) }
 
     private fun resolveProfile(viewModel: AuthConnectViewModel, account: String, user: String, postId: String): Post? =
-        collect { viewModel.reading().resolveRedditProfileCommentTarget(account, user, postId, it) }
+        collect { answer -> viewModel.reading().resolveRedditProfileCommentTarget(account, user, postId) { answer((it as? CommentTargetLookup.Found)?.post) } }
 
     private fun resolveSaved(viewModel: AuthConnectViewModel, account: String, user: String, postId: String): Post? =
-        collect { viewModel.reading().resolveRedditSavedCommentTarget(account, user, postId, it) }
+        collect { answer -> viewModel.reading().resolveRedditSavedCommentTarget(account, user, postId) { answer((it as? CommentTargetLookup.Found)?.post) } }
+
+    private fun lookupProfile(viewModel: AuthConnectViewModel, account: String, user: String, postId: String): CommentTargetLookup {
+        val answers = mutableListOf<CommentTargetLookup>()
+        viewModel.reading().resolveRedditProfileCommentTarget(account, user, postId) { answers += it }
+        idle()
+        return answers.single()
+    }
+
+    private fun lookupSaved(viewModel: AuthConnectViewModel, account: String, user: String, postId: String): CommentTargetLookup {
+        val answers = mutableListOf<CommentTargetLookup>()
+        viewModel.reading().resolveRedditSavedCommentTarget(account, user, postId) { answers += it }
+        idle()
+        return answers.single()
+    }
 
     private fun collect(start: ((Post?) -> Unit) -> Unit): Post? {
         val answers = mutableListOf<Post?>()

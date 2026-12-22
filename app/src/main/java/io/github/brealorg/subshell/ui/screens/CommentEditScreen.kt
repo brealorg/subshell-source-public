@@ -255,7 +255,7 @@ internal fun CommentEditScreen(
                     placeholder = stringResource(R.string.scr_add_a_comment),
                     focusRequester = focusRequester,
                     onFormat = ::formatUnlessLocked,
-                    onMediaReceived = {},
+                    onMediaReceived = null,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()

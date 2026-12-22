@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.auth
 
+import io.github.brealorg.subshell.data.account.CommentTargetLookup
 import io.github.brealorg.subshell.offline.offlineCopyDisplay
 import io.github.brealorg.subshell.data.diagnostics.recordFailureWithoutAScreen
 import io.github.brealorg.subshell.data.isValidRedditUsername
@@ -734,14 +735,14 @@ internal class ReadingViewModel internal constructor(
         accountStableId: String,
         username: String,
         postId: String,
-        onResolved: (Post?) -> Unit,
+        onResolved: (CommentTargetLookup) -> Unit,
     ) = redditNavigationTargetCoordinator.resolveRedditProfileCommentTarget(accountStableId, username, postId, onResolved)
 
     fun resolveRedditSavedCommentTarget(
         accountStableId: String,
         username: String,
         postId: String,
-        onResolved: (Post?) -> Unit,
+        onResolved: (CommentTargetLookup) -> Unit,
     ) = redditNavigationTargetCoordinator.resolveRedditSavedCommentTarget(accountStableId, username, postId, onResolved)
 
     private fun activeAuthenticatedProfileAccountId(): String? = shared.activeAuthenticatedAccountId()

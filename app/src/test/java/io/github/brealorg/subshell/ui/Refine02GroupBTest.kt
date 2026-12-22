@@ -15,7 +15,7 @@ import io.github.brealorg.subshell.model.Comment
 import io.github.brealorg.subshell.model.Post
 import io.github.brealorg.subshell.model.PostKind
 import io.github.brealorg.subshell.ui.screens.ThreadFindStop
-import io.github.brealorg.subshell.ui.screens.commentIdsInThreadOrder
+import io.github.brealorg.subshell.ui.screens.newCommentStepTargets
 import io.github.brealorg.subshell.ui.screens.liveThreadDelayMs
 import io.github.brealorg.subshell.ui.screens.liveThreadWaitMinutes
 import io.github.brealorg.subshell.ui.screens.threadFindCoverageLabel
@@ -127,8 +127,8 @@ class Refine02GroupBTest {
     @Test
     fun newCommentsAreSteppedThroughInTheOrderTheThreadShowsThem() {
         val thread = listOf(comment("a", comment("a1", comment("a1x")), comment("a2")), comment("b"))
-        assertEquals(listOf("a1x", "a2", "b"), commentIdsInThreadOrder(thread, setOf("b", "a2", "a1x")))
-        assertEquals(emptyList<String>(), commentIdsInThreadOrder(thread, emptySet()))
+        assertEquals(listOf("a1x", "a2", "b"), newCommentStepTargets(thread, setOf("b", "a2", "a1x")).map { it.id })
+        assertEquals(emptyList<String>(), newCommentStepTargets(thread, emptySet()).map { it.id })
     }
 
     /** REFINE02_EVERY_RECENTS_SECTION_HAS_THE_SAME_ACTIONS_V1 */

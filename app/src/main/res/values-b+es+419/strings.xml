@@ -4697,4 +4697,148 @@
     <string name="reading_setup_title">¿Quieres ver en qué se te va el tiempo?</string>
     <string name="reading_setup_switch">Cuántas veces abres una comunidad y por cuánto tiempo, nada sobre lo que lees</string>
     <string name="reading_setup_text">Qué comunidades lees y por cuánto tiempo. Se cuenta solo en este dispositivo, nunca se envía a ningún lado y no está en las copias de seguridad.</string>
+    <!-- REFINE05 E1: Diagnostics page -->
+    <string name="diag_ui_report_failed_problem">No se pudo crear el informe del problema</string>
+    <string name="diag_ui_report_failed">No se pudo crear el informe de diagnóstico</string>
+    <string name="diag_ui_access_sign_in">No se pudo comprobar. Inicia sesión en Reddit e inténtalo de nuevo</string>
+    <string name="diag_ui_access_failed">No se pudo comprobar el acceso a Reddit. Inténtalo de nuevo</string>
+    <string name="diag_ui_clear_title">¿Borrar el historial de diagnóstico?</string>
+    <string name="diag_ui_clear_text">Esto elimina el historial local de eventos de diagnóstico y los registros de fallos. No cambia tus datos de Reddit ni los ajustes de la app.</string>
+    <string name="diag_ui_cleared">Historial de diagnóstico borrado</string>
+    <string name="diag_ui_filter_subsystem">Filtrar por subsistema</string>
+    <string name="diag_ui_all_subsystems">Todos los subsistemas</string>
+    <string name="diag_ui_github_copied">Informe copiado. Pégalo en Diagnostic report en GitHub</string>
+    <string name="diag_ui_github_not_copied">Se abrió el issue de GitHub. Copia el informe aquí para añadirlo</string>
+    <string name="diag_ui_no_browser">No hay un navegador disponible para abrir el issue de GitHub</string>
+    <string name="diag_ui_email_ready">Informe de diagnóstico listo para enviar por correo</string>
+    <string name="diag_ui_no_email">No hay una app de correo disponible para enviar el informe</string>
+    <string name="diag_ui_copied">Diagnóstico copiado</string>
+    <string name="diag_ui_clipboard_unavailable">Portapapeles no disponible</string>
+    <string name="diag_ui_share_ready">Informe de diagnóstico listo para compartir</string>
+    <string name="diag_ui_no_share">No hay una app disponible para compartir el informe</string>
+    <string name="diag_ui_title">Diagnóstico</string>
+    <string name="diag_ui_more_options">Más opciones</string>
+    <string name="diag_ui_clear_menu">Borrar el historial de diagnóstico</string>
+    <string name="diag_ui_creating">Creando informe…</string>
+    <string name="diag_ui_create">Crear informe de diagnóstico</string>
+    <string name="diag_ui_incident_title">¿Algo salió mal?</string>
+    <string name="diag_ui_incident_text">Marca este momento y abre una vista previa del informe de diagnóstico. No se guarda ninguna captura de pantalla, descripción escrita ni contenido de Reddit.</string>
+    <string name="diag_ui_report_problem">Informar un problema</string>
+    <string name="diag_ui_event_history">Historial de eventos</string>
+    <string name="diag_ui_newest_first">Eventos más recientes primero</string>
+    <string name="diag_ui_filtered_history">Historial de eventos filtrado</string>
+    <string name="diag_ui_active">Diagnóstico activo</string>
+    <string name="diag_ui_always_on">Siempre activo · guardado en el dispositivo</string>
+    <string name="diag_ui_access_title">Acceso a Reddit</string>
+    <string name="diag_ui_access_text">Pregunta a Reddit una vez por cada tipo de contenido que subshell lee, con tu cuenta, y muestra cuáles responde Reddit. Nada cambia en Reddit. El resultado se incluye en el informe de diagnóstico.</string>
+    <string name="diag_ui_access_checked">Comprobado %1$s: funcionan %2$d de %3$d</string>
+    <string name="diag_ui_checking">Comprobando el acceso a Reddit…</string>
+    <string name="diag_ui_check">Comprobar el acceso a Reddit</string>
+    <string name="diag_ui_check_again">Comprobar de nuevo</string>
+    <string name="diag_ui_ep_me">Tu cuenta</string>
+    <string name="diag_ui_ep_prefs">Preferencias de la cuenta</string>
+    <string name="diag_ui_ep_subscriptions">Comunidades a las que te uniste</string>
+    <string name="diag_ui_ep_best">Feed de inicio</string>
+    <string name="diag_ui_ep_popular">Popular</string>
+    <string name="diag_ui_ep_community_about">Página de la comunidad</string>
+    <string name="diag_ui_ep_thread">Publicación con comentarios</string>
+    <string name="diag_ui_ep_api_info">Búsqueda de publicación</string>
+    <string name="diag_ui_ep_by_id">Publicación por ID</string>
+    <string name="diag_ui_ep_morechildren">Más respuestas</string>
+    <string name="diag_ui_ep_duplicates">Otras discusiones</string>
+    <string name="diag_ui_ep_user_about">Tu perfil</string>
+    <string name="diag_ui_ep_user_comments">Tus comentarios</string>
+    <string name="diag_ui_ep_inbox">Bandeja de entrada</string>
+    <string name="diag_ui_ep_search_posts">Buscar publicaciones</string>
+    <string name="diag_ui_ep_search_communities">Buscar comunidades</string>
+    <string name="diag_ui_ep_multis">Feeds personalizados</string>
+    <string name="diag_ui_st_works">Funciona</string>
+    <string name="diag_ui_st_not_checked">No comprobado</string>
+    <string name="diag_ui_st_unreadable">Respuesta ilegible</string>
+    <string name="diag_ui_st_no_connection">Sin conexión</string>
+    <string name="diag_ui_st_blocked">Bloqueado por Reddit (%1$d)</string>
+    <string name="diag_ui_st_too_many">Demasiadas solicitudes (429)</string>
+    <string name="diag_ui_st_refused">Rechazado (%1$d)</string>
+    <string name="diag_ui_private_design">Privado por diseño</string>
+    <string name="diag_ui_cannot_open">%1$d valores privados no se pueden abrir</string>
+    <string name="diag_ui_no_content">No se recopila contenido de Reddit ni credenciales</string>
+    <string name="diag_ui_no_matching">Ningún evento coincide</string>
+    <string name="diag_ui_no_events">Aún no hay eventos de diagnóstico</string>
+    <string name="diag_ui_change_filters">Cambia los filtros para ver más del historial guardado.</string>
+    <string name="diag_ui_will_add">subshell añadirá aquí eventos estructurados mientras la app funciona.</string>
+    <string name="diag_ui_report_title">Informe de diagnóstico</string>
+    <string name="diag_ui_preview_note">Vista previa · el informe compartido incluye los eventos de los últimos 14 días</string>
+    <string name="diag_ui_open_github">Abrir issue de GitHub ya completado</string>
+    <string name="diag_ui_send_email">Enviar informe por correo</string>
+    <string name="diag_ui_copy">Copiar diagnóstico</string>
+    <string name="diag_ui_share_other">Compartir de otra forma</string>
+    <string name="diag_ui_share">Compartir informe</string>
+    <!-- REFINE05 E4: launcher shortcut -->
+    <string name="shortcut_hidden_community_disabled">Esta comunidad está oculta en subshell</string>
+    <!-- REFINE05 E1: Diagnostics page, second pass -->
+    <string name="diag_ui_severity">Gravedad</string>
+    <string name="diag_ui_all_levels">Todos</string>
+    <string name="diag_ui_metric_events">Eventos</string>
+    <string name="diag_ui_metric_stored">Guardado</string>
+    <string name="diag_ui_metric_on">Activado</string>
+    <string name="diag_ui_metric_auto_prune">Limpieza automática</string>
+    <string name="diag_ui_pruned">%1$d eventos antiguos eliminados</string>
+    <string name="diag_ui_invalid">%1$d registros no válidos ignorados</string>
+    <string name="diag_ui_hide">Ocultar</string>
+    <string name="diag_ui_details">Detalles</string>
+    <string name="diag_ui_private_details">subshell solo guarda eventos estructurados de la app. Los tokens OAuth, las cookies, los nombres de usuario, el contenido de solicitudes y respuestas y el texto de los mensajes quedan fuera del registro de diagnóstico.</string>
+    <string name="diag_ui_subsystem">Subsistema</string>
+    <string name="diag_ui_level_info">Info</string>
+    <string name="diag_ui_level_warning">Advertencia</string>
+    <string name="diag_ui_level_error">Error</string>
+    <!-- REFINE05 F2: community search status -->
+    <string name="search_communities_searching">Buscando comunidades de Reddit para “%1$s”…</string>
+    <string name="search_communities_none_found">No se encontraron comunidades para “%1$s”.</string>
+    <string name="error_read_couldn_t_load_reddit_communities_submit">No se pudieron cargar comunidades de Reddit. Vuelve a enviar la búsqueda para reintentar.</string>
+    <!-- REFINE05 F4: mute sheets and About only -->
+    <string name="comp_hide_posts_direct_visits_about_only">Oculta las publicaciones de Inicio, Popular y Todo. Una visita directa solo muestra la información de la comunidad; las publicaciones guardadas siguen funcionando.</string>
+    <string name="comp_posts_stay_hidden_direct_visits_about_only">Las publicaciones siguen ocultas en Inicio, Popular y Todo. Una visita directa solo muestra la información de la comunidad.</string>
+    <!-- REFINE05 G4: new-post notifications off in Android -->
+    <string name="notifications_new_posts_channel_off_title">Android desactivó las notificaciones de publicaciones nuevas</string>
+    <string name="notifications_new_posts_channel_off_text">Las publicaciones nuevas de las comunidades de abajo no se muestran hasta que esta categoría esté permitida en los ajustes de Android.</string>
+    <!-- REFINE05 G7: stop an export, open a saved one -->
+    <string name="export_stop_title">¿Detener la exportación?</string>
+    <string name="export_stop_text">No se guarda nada de una exportación detenida.</string>
+    <string name="export_stop_confirm">Detener</string>
+    <string name="export_keep_going">Seguir exportando</string>
+    <string name="export_open_downloads">Abrir Descargas</string>
+    <string name="export_again">Exportar de nuevo</string>
+    <!-- REFINE05 H4: a community that does not exist -->
+    <string name="error_forbidden_not_found">No se encontró %1$s</string>
+    <string name="error_forbidden_not_found_message">Ninguna comunidad tiene este nombre. Puede que haya cambiado de nombre o que nunca haya existido.</string>
+    <string name="error_forbidden_search_communities">Buscar comunidades</string>
+    <!-- REFINE05 H1: locked or archived thread -->
+    <string name="post_thread_locked_title">Los comentarios están bloqueados</string>
+    <string name="post_thread_locked_message">Los moderadores bloquearon este hilo, así que no acepta comentarios nuevos.</string>
+    <string name="post_thread_archived_title">Este hilo está archivado</string>
+    <string name="post_thread_archived_message">Reddit archivó este hilo, así que no acepta comentarios nuevos.</string>
+    <!-- REFINE05 H3: vote on a profile or saved comment -->
+    <string name="profile_comment_upvoted">Votaste a favor</string>
+    <string name="profile_comment_downvoted">Votaste en contra</string>
+    <!-- CHRISTMAS02_SNOW_HAS_A_SWITCH_V1 -->
+    <string name="set_christmas_snow">Nieve al actualizar</string>
+    <string name="set_christmas_snow_description">Un poco de nieve sobre una lista mientras se actualiza, del 1 al 27 de diciembre</string>
+    <!-- SWIPECLOSE02_THE_VIEWER_MOTION_IS_THE_READERS_CHOICE_V1 -->
+    <string name="set_viewer_swipe_close">Deslizar para cerrar</string>
+    <string name="set_viewer_swipe_close_description">Hacia dónde cierra un deslizamiento una imagen o un video en pantalla completa</string>
+    <string name="viewer_swipe_close_up_and_down">Arriba y abajo</string>
+    <string name="viewer_swipe_close_down_only">Solo abajo</string>
+    <string name="viewer_swipe_close_off">Desactivado</string>
+    <string name="set_viewer_close_animation">Animación al abrir y cerrar</string>
+    <string name="set_viewer_close_animation_description">Cómo aparece y se va una imagen o un video en pantalla completa</string>
+    <string name="viewer_close_animation_fly_to_place">Desde su lugar y de vuelta</string>
+    <string name="viewer_close_animation_slide_away">Deslizar fuera</string>
+    <string name="viewer_close_animation_none">Ninguna</string>
+    <string name="set_viewer_motion_speed">Velocidad de animación</string>
+    <string name="set_viewer_motion_speed_description">Al abrir y cerrar imágenes y videos en pantalla completa</string>
+    <string name="viewer_motion_speed_calm">Tranquila</string>
+    <string name="viewer_motion_speed_normal">Normal</string>
+    <string name="viewer_motion_speed_fast">Rápida</string>
+    <!-- SWIPECLOSE02_THE_VIEWER_HAS_ITS_OWN_HEADING_V1 -->
+    <string name="all_full_screen_viewer">Visor a pantalla completa</string>
 </resources>

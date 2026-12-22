@@ -10,6 +10,7 @@ import io.github.brealorg.subshell.data.account.RedditCommentsUiState
 import io.github.brealorg.subshell.data.account.beginSortLoad
 import io.github.brealorg.subshell.data.account.withOwnComment
 import io.github.brealorg.subshell.data.account.withRedditsCount
+import io.github.brealorg.subshell.data.account.withThreadPostStatus
 import io.github.brealorg.subshell.data.account.normalizeCommentEditFullname
 import io.github.brealorg.subshell.data.auth.AuthenticatedRedditCommentFailureKind
 import io.github.brealorg.subshell.data.auth.AuthenticatedRedditCommentLoader
@@ -256,7 +257,7 @@ internal class CommentThreadCoordinator(
                     _redditCommentsUiState.value.withRedditsCount(
                         refreshed.postCommentCount,
                         refreshed.comments,
-                    ).copy(
+                    ).withThreadPostStatus(refreshed.postStatus).copy(
                         comments = refreshed.comments,
                         suggestedSort = retainRedditSuggestedCommentSort(
                             previous = _redditCommentsUiState.value.suggestedSort,
@@ -443,7 +444,7 @@ internal class CommentThreadCoordinator(
                     _redditCommentsUiState.value.withRedditsCount(
                         refreshed.postCommentCount,
                         refreshed.comments,
-                    ).copy(
+                    ).withThreadPostStatus(refreshed.postStatus).copy(
                         comments = if (continuityLoader != null) {
                             followStoredThread(loader, accountStableId, postId, sort)
                             refreshed.comments
@@ -547,7 +548,7 @@ internal class CommentThreadCoordinator(
                     _redditCommentsUiState.value.withRedditsCount(
                         refreshed.postCommentCount,
                         refreshed.comments,
-                    ).copy(
+                    ).withThreadPostStatus(refreshed.postStatus).copy(
                         comments = refreshed.comments,
                         suggestedSort = retainRedditSuggestedCommentSort(
                             previous = _redditCommentsUiState.value.suggestedSort,

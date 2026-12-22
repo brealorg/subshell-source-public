@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.ui.app
 
+import io.github.brealorg.subshell.data.account.CommentTargetLookup
 import io.github.brealorg.subshell.R
 import androidx.compose.ui.res.stringResource
 import android.util.Log
@@ -76,7 +77,7 @@ internal fun RuntimeStateBridge(
     redditFeed: FeedEntryPoints,
     redditAccountHistoryState: RedditAccountHistoryUiState,
     onRefreshRedditAccountHistory: (String, String, RedditAccountHistoryKind, RedditProfilePostsOrder) -> Unit,
-    onResolveRedditProfileCommentTarget: (String, String, String, (Post?) -> Unit) -> Unit,
+    onResolveRedditProfileCommentTarget: (String, String, String, (CommentTargetLookup) -> Unit) -> Unit,
     redditUserFlairState: UserFlairUiState,
     onLoadRedditUserFlair: (String, String, Boolean) -> Unit,
     onSetRedditUserFlair: (UserFlairMutationRequest) -> Unit,
@@ -273,8 +274,8 @@ internal fun RuntimeStateBridge(
             state.activeAccountId,
             target.username,
             target.postId,
-        ) { post ->
-            if (!resolvedPost.isCompleted) resolvedPost.complete(post)
+        ) { lookup ->
+            if (!resolvedPost.isCompleted) resolvedPost.complete((lookup as? CommentTargetLookup.Found)?.post)
         }
         val post = withTimeoutOrNull(DEBUG_FOCUSED_COMMENT_RESOLVE_TIMEOUT_MS) {
             resolvedPost.await()

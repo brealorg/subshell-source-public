@@ -105,6 +105,9 @@ fun CommunityMuteSheet(
     // is read when the caller composed the sheet, which may have sat open for
     // a while; a chosen duration counts from the tap.
     clock: () -> Long = System::currentTimeMillis,
+    // REFINE05_THE_MUTE_SHEETS_SAY_WHAT_A_DIRECT_VISIT_SHOWS_V1: "Direct visits still work" also
+    // under "only About", which shows no posts.
+    directVisitsShowPosts: Boolean = true,
 ) {
     val context = LocalContext.current
     val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
@@ -181,7 +184,13 @@ fun CommunityMuteSheet(
             }
 
             Text(
-                text = stringResource(R.string.comp_hide_posts_from_home_popular_and_all),
+                text = stringResource(
+                    if (directVisitsShowPosts) {
+                        R.string.comp_hide_posts_from_home_popular_and_all
+                    } else {
+                        R.string.comp_hide_posts_direct_visits_about_only
+                    },
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 10.dp, bottom = 10.dp),

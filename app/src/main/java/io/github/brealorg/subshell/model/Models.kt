@@ -232,6 +232,9 @@ data class ProfileCommentFixture(
     val placement: ThreadPlacement,
     val community: String? = null,
     val postTitle: String? = null,
+    // REFINE05_A_PROFILE_OR_SAVED_COMMENT_IS_SHARED_COPIED_AND_SWIPED_V1: the reader's own vote, from
+    // Reddit's likes. Memory only: the cache codec does not hold it, so a cached copy says 0.
+    val vote: Int = 0,
 )
 
 // USERFLAIR01A3A_SHARED_RICHTEXT_DOMAIN_V1

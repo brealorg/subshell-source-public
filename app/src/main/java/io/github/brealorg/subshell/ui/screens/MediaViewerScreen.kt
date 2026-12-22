@@ -135,6 +135,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import io.github.brealorg.subshell.media.LocalVideoPlaybackCoordinator
 import io.github.brealorg.subshell.ui.error.ViewportErrorHostState
 
 @Composable
@@ -149,11 +150,21 @@ fun MediaViewerScreen(
     // untouched (only drawing changes during the gesture).
     val viewerBack = rememberPredictiveRouteBackState()
     var overviewOpen by rememberSaveable(post.id) { mutableStateOf(false) }
-    PredictiveRouteBackHandler(enabled = !overviewOpen, state = viewerBack, onBack = onBack)
     val toggleControlsLabel = stringResource(R.string.scr_show_or_hide_controls)
+    val swipeDown = rememberSwipeDownToCloseState()
+    // SWIPECLOSE02_THE_PICTURE_FLIES_BACK_TO_ITS_PLACE_V1: every way out flies the media home.
+    val mediaAspect = viewerContentAspect(post)
+    val close = rememberViewerClose(swipeDown, state.motionReduced, onBack, mediaAspect)
+    PredictiveRouteBackHandler(
+        enabled = !overviewOpen,
+        state = viewerBack,
+        onBack = viewerBack.closeWith(swipeDown, state.motionReduced, close),
+    )
     // LOWUI5_VIEWER_BACK_SEEN_AT_START_AND_END_V1 (OCB-226): the gesture's
     // progress changes every frame; the controls only need started/ended.
-    val viewerBackInProgress by remember(viewerBack) { derivedStateOf { viewerBack.gestureInProgress() } }
+    val viewerBackInProgress by remember(viewerBack, swipeDown) {
+        derivedStateOf { viewerBack.gestureInProgress() || swipeDown.moved }
+    }
 
     if (post.kind == PostKind.VIDEO) {
         var controlsVisible by remember(post.id) { mutableStateOf(true) }
@@ -175,12 +186,14 @@ fun MediaViewerScreen(
             }
         }
         val tabletopVideoHeight = rememberTabletopVideoHeight(videoActivity)
-        Box(modifier.fillMaxSize().predictiveMediaBackdrop(viewerBack, state.motionReduced)) {
+        // SWIPECLOSE01: a finger that drifts while it holds for 2x does not close.
+        val holdingSpeed = LocalVideoPlaybackCoordinator.current.holdingDoubleSpeed
+        Box(modifier.fillMaxSize().predictiveMediaBackdrop(viewerBack, state.motionReduced, swipeDown)) {
             LocalVideoPlayer(
                 post = post,
                 state = state,
                 presentation = VideoPlayerPresentation.FULLSCREEN,
-                onExitFullscreen = onBack,
+                onExitFullscreen = close,
                 onControlsVisibilityChanged = { controlsVisible = it },
                 initialPlaybackPositionMs = fullscreenPlaybackPositionMs.takeIf { it > 0L },
                 onPlaybackPositionChanged = { fullscreenPlaybackPositionMs = it },
@@ -191,7 +204,8 @@ fun MediaViewerScreen(
                 tabletopVideoHeight = tabletopVideoHeight,
                 modifier = Modifier
                     .fillMaxSize()
-                    .predictiveMediaContent(viewerBack, state.motionReduced),
+                    .predictiveMediaContent(viewerBack, state.motionReduced)
+                    .swipeDownToClose(swipeDown, state.motionReduced, onBack, enabled = !holdingSpeed, contentAspect = mediaAspect),
             )
         }
         return
@@ -251,13 +265,14 @@ fun MediaViewerScreen(
         return
     }
 
-    Box(modifier.fillMaxSize().predictiveMediaBackdrop(viewerBack, state.motionReduced)) {
+    Box(modifier.fillMaxSize().predictiveMediaBackdrop(viewerBack, state.motionReduced, swipeDown)) {
         // LOWUI7_AUTO_HIDE_FOLLOWS_THE_ACCESSIBILITY_TIMEOUT_V1 (OCB-318): the
         // hidden chrome can be brought back without a tap on the picture.
         Box(
             Modifier
                 .fillMaxSize()
                 .predictiveMediaContent(viewerBack, state.motionReduced)
+                .swipeDownToClose(swipeDown, state.motionReduced, onBack, contentAspect = mediaAspect)
                 .semantics { onClick(label = toggleControlsLabel) { toggleControls(); true } },
         ) {
             when (post.kind) {
@@ -313,9 +328,12 @@ fun MediaViewerScreen(
                 "${state.selectedMediaIndex + 1} / ${post.gallery.size}"
             } else {
                 // LINKLABEL01: a link's label is its whole address; show it short.
-                io.github.brealorg.subshell.model.UrlCleaner.cardLabel(post.mediaLabel)
+                // REFINE05_THE_VIEWER_SHOWS_THE_MEDIA_LABEL_TRANSLATED_V1: "Image"/"GIF" are stored codes.
+                io.github.brealorg.subshell.ui.components.mediaLabelShown(
+                    io.github.brealorg.subshell.model.UrlCleaner.cardLabel(post.mediaLabel),
+                )
             },
-            onBack = onBack,
+            onBack = close,
             modifier = Modifier.align(Alignment.TopCenter),
         )
         if (viewerHasMedia) {
@@ -572,11 +590,22 @@ fun CommentMediaViewerScreen(
 ) {
     // ISSUE27_PREDICTIVE_MEDIA_BACK_V1 (see MediaViewerScreen).
     val viewerBack = rememberPredictiveRouteBackState()
-    PredictiveRouteBackHandler(enabled = true, state = viewerBack, onBack = onBack)
     val toggleControlsLabel = stringResource(R.string.scr_show_or_hide_controls)
+    val swipeDown = rememberSwipeDownToCloseState()
+    // SWIPECLOSE02_THE_PICTURE_FLIES_BACK_TO_ITS_PLACE_V1 (see MediaViewerScreen). Back flies with the
+    // picture's own shape, as the swipe does (review 2026-12-22).
+    var sourceAspectRatio by remember(uri) { mutableStateOf<Float?>(null) }
+    val close = rememberViewerClose(swipeDown, reduceMotion, onBack, sourceAspectRatio)
+    PredictiveRouteBackHandler(
+        enabled = true,
+        state = viewerBack,
+        onBack = viewerBack.closeWith(swipeDown, reduceMotion, close),
+    )
     // LOWUI5_VIEWER_BACK_SEEN_AT_START_AND_END_V1 (OCB-226): the gesture's
     // progress changes every frame; the controls only need started/ended.
-    val viewerBackInProgress by remember(viewerBack) { derivedStateOf { viewerBack.gestureInProgress() } }
+    val viewerBackInProgress by remember(viewerBack, swipeDown) {
+        derivedStateOf { viewerBack.gestureInProgress() || swipeDown.moved }
+    }
 
     var controlsVisible by remember(uri) { mutableStateOf(true) }
     FullscreenSystemBars(controlsVisible = controlsVisible)
@@ -594,13 +623,13 @@ fun CommentMediaViewerScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .predictiveMediaBackdrop(viewerBack, reduceMotion),
+            .predictiveMediaBackdrop(viewerBack, reduceMotion, swipeDown),
     ) {
-        var sourceAspectRatio by remember(uri) { mutableStateOf<Float?>(null) }
         Box(
             Modifier
                 .fillMaxSize()
                 .predictiveMediaContent(viewerBack, reduceMotion)
+                .swipeDownToClose(swipeDown, reduceMotion, onBack, contentAspect = sourceAspectRatio)
                 .semantics { onClick(label = toggleControlsLabel) { toggleControls(); true } },
         ) {
             ZoomableContent(
@@ -624,7 +653,7 @@ fun CommentMediaViewerScreen(
             visible = controlsVisible && !viewerBackInProgress,
             title = stringResource(R.string.scr_comment_image),
             supportingText = null,
-            onBack = onBack,
+            onBack = close,
             modifier = Modifier.align(Alignment.TopCenter),
         )
         FullscreenMediaBottomChrome(

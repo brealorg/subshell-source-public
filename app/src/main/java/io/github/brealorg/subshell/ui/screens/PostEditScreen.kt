@@ -309,7 +309,7 @@ fun PostEditScreen(
                     placeholder = stringResource(R.string.scr_share_the_details),
                     focusRequester = focusRequester,
                     onFormat = ::applyFormat,
-                    onMediaReceived = {},
+                    onMediaReceived = null,
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 8,
                     maxLines = 24,

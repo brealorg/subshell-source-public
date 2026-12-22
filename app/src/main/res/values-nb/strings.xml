@@ -4606,4 +4606,148 @@ Videokilden sendte data som avspilleren ikke kunne tolke.</string>
     <string name="reading_setup_title">Se hva du bruker tiden på?</string>
     <string name="reading_setup_switch">Hvor ofte du åpner et fellesskap og hvor lenge, ingenting om hva du leser</string>
     <string name="reading_setup_text">Hvilke fellesskap du leser, og hvor lenge. Telles bare på denne enheten, sendes aldri noe sted og er ikke med i sikkerhetskopier.</string>
+    <!-- REFINE05 E1: Diagnostics page -->
+    <string name="diag_ui_report_failed_problem">Kunne ikke lage problemrapporten</string>
+    <string name="diag_ui_report_failed">Kunne ikke lage diagnoserapporten</string>
+    <string name="diag_ui_access_sign_in">Kunne ikke sjekke. Logg inn på Reddit og prøv igjen</string>
+    <string name="diag_ui_access_failed">Kunne ikke sjekke tilgangen til Reddit. Prøv igjen</string>
+    <string name="diag_ui_clear_title">Tømme diagnosehistorikken?</string>
+    <string name="diag_ui_clear_text">Dette sletter den lokale hendelseshistorikken og krasjloggene. Det endrer ikke Reddit-dataene dine eller innstillingene i appen.</string>
+    <string name="diag_ui_cleared">Diagnosehistorikken er tømt</string>
+    <string name="diag_ui_filter_subsystem">Filtrer etter delsystem</string>
+    <string name="diag_ui_all_subsystems">Alle delsystemer</string>
+    <string name="diag_ui_github_copied">Rapporten er kopiert. Lim den inn i Diagnostic report på GitHub</string>
+    <string name="diag_ui_github_not_copied">GitHub-saken er åpnet. Kopier rapporten her for å legge den til</string>
+    <string name="diag_ui_no_browser">Ingen nettleser kan åpne GitHub-saken</string>
+    <string name="diag_ui_email_ready">Diagnoserapporten er klar til å sendes på e-post</string>
+    <string name="diag_ui_no_email">Ingen e-postapp kan sende rapporten</string>
+    <string name="diag_ui_copied">Diagnostikk kopiert</string>
+    <string name="diag_ui_clipboard_unavailable">Utklippstavlen er ikke tilgjengelig</string>
+    <string name="diag_ui_share_ready">Diagnoserapporten er klar til å deles</string>
+    <string name="diag_ui_no_share">Ingen app kan dele rapporten</string>
+    <string name="diag_ui_title">Diagnostikk</string>
+    <string name="diag_ui_more_options">Flere valg</string>
+    <string name="diag_ui_clear_menu">Tøm diagnosehistorikken</string>
+    <string name="diag_ui_creating">Lager rapporten …</string>
+    <string name="diag_ui_create">Lag diagnoserapport</string>
+    <string name="diag_ui_incident_title">Gikk noe galt?</string>
+    <string name="diag_ui_incident_text">Marker dette øyeblikket og åpne en forhåndsvisning av diagnoserapporten. Ingen skjermbilder, skrevet beskrivelse eller Reddit-innhold blir tatt med.</string>
+    <string name="diag_ui_report_problem">Rapporter et problem</string>
+    <string name="diag_ui_event_history">Hendelseshistorikk</string>
+    <string name="diag_ui_newest_first">Nyeste hendelser først</string>
+    <string name="diag_ui_filtered_history">Filtrert hendelseshistorikk</string>
+    <string name="diag_ui_active">Diagnostikk er på</string>
+    <string name="diag_ui_always_on">Alltid på · lagret lokalt</string>
+    <string name="diag_ui_access_title">Tilgang til Reddit</string>
+    <string name="diag_ui_access_text">Spør Reddit én gang for hver type innhold subshell leser, med kontoen din, og viser hvilke Reddit svarer på. Ingenting endres på Reddit. Resultatet tas med i diagnoserapporten.</string>
+    <string name="diag_ui_access_checked">Sjekket %1$s: %2$d av %3$d virker</string>
+    <string name="diag_ui_checking">Sjekker tilgangen til Reddit …</string>
+    <string name="diag_ui_check">Sjekk tilgangen til Reddit</string>
+    <string name="diag_ui_check_again">Sjekk igjen</string>
+    <string name="diag_ui_ep_me">Kontoen din</string>
+    <string name="diag_ui_ep_prefs">Kontoinnstillinger</string>
+    <string name="diag_ui_ep_subscriptions">Fellesskap du er med i</string>
+    <string name="diag_ui_ep_best">Hjem-feeden</string>
+    <string name="diag_ui_ep_popular">Popular</string>
+    <string name="diag_ui_ep_community_about">Fellesskapsside</string>
+    <string name="diag_ui_ep_thread">Post med kommentarer</string>
+    <string name="diag_ui_ep_api_info">Oppslag av post</string>
+    <string name="diag_ui_ep_by_id">Post etter ID</string>
+    <string name="diag_ui_ep_morechildren">Flere svar</string>
+    <string name="diag_ui_ep_duplicates">Andre diskusjoner</string>
+    <string name="diag_ui_ep_user_about">Profilen din</string>
+    <string name="diag_ui_ep_user_comments">Kommentarene dine</string>
+    <string name="diag_ui_ep_inbox">Innboks</string>
+    <string name="diag_ui_ep_search_posts">Søk i poster</string>
+    <string name="diag_ui_ep_search_communities">Søk i fellesskap</string>
+    <string name="diag_ui_ep_multis">Egne feeder</string>
+    <string name="diag_ui_st_works">Virker</string>
+    <string name="diag_ui_st_not_checked">Ikke sjekket</string>
+    <string name="diag_ui_st_unreadable">Uleselig svar</string>
+    <string name="diag_ui_st_no_connection">Ingen tilkobling</string>
+    <string name="diag_ui_st_blocked">Blokkert av Reddit (%1$d)</string>
+    <string name="diag_ui_st_too_many">For mange forespørsler (429)</string>
+    <string name="diag_ui_st_refused">Avvist (%1$d)</string>
+    <string name="diag_ui_private_design">Privat fra grunnen av</string>
+    <string name="diag_ui_cannot_open">%1$d private verdier kan ikke åpnes</string>
+    <string name="diag_ui_no_content">Ingen Reddit-innhold eller innloggingsdata samles inn</string>
+    <string name="diag_ui_no_matching">Ingen hendelser passer</string>
+    <string name="diag_ui_no_events">Ingen diagnosehendelser ennå</string>
+    <string name="diag_ui_change_filters">Endre filtrene for å se mer av den lagrede historikken.</string>
+    <string name="diag_ui_will_add">subshell legger til strukturerte hendelser her mens appen kjører.</string>
+    <string name="diag_ui_report_title">Diagnoserapport</string>
+    <string name="diag_ui_preview_note">Forhåndsvisning · rapporten som deles, har hendelsene fra de siste 14 dagene</string>
+    <string name="diag_ui_open_github">Åpne ferdig utfylt GitHub-sak</string>
+    <string name="diag_ui_send_email">Send rapporten på e-post</string>
+    <string name="diag_ui_copy">Kopier diagnostikk</string>
+    <string name="diag_ui_share_other">Del på en annen måte</string>
+    <string name="diag_ui_share">Del rapporten</string>
+    <!-- REFINE05 E4: launcher shortcut -->
+    <string name="shortcut_hidden_community_disabled">Dette fellesskapet er skjult i subshell</string>
+    <!-- REFINE05 E1: Diagnostics page, second pass -->
+    <string name="diag_ui_severity">Alvorlighet</string>
+    <string name="diag_ui_all_levels">Alle</string>
+    <string name="diag_ui_metric_events">Hendelser</string>
+    <string name="diag_ui_metric_stored">Lagret</string>
+    <string name="diag_ui_metric_on">På</string>
+    <string name="diag_ui_metric_auto_prune">Automatisk rydding</string>
+    <string name="diag_ui_pruned">%1$d gamle hendelser ryddet bort</string>
+    <string name="diag_ui_invalid">%1$d ugyldige oppføringer ignorert</string>
+    <string name="diag_ui_hide">Skjul</string>
+    <string name="diag_ui_details">Detaljer</string>
+    <string name="diag_ui_private_details">subshell lagrer bare strukturerte hendelser fra appen. OAuth-tokener, informasjonskapsler, brukernavn, innhold i forespørsler og svar, og meldingstekst holdes utenfor diagnoseloggen.</string>
+    <string name="diag_ui_subsystem">Delsystem</string>
+    <string name="diag_ui_level_info">Info</string>
+    <string name="diag_ui_level_warning">Advarsel</string>
+    <string name="diag_ui_level_error">Feil</string>
+    <!-- REFINE05 F2: community search status -->
+    <string name="search_communities_searching">Søker etter fellesskap på Reddit for «%1$s»…</string>
+    <string name="search_communities_none_found">Fant ingen fellesskap for «%1$s».</string>
+    <string name="error_read_couldn_t_load_reddit_communities_submit">Kunne ikke laste fellesskap fra Reddit. Send søket på nytt for å prøve igjen.</string>
+    <!-- REFINE05 F4: mute sheets and About only -->
+    <string name="comp_hide_posts_direct_visits_about_only">Skjul innlegg fra Hjem, Populær og Alle. Et direkte besøk viser bare Om-siden til fellesskapet, men lagrede innlegg virker fortsatt.</string>
+    <string name="comp_posts_stay_hidden_direct_visits_about_only">Innlegg forblir skjult fra Hjem, Populær og Alle. Et direkte besøk viser bare Om-siden til fellesskapet.</string>
+    <!-- REFINE05 G4: new-post notifications off in Android -->
+    <string name="notifications_new_posts_channel_off_title">Android har slått av varsler om nye innlegg</string>
+    <string name="notifications_new_posts_channel_off_text">Nye innlegg fra fellesskapene nedenfor vises ikke før denne kategorien er tillatt i Android-innstillingene.</string>
+    <!-- REFINE05 G7: stop an export, open a saved one -->
+    <string name="export_stop_title">Stoppe eksporten?</string>
+    <string name="export_stop_text">Ingenting lagres fra en eksport som stoppes.</string>
+    <string name="export_stop_confirm">Stopp</string>
+    <string name="export_keep_going">Fortsett eksporten</string>
+    <string name="export_open_downloads">Åpne Nedlastinger</string>
+    <string name="export_again">Eksporter på nytt</string>
+    <!-- REFINE05 H4: a community that does not exist -->
+    <string name="error_forbidden_not_found">Fant ikke %1$s</string>
+    <string name="error_forbidden_not_found_message">Ingen fellesskap har dette navnet. Det kan ha fått nytt navn, eller aldri ha eksistert.</string>
+    <string name="error_forbidden_search_communities">Søk i fellesskap</string>
+    <!-- REFINE05 H1: locked or archived thread -->
+    <string name="post_thread_locked_title">Kommentarene er låst</string>
+    <string name="post_thread_locked_message">Moderatorene har låst denne tråden, så den tar ikke imot nye kommentarer.</string>
+    <string name="post_thread_archived_title">Denne tråden er arkivert</string>
+    <string name="post_thread_archived_message">Reddit har arkivert denne tråden, så den tar ikke imot nye kommentarer.</string>
+    <!-- REFINE05 H3: vote on a profile or saved comment -->
+    <string name="profile_comment_upvoted">Du stemte opp</string>
+    <string name="profile_comment_downvoted">Du stemte ned</string>
+    <!-- CHRISTMAS02_SNOW_HAS_A_SWITCH_V1 -->
+    <string name="set_christmas_snow">Snø ved oppdatering</string>
+    <string name="set_christmas_snow_description">Litt snø over en liste mens den oppdateres, 1.–27. desember</string>
+    <!-- SWIPECLOSE02_THE_VIEWER_MOTION_IS_THE_READERS_CHOICE_V1 -->
+    <string name="set_viewer_swipe_close">Sveip for å lukke</string>
+    <string name="set_viewer_swipe_close_description">Hvilken vei et sveip lukker et bilde eller en video i fullskjerm</string>
+    <string name="viewer_swipe_close_up_and_down">Opp og ned</string>
+    <string name="viewer_swipe_close_down_only">Bare ned</string>
+    <string name="viewer_swipe_close_off">Av</string>
+    <string name="set_viewer_close_animation">Animasjon ved åpning og lukking</string>
+    <string name="set_viewer_close_animation_description">Hvordan et bilde eller en video i fullskjerm kommer og går</string>
+    <string name="viewer_close_animation_fly_to_place">Fra og tilbake til plassen</string>
+    <string name="viewer_close_animation_slide_away">Gli bort</string>
+    <string name="viewer_close_animation_none">Ingen</string>
+    <string name="set_viewer_motion_speed">Animasjonsfart</string>
+    <string name="set_viewer_motion_speed_description">Åpning og lukking av bilder og videoer i fullskjerm</string>
+    <string name="viewer_motion_speed_calm">Rolig</string>
+    <string name="viewer_motion_speed_normal">Normal</string>
+    <string name="viewer_motion_speed_fast">Rask</string>
+    <!-- SWIPECLOSE02_THE_VIEWER_HAS_ITS_OWN_HEADING_V1 -->
+    <string name="all_full_screen_viewer">Fullskjermvisning</string>
 </resources>

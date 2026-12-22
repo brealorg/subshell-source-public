@@ -75,6 +75,8 @@ internal data class RedditProfileCommentDataDto(
     val linkTitle: String? = null,
     val body: String = "",
     val score: Long = 0L,
+    // REFINE05_A_PROFILE_OR_SAVED_COMMENT_IS_SHARED_COPIED_AND_SWIPED_V1
+    val likes: Boolean? = null,
     @SerialName("created_utc")
     val createdUtc: Double? = null,
     @SerialName("link_id")
@@ -233,6 +235,7 @@ private fun RedditProfileCommentThingDto.toProfileComment(
         placement = ThreadPlacement.TOP,
         community = data.profileCommentCommunity(),
         postTitle = data.profileCommentPostTitle(),
+        vote = redditLikesVote(data.likes),
     )
 }
 
@@ -295,3 +298,10 @@ private const val REDDIT_PROFILE_THING_ID_MAX_LENGTH = 16
 private const val REDDIT_PROFILE_COMMENT_KIND = "t1"
 private const val REDDIT_PROFILE_COMMENT_PREFIX = "t1_"
 private const val REDDIT_PROFILE_POST_PREFIX = "t3_"
+
+/** REFINE05_A_PROFILE_OR_SAVED_COMMENT_IS_SHARED_COPIED_AND_SWIPED_V1: Reddit's likes as a vote. */
+internal fun redditLikesVote(likes: Boolean?): Int = when (likes) {
+    true -> 1
+    false -> -1
+    null -> 0
+}

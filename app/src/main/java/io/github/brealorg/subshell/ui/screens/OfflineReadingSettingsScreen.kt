@@ -168,6 +168,8 @@ internal fun OfflineReadingSettingsScreen(
     }
     val savedTimes = choices.sources.map { it.key to it.savedAtEpochMillis }
     val saving by remember(controller) { controller.saving() }.collectAsStateWithLifecycle(initialValue = false)
+    val waitingForConnection by remember(controller) { controller.waitingForConnection() }
+        .collectAsStateWithLifecycle(initialValue = false)
     LaunchedEffect(account, savedTimes, saving) { usedBytes = controller.sizeBytes(account) }
     var keepDialog by rememberSaveable { mutableStateOf(false) }
     var removeDialog by rememberSaveable { mutableStateOf(false) }
@@ -218,6 +220,8 @@ internal fun OfflineReadingSettingsScreen(
             }
             if (choices.enabled && choices.waitingFor.isNotEmpty() && !saving) {
                 item("offline-waiting") { SupportingText(stringResource(choices.waitingFor.labelRes())) }
+            } else if (waitingForConnection && !saving) {
+                item("offline-waiting") { SupportingText(stringResource(R.string.all_waiting_for_a_connection)) }
             }
             item("offline-nightly") {
                 OfflineCard {
@@ -261,8 +265,9 @@ internal fun OfflineReadingSettingsScreen(
                                 source = source,
                                 name = source.shownName(state),
                                 saving = false,
-                                onOpen = { runtime.onOpenSource(source) },
-                                onOpenCopy = { openCopy(source) },
+                                // REFINE05_A_HIDDEN_COMMUNITY_SAVED_BY_HAND_DOES_NOT_OPEN_V1: as its nightly row.
+                                onOpen = { runtime.onOpenSource(source) }.takeUnless { source.isHiddenBy(state) },
+                                onOpenCopy = { openCopy(source) }.takeUnless { source.isHiddenBy(state) },
                                 onPostCount = null,
                                 onRemove = { removeWithUndo(source.key) },
                             )

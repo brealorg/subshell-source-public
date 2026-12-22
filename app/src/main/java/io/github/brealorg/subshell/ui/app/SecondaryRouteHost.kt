@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.ui.app
 
+import io.github.brealorg.subshell.data.account.CommentTargetLookup
 import io.github.brealorg.subshell.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.PaddingValues
@@ -8,8 +9,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -62,7 +65,7 @@ internal fun SecondaryRouteHost(
     redditSavedHistoryState: RedditSavedHistoryUiState,
     onRefreshRedditSavedHistory: (String, String) -> Unit,
     onAppendRedditSavedHistory: (String, String) -> Unit,
-    onResolveRedditSavedCommentTarget: (String, String, String, (Post?) -> Unit) -> Unit,
+    onResolveRedditSavedCommentTarget: (String, String, String, (CommentTargetLookup) -> Unit) -> Unit,
     onAuthorizeRedditProfileHistory: (String, String) -> Unit,
     redditFeed: FeedEntryPoints,
     redditCommunity: CommunityEntryPoints,
@@ -186,6 +189,17 @@ internal fun SecondaryRouteHost(
                         },
                     )
                 }
+                // SETTINGSPAGESTATE01_A_LAYOUT_CHANGE_KEEPS_THE_PAGES_CHOICES_V1 (owner 2026-12-21): the
+                // page screen moves between the one-pane branch and the detail pane, so what the reader
+                // chose on the page (Usage's period, an open dialog, the place in the list) stays when a
+                // rotation or fold changes the layout. The app handles those changes itself, so the
+                // branch switches live and rememberSaveable alone started the page afresh.
+                val currentSettingsScreen by rememberUpdatedState(settingsScreen)
+                val settingsPage = remember {
+                    movableContentOf { pageModifier: Modifier, paneRole: SettingsPaneRole, selectedDestination: String? ->
+                        currentSettingsScreen(pageModifier, paneRole, selectedDestination, null)
+                    }
+                }
                 if (useExpandedSettingsListDetail(expandedWindowLayout, state.tabletLayoutMode)) {
                     // M3224_SETTINGS_LIST_DETAIL_V1 (#224, owner): the areas on the
                     // left, the chosen area on the right.
@@ -214,7 +228,7 @@ internal fun SecondaryRouteHost(
                             }
                         },
                         detailContent = { detailModifier ->
-                            settingsScreen(detailModifier, SettingsPaneRole.DETAIL, selectedSettingsArea, null)
+                            settingsPage(detailModifier, SettingsPaneRole.DETAIL, selectedSettingsArea)
                         },
                     )
                 } else {
@@ -224,7 +238,7 @@ internal fun SecondaryRouteHost(
                         maxWidth = ExpandedContextUtilityMaxWidth,
                     ) { contextModifier ->
                         singleSettingsStart = remember { openSettingsPage }
-                        settingsScreen(contextModifier, SettingsPaneRole.SINGLE, null, null)
+                        settingsPage(contextModifier, SettingsPaneRole.SINGLE, null)
                     }
                 }
             }

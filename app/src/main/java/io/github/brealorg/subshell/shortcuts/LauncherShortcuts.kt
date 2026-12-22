@@ -34,8 +34,9 @@ internal const val LAUNCHER_SHORTCUTS_ENABLED_KEY = "launcher_shortcuts_enabled"
 /** Launchers show about four shortcuts on long-press; more only clutter. Inbox counts. */
 internal const val LAUNCHER_SHORTCUT_MAX_DYNAMIC = 4
 
-internal const val HIDDEN_COMMUNITY_SHORTCUT_DISABLED_MESSAGE =
-    "This community is hidden in subshell"
+/** REFINE05_THE_DISABLED_SHORTCUT_SAYS_WHY_IN_THE_READERS_LANGUAGE_V1: it was an English constant. */
+internal fun hiddenCommunityShortcutDisabledMessage(context: Context): String =
+    context.getString(R.string.shortcut_hidden_community_disabled)
 
 private const val COMMUNITY_SHORTCUT_ID_PREFIX = "community:"
 
@@ -241,7 +242,7 @@ internal class AndroidLauncherShortcutPublisher(context: Context) : LauncherShor
             ShortcutManagerCompat.disableShortcuts(
                 appContext,
                 plan.disablePinnedIds,
-                HIDDEN_COMMUNITY_SHORTCUT_DISABLED_MESSAGE,
+                hiddenCommunityShortcutDisabledMessage(appContext),
             )
         }
     }

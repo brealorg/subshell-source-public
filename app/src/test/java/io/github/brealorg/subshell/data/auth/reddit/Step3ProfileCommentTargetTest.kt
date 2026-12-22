@@ -53,6 +53,8 @@ class Step3ProfileCommentTargetTest {
     )
     private val requests = mutableListOf<String>()
     private val authorizations = mutableListOf<String>()
+    private var status = 200
+    private var refusal = "{}"
 
     private val listing = """
         {"kind":"Listing","data":{"children":[{"kind":"t3","data":{
@@ -68,8 +70,8 @@ class Step3ProfileCommentTargetTest {
             Interceptor { chain ->
                 requests += chain.request().url.toString()
                 Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
-                    .code(200).message("OK")
-                    .body(listing.toResponseBody("application/json".toMediaType()))
+                    .code(status).message(if (status == 200) "OK" else "Refused")
+                    .body((if (status == 200) listing else refusal).toResponseBody("application/json".toMediaType()))
                     .build()
             },
         ).build(),
@@ -98,6 +100,30 @@ class Step3ProfileCommentTargetTest {
         assertEquals(2, requests.size)
         assertEquals(listOf(account, account), authorizations)
         assertNull(cache.postForAccount("t3_abc", account))
+    }
+
+    // REFINE05_A_POST_REDDIT_REFUSES_IS_NOT_A_FAILED_LIST_V1 (review 2026-12-22)
+    @Test
+    fun aPostRedditRefusesOrDoesNotHaveIsNotFoundNotAFailure() = runBlocking {
+        val loader = loader { AuthSessionResult.Authenticated(session) }
+        status = 404
+        assertEquals(AuthenticatedRedditProfileCommentTargetResult.NotFound, loader.resolveTargetPost(account, "t3_abc"))
+        status = 403
+        refusal = """{"reason": "private"}"""
+        assertEquals(AuthenticatedRedditProfileCommentTargetResult.NotFound, loader.resolveTargetPost(account, "t3_abc"))
+        // Review 2026-12-22: a 403 without Reddit's reason (a blocked network, a missing scope) is a failure.
+        refusal = "{}"
+        val bare = loader.resolveTargetPost(account, "t3_abc")
+        assertEquals(
+            io.github.brealorg.subshell.data.auth.AuthenticatedRedditProfileCommentsFailureKind.HTTP,
+            (bare as AuthenticatedRedditProfileCommentTargetResult.Failed).kind,
+        )
+        status = 503
+        val failed = loader.resolveTargetPost(account, "t3_abc")
+        assertEquals(
+            io.github.brealorg.subshell.data.auth.AuthenticatedRedditProfileCommentsFailureKind.HTTP,
+            (failed as AuthenticatedRedditProfileCommentTargetResult.Failed).kind,
+        )
     }
 
     @Test

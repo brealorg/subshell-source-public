@@ -27,7 +27,14 @@ class Moderation02A3ContentControlsPresentationPolicyTest {
         assertTrue(row.contains("Text(\"Remove\")"))
         // REFINE03: the sheet also gets the author, for Ban and Mute;
         // REMOVALFILL01: and the post's title, for the removal message.
-        assertTrue(row.contains("entries.openSheet(target, null, item.author, item.removalSubject().postTitle)"))
+        // REFINE05_THE_QUEUE_SHEET_CHANGES_A_POSTS_FLAIR_V1: and Change flair for a post, where the
+        // card can open it (behaviour in Refine05GroupGTest).
+        assertTrue(
+            row.contains(
+                "entries.openSheet(target, onChangeFlair.takeIf { item.kind == RedditModeratorQueueKind.POST }, " +
+                    "item.author, item.removalSubject().postTitle)",
+            ),
+        )
         val sheet = source("ModeratorQuickActions").substringAfter("internal fun ModeratorActionsSheet(")
         assertTrue(sheet.contains("\"Lock or distinguish…\""))
         assertTrue(sheet.contains("\"Reports…\""))

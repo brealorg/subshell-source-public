@@ -25,8 +25,12 @@ class SecHarden05ContentCostTest {
         codeFontFamily = FontFamily.Monospace,
     ).text
 
-    // The three linear-time budgets below are this thread's CPU time, not the wall clock: in a land
-    // the whole suite loads the machine (one went over 5 s there on 2026-12-18, 0.8 s alone).
+    // SECHARDEN05_LINEAR_TIME_IS_A_RATIO_NOT_A_BUDGET_V1: the three linear-time tests compare the
+    // same work at two sizes, after a warm-up, both as this thread's CPU time. Linear code costs
+    // about as much for four quarter runs as for one whole run; quadratic code four times as much.
+    // An absolute budget failed under the whole suite twice: 5 s of wall clock on 2026-12-18 (0.8 s
+    // alone), then 8.8 s of CPU time against 0.6 s alone in the 1.0.17 qualification (2026-12-22),
+    // where a loaded JIT leaves the code interpreted for longer.
     private fun cpuMillis(block: () -> Unit): Long {
         val cpu = java.lang.management.ManagementFactory.getThreadMXBean()
         val started = cpu.currentThreadCpuTime
@@ -34,16 +38,24 @@ class SecHarden05ContentCostTest {
         return (cpu.currentThreadCpuTime - started) / 1_000_000
     }
 
+    private fun assertLinear(whole: Int, work: (Int) -> Unit) {
+        work(whole)
+        val quarters = cpuMillis { repeat(4) { work(whole / 4) } }
+        val once = cpuMillis { work(whole) }
+        assertTrue(
+            "$once ms for $whole against $quarters ms for four of ${whole / 4}",
+            once < 2 * quarters + 250,
+        )
+    }
+
     // SECHARDEN05_INLINE_MARKUP_IS_READ_IN_LINEAR_TIME_V1
     @Test(timeout = 60_000)
     fun aLongPostOfUnclosedMarkupRendersQuickly() {
-        val spentMs = cpuMillis {
+        assertLinear(40_000) { count ->
             listOf("**", "~~", "[", "`", "*", "_", "!<", "***").forEach { opener ->
-                val source = "$opener a ".repeat(40_000)
-                assertTrue(opener, render(source).isNotEmpty())
+                assertTrue(opener, render("$opener a ".repeat(count)).isNotEmpty())
             }
         }
-        assertTrue("$spentMs ms of CPU", spentMs < 5_000)
     }
 
     @Test
@@ -61,12 +73,11 @@ class SecHarden05ContentCostTest {
     // SECHARDEN05_A_RUN_OF_BRACKETS_IS_READ_ONCE_V1
     @Test(timeout = 60_000)
     fun aRunOfBracketsIsReadOnce() {
-        val spentMs = cpuMillis {
-            val brackets = "[".repeat(50_000)
+        assertLinear(50_000) { count ->
+            val brackets = "[".repeat(count)
             assertTrue(markdownLinkTargetsForRenderedText(brackets, brackets).isEmpty())
-            assertTrue(parseRedditMediaPlaceholders("![".repeat(50_000)).isEmpty())
+            assertTrue(parseRedditMediaPlaceholders("![".repeat(count)).isEmpty())
         }
-        assertTrue("$spentMs ms of CPU", spentMs < 5_000)
         val inner = markdownLinkTargetsForRenderedText("[[x](https://example.com/x)", "[x")
         assertEquals(listOf("https://example.com/x"), inner.map { it.url })
     }
@@ -78,8 +89,7 @@ class SecHarden05ContentCostTest {
         assertEquals("A", htmlDocumentTitle("<title>A</title><title>B</title>"))
         assertNull(htmlDocumentTitle("<titles>x</titles>"))
         assertNull(htmlDocumentTitle("<title>never closed"))
-        val spentMs = cpuMillis { assertNull(htmlDocumentTitle("<title>".repeat(70_000))) }
-        assertTrue("$spentMs ms of CPU", spentMs < 5_000)
+        assertLinear(70_000) { count -> assertNull(htmlDocumentTitle("<title>".repeat(count))) }
     }
 
     // SECHARDEN05_SPECIAL_PURPOSE_RANGES_ARE_BLOCKED_V1

@@ -379,7 +379,7 @@ internal fun RemovalResponseEditor(
                     placeholder = stringResource(R.string.comp_message),
                     focusRequester = focusRequester,
                     onFormat = ::applyFormat,
-                    onMediaReceived = {},
+                    onMediaReceived = null,
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),

@@ -518,13 +518,24 @@ internal class RedditProfileCommentsLoader(
                 )
             }
 
+            // REFINE05_A_POST_REDDIT_REFUSES_IS_NOT_A_FAILED_LIST_V1 (review 2026-12-22): a post in a
+            // private, banned or deleted community answers 404, or 403 with Reddit's reason
+            // (private, banned, quarantined); it cannot be opened, the history did not fail. A bare
+            // 403 (a blocked network, a missing scope) stays a failure with its details (review 3).
             is NetworkResult.HttpFailure ->
-                AuthenticatedRedditProfileCommentTargetResult.Failed(
-                    kind =
-                        AuthenticatedRedditProfileCommentsFailureKind.HTTP,
-                    retryable = networkResult.retryable,
-                    details = networkResult.failureDetailsOrNull(),
-                )
+                if (
+                    networkResult.statusCode == 404 ||
+                    (networkResult.statusCode == 403 && networkResult.providerReason != null)
+                ) {
+                    AuthenticatedRedditProfileCommentTargetResult.NotFound
+                } else {
+                    AuthenticatedRedditProfileCommentTargetResult.Failed(
+                        kind =
+                            AuthenticatedRedditProfileCommentsFailureKind.HTTP,
+                        retryable = networkResult.retryable,
+                        details = networkResult.failureDetailsOrNull(),
+                    )
+                }
 
             is NetworkResult.TransportFailure ->
                 AuthenticatedRedditProfileCommentTargetResult.Failed(

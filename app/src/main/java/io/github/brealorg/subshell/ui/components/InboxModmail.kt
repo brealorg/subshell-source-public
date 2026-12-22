@@ -1229,7 +1229,7 @@ fun InboxModmailComposer(
                             mode == InboxModmailComposeMode.REPLY,
                     )
                 },
-                onMediaReceived = {},
+                onMediaReceived = null, // REFINE05: modmail takes no pictures
                 onMediaRemoved = {},
                 onPickImage = {},
                 onPickGif = {},

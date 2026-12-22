@@ -289,6 +289,7 @@ internal fun moderatorToolsRootEntryPoints(
         },
     )
     val moderatorLogEntries = ModeratorLogEntryPoints(
+        userTagFor = state::userTagFor,
         canInspect = { community ->
             state.activeAccountIsAuthenticated &&
                 redditModerationState.matchesAccount(state.activeAccountId) &&
@@ -302,6 +303,7 @@ internal fun moderatorToolsRootEntryPoints(
         io.github.brealorg.subshell.ui.components.ModeratorUserEditorPrefill()
     }
     val moderatorUserManagementEntries = ModeratorUserManagementEntryPoints(
+        userTagFor = state::userTagFor,
         canInspect = { community ->
             state.activeAccountIsAuthenticated &&
                 redditModerationState.matchesAccount(state.activeAccountId) &&
@@ -310,12 +312,13 @@ internal fun moderatorToolsRootEntryPoints(
         open = { community ->
             onOpenModeratorUserManagement(state.activeAccountId, community)
         },
-        openEditor = { community, username, kind ->
+        openEditor = { community, username, kind, placeholders ->
             moderatorUserEditorPrefill.request = io.github.brealorg.subshell.ui.components.ModeratorUserEditorPrefill.Request(
                 accountStableId = state.activeAccountId,
                 communityName = community,
                 username = username,
                 kind = kind,
+                placeholders = placeholders,
             )
             onOpenModeratorUserManagement(state.activeAccountId, community)
         },

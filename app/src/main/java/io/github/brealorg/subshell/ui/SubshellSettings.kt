@@ -89,6 +89,30 @@ enum class ViewerControlsHide(@androidx.annotation.StringRes val labelRes: Int, 
     NEVER(io.github.brealorg.subshell.R.string.viewer_controls_hide_never, null),
 }
 
+/**
+ * SWIPECLOSE02_THE_VIEWER_MOTION_IS_THE_READERS_CHOICE_V1 (owner 2026-12-22, "et par alternativer"):
+ * which way a swipe closes the full-screen viewer, how the media leaves and comes, and how fast.
+ * The defaults are the Google Photos-like motion the owner accepted on the Pixel 6.
+ */
+enum class ViewerSwipeClose(@androidx.annotation.StringRes val labelRes: Int) {
+    UP_AND_DOWN(io.github.brealorg.subshell.R.string.viewer_swipe_close_up_and_down),
+    DOWN_ONLY(io.github.brealorg.subshell.R.string.viewer_swipe_close_down_only),
+    OFF(io.github.brealorg.subshell.R.string.viewer_swipe_close_off),
+}
+
+enum class ViewerCloseAnimation(@androidx.annotation.StringRes val labelRes: Int) {
+    FLY_TO_PLACE(io.github.brealorg.subshell.R.string.viewer_close_animation_fly_to_place),
+    SLIDE_AWAY(io.github.brealorg.subshell.R.string.viewer_close_animation_slide_away),
+    NONE(io.github.brealorg.subshell.R.string.viewer_close_animation_none),
+}
+
+/** [factor] multiplies the viewer's flight durations (Material's long1/medium4/medium1 at NORMAL). */
+enum class ViewerMotionSpeed(@androidx.annotation.StringRes val labelRes: Int, val factor: Float) {
+    CALM(io.github.brealorg.subshell.R.string.viewer_motion_speed_calm, 1.4f),
+    NORMAL(io.github.brealorg.subshell.R.string.viewer_motion_speed_normal, 1f),
+    FAST(io.github.brealorg.subshell.R.string.viewer_motion_speed_fast, 0.7f),
+}
+
 enum class CommentCollapseMode(@androidx.annotation.StringRes val labelRes: Int) {
     HEADER( io.github.brealorg.subshell.R.string.comment_collapse_mode_header),
     COMMENT( io.github.brealorg.subshell.R.string.comment_collapse_mode_comment),
@@ -341,6 +365,10 @@ data class SubshellSettings(
     val mediaCaptionMode: MediaCaptionMode = MediaCaptionMode.OVERLAY,
     val fullscreenCaptionMode: FullscreenCaptionMode = FullscreenCaptionMode.WITH_CONTROLS,
     val viewerControlsHide: ViewerControlsHide = ViewerControlsHide.AFTER_2_5_SECONDS,
+    // SWIPECLOSE02_THE_VIEWER_MOTION_IS_THE_READERS_CHOICE_V1: backed up, as the other viewer settings.
+    val viewerSwipeClose: ViewerSwipeClose = ViewerSwipeClose.UP_AND_DOWN,
+    val viewerCloseAnimation: ViewerCloseAnimation = ViewerCloseAnimation.FLY_TO_PLACE,
+    val viewerMotionSpeed: ViewerMotionSpeed = ViewerMotionSpeed.NORMAL,
     val subredditLabelStyle: SubredditLabelStyle = SubredditLabelStyle.MODERN,
     val openKeyboardOnSearch: Boolean = true,
     val videoAutoplay: VideoAutoplay = VideoAutoplay.ALWAYS,
@@ -362,6 +390,8 @@ data class SubshellSettings(
     val landscapeVideoGesturesEnabled: Boolean = true,
     val landscapeBrightnessGestureEnabled: Boolean = true,
     val landscapeVolumeGestureEnabled: Boolean = true,
+    // CHRISTMAS02_SNOW_HAS_A_SWITCH_V1 (owner 2026-12-22): on by default, as before; backed up.
+    val christmasSnow: Boolean = true,
 ) {
     fun toStorageMap(): Map<String, String> = linkedMapOf(
         THEME_MODE to themeMode.name,
@@ -441,6 +471,9 @@ data class SubshellSettings(
         MEDIA_CAPTION_MODE to mediaCaptionMode.name,
         FULLSCREEN_CAPTION_MODE to fullscreenCaptionMode.name,
         VIEWER_CONTROLS_HIDE to viewerControlsHide.name,
+        VIEWER_SWIPE_CLOSE to viewerSwipeClose.name,
+        VIEWER_CLOSE_ANIMATION to viewerCloseAnimation.name,
+        VIEWER_MOTION_SPEED to viewerMotionSpeed.name,
         SUBREDDIT_LABEL_STYLE to subredditLabelStyle.name,
         OPEN_KEYBOARD_ON_SEARCH to openKeyboardOnSearch.toString(),
         VIDEO_AUTOPLAY to videoAutoplay.name,
@@ -461,6 +494,7 @@ data class SubshellSettings(
         LANDSCAPE_VIDEO_GESTURES_ENABLED to landscapeVideoGesturesEnabled.toString(),
         LANDSCAPE_BRIGHTNESS_GESTURE_ENABLED to landscapeBrightnessGestureEnabled.toString(),
         LANDSCAPE_VOLUME_GESTURE_ENABLED to landscapeVolumeGestureEnabled.toString(),
+        CHRISTMAS_SNOW to christmasSnow.toString(),
     ).apply {
         putAll(contentFilters.toStorageMap())
     }
@@ -549,6 +583,9 @@ data class SubshellSettings(
         const val MEDIA_CAPTION_MODE = "media_caption_mode"
         const val FULLSCREEN_CAPTION_MODE = "fullscreen_caption_mode"
         const val VIEWER_CONTROLS_HIDE = "viewer_controls_hide"
+        const val VIEWER_SWIPE_CLOSE = "viewer_swipe_close"
+        const val VIEWER_CLOSE_ANIMATION = "viewer_close_animation"
+        const val VIEWER_MOTION_SPEED = "viewer_motion_speed"
         const val SUBREDDIT_LABEL_STYLE = "subreddit_label_style"
         const val OPEN_KEYBOARD_ON_SEARCH = "open_keyboard_on_search"
         const val VIDEO_AUTOPLAY = "video_autoplay"
@@ -571,6 +608,7 @@ data class SubshellSettings(
         const val LANDSCAPE_VIDEO_GESTURES_ENABLED = "landscape_video_gestures_enabled"
         const val LANDSCAPE_BRIGHTNESS_GESTURE_ENABLED = "landscape_brightness_gesture_enabled"
         const val LANDSCAPE_VOLUME_GESTURE_ENABLED = "landscape_volume_gesture_enabled"
+        const val CHRISTMAS_SNOW = "christmas_snow"
         const val REDUCE_MOTION = "reduce_motion"
         const val FEED_PREVIEW_STATE = "feed_preview_state"
 
@@ -672,6 +710,9 @@ data class SubshellSettings(
             MEDIA_CAPTION_MODE,
             FULLSCREEN_CAPTION_MODE,
             VIEWER_CONTROLS_HIDE,
+            VIEWER_SWIPE_CLOSE,
+            VIEWER_CLOSE_ANIMATION,
+            VIEWER_MOTION_SPEED,
             SUBREDDIT_LABEL_STYLE,
             OPEN_KEYBOARD_ON_SEARCH,
             VIDEO_AUTOPLAY,
@@ -692,6 +733,7 @@ data class SubshellSettings(
             LANDSCAPE_VIDEO_GESTURES_ENABLED,
             LANDSCAPE_BRIGHTNESS_GESTURE_ENABLED,
             LANDSCAPE_VOLUME_GESTURE_ENABLED,
+            CHRISTMAS_SNOW,
         ) + ContentFilterType.entries.map(ContentFilterType::storageKey) +
             // CONTENTFILTER03_COMMUNITY_SCOPED_FILTERS_V1
             ContentFilterType.entries.map(ContentFilterType::scopedStorageKey) +
@@ -979,6 +1021,9 @@ data class SubshellSettings(
                     FullscreenCaptionMode.entries,
                 ),
                 viewerControlsHide = enumValue(VIEWER_CONTROLS_HIDE, compatibleValues, ViewerControlsHide.entries),
+                viewerSwipeClose = enumValue(VIEWER_SWIPE_CLOSE, compatibleValues, ViewerSwipeClose.entries),
+                viewerCloseAnimation = enumValue(VIEWER_CLOSE_ANIMATION, compatibleValues, ViewerCloseAnimation.entries),
+                viewerMotionSpeed = enumValue(VIEWER_MOTION_SPEED, compatibleValues, ViewerMotionSpeed.entries),
                 subredditLabelStyle = enumValue(
                     SUBREDDIT_LABEL_STYLE,
                     compatibleValues,
@@ -1032,6 +1077,7 @@ data class SubshellSettings(
                     booleanValue(LANDSCAPE_BRIGHTNESS_GESTURE_ENABLED, compatibleValues),
                 landscapeVolumeGestureEnabled =
                     booleanValue(LANDSCAPE_VOLUME_GESTURE_ENABLED, compatibleValues),
+                christmasSnow = booleanValue(CHRISTMAS_SNOW, compatibleValues),
             )
         }
 

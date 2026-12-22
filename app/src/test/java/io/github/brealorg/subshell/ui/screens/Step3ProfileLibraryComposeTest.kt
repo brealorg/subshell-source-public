@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.ui.screens
 
+import io.github.brealorg.subshell.data.account.CommentTargetLookup
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
@@ -151,7 +152,7 @@ class Step3ProfileLibraryComposeTest {
                             onRefreshRedditSavedHistory = { accountId, name -> savedRefreshes += accountId to name },
                             onResolveRedditSavedCommentTarget = { accountId, name, postId, onResolved ->
                                 savedResolves += Triple(accountId, name, postId)
-                                onResolved(resolvedPost(postId))
+                                onResolved(resolvedPost(postId)?.let { CommentTargetLookup.Found(it) } ?: CommentTargetLookup.NotFound)
                             },
                             blockedAccountsState = blocked,
                             onRefreshBlockedAccounts = { accountId -> blockedRefreshes += accountId },

@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.ui
 
+import io.github.brealorg.subshell.data.account.CommentTargetLookup
 import android.app.Application
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -118,7 +119,7 @@ class Step3YouWorkspacesComposeTest {
                 ),
                 onResolveRedditSavedCommentTarget = { accountId, username, postId, onResolved ->
                     savedResolves += Triple(accountId, username, postId)
-                    onResolved(SampleData.posts.first { it.id == postId })
+                    onResolved(CommentTargetLookup.Found(SampleData.posts.first { it.id == postId }))
                 },
             )
         }

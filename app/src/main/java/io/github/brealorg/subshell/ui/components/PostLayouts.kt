@@ -2,6 +2,7 @@ package io.github.brealorg.subshell.ui.components
 
 import io.github.brealorg.subshell.model.feedImageUri
 import io.github.brealorg.subshell.model.thumbnailTargetWidthPx
+import io.github.brealorg.subshell.ui.flairSearchTarget
 import androidx.compose.ui.res.pluralStringResource
 import io.github.brealorg.subshell.R
 import androidx.compose.ui.res.stringResource
@@ -40,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import io.github.brealorg.subshell.ui.screens.viewerSource
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -91,14 +93,15 @@ internal fun FeedPostLayoutContent(
     onOpenCommunity: () -> Unit,
     overflowMenu: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    beforeNavigation: () -> Unit = {},
 ) {
     val actions = feedPostAccessibilityActions(post, state, vote, saved, onComments)
     val openModifier = Modifier
         .clickable(onClickLabel = stringResource(R.string.feed_open_post), role = Role.Button, onClick = onOpen)
         .semantics(mergeDescendants = true) { customActions = actions }
     when (layout) {
-        PostLayout.COMPACT -> CompactPostCard(post, state, vote, saved, read, onOpenCommunity, overflowMenu, modifier, openModifier)
-        PostLayout.LIST -> ListPostRow(post, state, vote, saved, read, overflowMenu, modifier, openModifier)
+        PostLayout.COMPACT -> CompactPostCard(post, state, vote, saved, read, onOpenCommunity, overflowMenu, modifier, openModifier, beforeNavigation)
+        PostLayout.LIST -> ListPostRow(post, state, vote, saved, read, overflowMenu, modifier, openModifier, beforeNavigation)
         PostLayout.GRID -> GridPostTile(post, state, read, overflowMenu, modifier, openModifier)
         PostLayout.LARGE -> Unit
     }
@@ -139,6 +142,7 @@ private fun CompactPostCard(
     overflowMenu: @Composable () -> Unit,
     modifier: Modifier,
     openModifier: Modifier,
+    beforeNavigation: () -> Unit,
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -149,7 +153,7 @@ private fun CompactPostCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // FEEDCARDAUDIT01_THE_LABELS_BELONG_TO_THE_POST_V1: only the community
                 // is the community button; the unread mark and labels are the post's.
-                PostMetaLine(post, state, read, Modifier.weight(1f), onOpenCommunity = onOpenCommunity)
+                PostMetaLine(post, state, read, Modifier.weight(1f), onOpenCommunity = onOpenCommunity, onFlairSearch = beforeNavigation)
                 overflowMenu()
             }
             Text(
@@ -185,6 +189,7 @@ private fun ListPostRow(
     overflowMenu: @Composable () -> Unit,
     modifier: Modifier,
     openModifier: Modifier,
+    beforeNavigation: () -> Unit,
 ) {
     val thumbnailLeft = state.listThumbnailSide == ListThumbnailSide.LEFT
     Surface(
@@ -215,7 +220,7 @@ private fun ListPostRow(
                 Spacer(Modifier.width(12.dp))
             }
             Column(Modifier.weight(1f)) {
-                PostMetaLine(post, state, read)
+                PostMetaLine(post, state, read, onFlairSearch = beforeNavigation)
                 Text(
                     text = post.title,
                     style = MaterialTheme.typography.bodyLarge,
@@ -333,60 +338,129 @@ private fun PostMetaLine(
     read: Boolean,
     modifier: Modifier = Modifier,
     onOpenCommunity: (() -> Unit)? = null,
+    // REFINE05_A_COMPACT_OR_LIST_CARD_SHOWS_THE_POST_FLAIR_V1: runs before a flair search opens.
+    onFlairSearch: () -> Unit = {},
 ) {
     val identity = state.communityFor(post.community)
     val accent = identity?.let { Color(it.accent) } ?: accentFor(post.community)
-    Row(
+    val labels = postLabels(post, showRemoved = postShowsRemoved(post, LocalModeratorQuickActions.current))
+    val unread = shouldShowUnreadMarker(state.showUnreadMarker, read)
+    PostMetaLineLayout(
         modifier = modifier.heightIn(min = 32.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(
-            modifier = Modifier
-                .weight(1f, fill = false)
-                .heightIn(min = 32.dp)
-                .then(
-                    if (onOpenCommunity == null) {
-                        Modifier
-                    } else {
-                        Modifier
-                            .clip(MaterialTheme.shapes.small)
-                            .clickable(
-                                onClickLabel = stringResource(R.string.feed_open_community),
-                                role = Role.Button,
-                                onClick = onOpenCommunity,
-                            )
-                    },
-                ),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            RemoteIdentityImage(
-                uri = identity?.iconImageUri,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp).clip(CircleShape),
+        community = {
+            Row(
+                modifier = Modifier
+                    .heightIn(min = 32.dp)
+                    .then(
+                        if (onOpenCommunity == null) {
+                            Modifier
+                        } else {
+                            Modifier
+                                .clip(MaterialTheme.shapes.small)
+                                .clickable(
+                                    onClickLabel = stringResource(R.string.feed_open_community),
+                                    role = Role.Button,
+                                    onClick = onOpenCommunity,
+                                )
+                        },
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                // The name is read beside it; the letter avatar is decorative too.
-                CommunityAvatar(
-                    name = post.community,
-                    accent = accent,
-                    modifier = Modifier.fillMaxSize().clearAndSetSemantics {},
+                RemoteIdentityImage(
+                    uri = identity?.iconImageUri,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp).clip(CircleShape),
+                ) {
+                    // The name is read beside it; the letter avatar is decorative too.
+                    CommunityAvatar(
+                        name = post.community,
+                        accent = accent,
+                        modifier = Modifier.fillMaxSize().clearAndSetSemantics {},
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.feed_text, state.subredditLabel(post.community), shortAge(post.age)),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(Modifier.width(6.dp))
-            Text(
-                text = stringResource(R.string.feed_text, state.subredditLabel(post.community), shortAge(post.age)),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        },
+        marks = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (unread) {
+                    Spacer(Modifier.width(6.dp))
+                    UnreadDot()
+                }
+                labels.forEach { label ->
+                    Spacer(Modifier.width(6.dp))
+                    PostLabelText(label)
+                }
+            }
+        },
+        flair = {
+            // REFINE05_A_COMPACT_OR_LIST_CARD_SHOWS_THE_POST_FLAIR_V1: Compact and List showed no flair, so
+            // a community's "Question"/"Meta" posts looked alike; the chip searches it as on Large cards.
+            post.flair?.let { flair ->
+                val flairSearch = flairSearchTarget(post)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.width(6.dp))
+                    PostFlairChip(
+                        text = flair,
+                        richText = post.flairRichText,
+                        onClick = flairSearch?.let { target ->
+                            {
+                                onFlairSearch()
+                                state.openRedditTarget(target)
+                            }
+                        },
+                        onClickLabel = flairSearch?.let {
+                            stringResource(R.string.comm_search_flair, state.subredditLabel(post.community))
+                        },
+                        singleLine = true,
+                    )
+                }
+            }
+        },
+    )
+}
+
+/**
+ * REFINE05_A_COMPACT_OR_LIST_CARD_SHOWS_THE_POST_FLAIR_V1: who gives way on a full line. The marks
+ * (unread dot, PINNED, NSFW…) always show; then the community and age take what they need; the flair
+ * gets the rest and ends in "…" (seen on the Pixel 6: shared weights cut the age in List rows).
+ */
+@Composable
+private fun PostMetaLineLayout(
+    modifier: Modifier,
+    community: @Composable () -> Unit,
+    marks: @Composable () -> Unit,
+    flair: @Composable () -> Unit,
+) {
+    androidx.compose.ui.layout.Layout(
+        contents = listOf(community, marks, flair),
+        modifier = modifier,
+    ) { (communityMeasurables, markMeasurables, flairMeasurables), constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val markPlaceables = markMeasurables.map { it.measure(loose) }
+        var left = constraints.maxWidth - markPlaceables.sumOf { it.width }
+        val communityPlaceables = communityMeasurables.map { measurable ->
+            measurable.measure(loose.copy(maxWidth = left.coerceAtLeast(0))).also { left -= it.width }
         }
-        if (shouldShowUnreadMarker(state.showUnreadMarker, read)) {
-            Spacer(Modifier.width(6.dp))
-            UnreadDot()
+        val flairPlaceables = flairMeasurables.map { measurable ->
+            measurable.measure(loose.copy(maxWidth = left.coerceAtLeast(0))).also { left -= it.width }
         }
-        postLabels(post, showRemoved = postShowsRemoved(post, LocalModeratorQuickActions.current)).forEach { label ->
-            Spacer(Modifier.width(6.dp))
-            PostLabelText(label)
+        val ordered = communityPlaceables + markPlaceables + flairPlaceables
+        val width = ordered.sumOf { it.width }.coerceIn(constraints.minWidth, constraints.maxWidth)
+        val height = (ordered.maxOfOrNull { it.height } ?: 0).coerceIn(constraints.minHeight, constraints.maxHeight)
+        layout(width, height) {
+            var x = 0
+            ordered.forEach { placeable ->
+                placeable.placeRelative(x, (height - placeable.height) / 2)
+                x += placeable.width
+            }
         }
     }
 }
@@ -578,6 +652,8 @@ internal fun PostThumbnail(post: Post, state: SubshellState, modifier: Modifier 
     androidx.compose.foundation.layout.BoxWithConstraints(
         modifier = modifier
             .testTag(POST_THUMBNAIL_TEST_TAG)
+            // SWIPECLOSE02_THE_PICTURE_FLIES_BACK_TO_ITS_PLACE_V1
+            .viewerSource(io.github.brealorg.subshell.ui.screens.postViewerSourceKey(post.id))
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
             .then(
                 if (onClick == null) {

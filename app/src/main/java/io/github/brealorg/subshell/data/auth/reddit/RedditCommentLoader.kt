@@ -188,6 +188,7 @@ internal class RedditCommentLoader(
                         suggestedSort = result.value.suggestedSort,
                         authorFullnames = result.value.authorFullnames,
                         postCommentCount = result.value.postCommentCount,
+                        postStatus = result.value.postStatus,
                     )
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -473,6 +474,7 @@ internal class RedditCommentLoader(
             suggestedSort = canonical.suggestedSort,
             authorFullnames = repairAuthorFullnames + canonical.authorFullnames,
             postCommentCount = canonical.postCommentCount,
+            postStatus = canonical.postStatus,
         )
     }
 
@@ -527,6 +529,7 @@ internal class RedditCommentLoader(
                 suggestedSort = result.value.suggestedSort,
                 authorFullnames = result.value.authorFullnames,
                 postCommentCount = result.value.postCommentCount,
+                postStatus = result.value.postStatus,
             )
             is NetworkResult.HttpFailure -> AuthenticatedRedditCommentResult.Failed(
                 kind = AuthenticatedRedditCommentFailureKind.HTTP,

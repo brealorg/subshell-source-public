@@ -82,6 +82,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import io.github.brealorg.subshell.ui.screens.viewerSource
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -464,6 +465,8 @@ fun PostMedia(
         Box(
             Modifier
                 .fillMaxWidth()
+                // SWIPECLOSE02_THE_PICTURE_FLIES_BACK_TO_ITS_PLACE_V1: the viewer flies out of here.
+                .viewerSource(io.github.brealorg.subshell.ui.screens.postViewerSourceKey(post.id))
                 .then(if (revealed) Modifier else Modifier.blur(22.dp)),
         ) {
             if (post.localMediaUri != null && post.kind != PostKind.VIDEO) {

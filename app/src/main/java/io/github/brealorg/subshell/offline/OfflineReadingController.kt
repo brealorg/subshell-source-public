@@ -56,6 +56,25 @@ internal open class OfflineReadingController(
             .map { infos -> infos.any { it.state == WorkInfo.State.RUNNING } }
             .catch { emit(false) }
 
+    /**
+     * REFINE05_SAVE_NOW_SAYS_IT_WAITS_FOR_A_CONNECTION_V1: Save now without a network clears the
+     * night's wait reasons and the job waits for one; the page said nothing at all.
+     */
+    open fun waitingForConnection(): Flow<Boolean> =
+        WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(OFFLINE_SOURCES_WORK)
+            .map { infos ->
+                infos.none { it.state == WorkInfo.State.RUNNING } &&
+                    infos.any { it.state == WorkInfo.State.ENQUEUED } &&
+                    !hasValidatedNetwork()
+            }
+            .catch { emit(false) }
+
+    private fun hasValidatedNetwork(): Boolean {
+        val connectivity = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return true
+        return connectivity.getNetworkCapabilities(connectivity.activeNetwork)
+            ?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+    }
+
     suspend fun setEnabled(account: String, enabled: Boolean) {
         if (!enabled) OfflineNight.cancelSources(context)
         change(account) { it.copy(enabled = enabled, waitingFor = emptySet()) }

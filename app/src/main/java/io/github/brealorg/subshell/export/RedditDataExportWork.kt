@@ -70,6 +70,11 @@ internal object RedditDataExportScheduler {
             .enqueueUniqueWork(workName(accountStableId), ExistingWorkPolicy.KEEP, request)
     }
 
+    /** REFINE05_THE_EXPORT_ROW_STOPS_OR_OPENS_THE_FILE_V1: the worker takes its progress notification away. */
+    fun cancel(context: Context, accountStableId: String) {
+        WorkManager.getInstance(context.applicationContext).cancelUniqueWork(workName(accountStableId))
+    }
+
     /** The newest export of [accountStableId]; nothing while WorkManager is not there (tests). */
     fun status(context: Context, accountStableId: String): Flow<RedditDataExportStatus?> {
         val workManager = try {
@@ -78,10 +83,18 @@ internal object RedditDataExportScheduler {
             return flowOf(null)
         }
         return workManager.getWorkInfosForUniqueWorkFlow(workName(accountStableId)).map { infos ->
-            infos.lastOrNull()?.toExportStatus(accountStableId)
+            exportStatusOf(infos, accountStableId)
         }
     }
 }
+
+/**
+ * REFINE05_THE_EXPORT_ROW_STOPS_OR_OPENS_THE_FILE_V1: the unique name also keeps finished runs, in
+ * no set order; the last one was taken, so a new export could show as not started (and could not
+ * be stopped) while it ran. One that waits or runs is the one shown.
+ */
+internal fun exportStatusOf(infos: List<WorkInfo>, accountStableId: String): RedditDataExportStatus? =
+    (infos.firstOrNull { !it.state.isFinished } ?: infos.lastOrNull())?.toExportStatus(accountStableId)
 
 internal fun WorkInfo.toExportStatus(accountStableId: String): RedditDataExportStatus? {
     val data = if (state.isFinished) outputData else progress

@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.ui.screens
 
+import io.github.brealorg.subshell.data.account.CommentTargetLookup
 import android.app.Application
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsActions
@@ -176,7 +177,7 @@ class Step3OwnProfileComposeTest {
                         state = state,
                         redditAccountHistoryState = history(comments),
                         onResolveRedditProfileCommentTarget = { _, _, postId, onResolved ->
-                            onResolved(SampleData.posts.first().copy(id = postId))
+                            onResolved(CommentTargetLookup.Found(SampleData.posts.first().copy(id = postId)))
                         },
                     )
                 }

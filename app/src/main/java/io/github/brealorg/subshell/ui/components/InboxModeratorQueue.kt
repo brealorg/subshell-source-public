@@ -69,6 +69,8 @@ internal fun InboxModeratorQueueItemCard(
     authorTag: io.github.brealorg.subshell.ui.UserTag? = null,
     // INBOXSWIPE01_A_QUEUE_ITEM_CAN_BE_MARKED_READ_V1: not marked read on this phone (as Modmail's rows).
     unread: Boolean = false,
+    // REFINE05_THE_QUEUE_SHEET_CHANGES_A_POSTS_FLAIR_V1
+    onChangeFlair: (() -> Unit)? = null,
 ) {
     val itemInProgress = actionUiState.inProgressFor(item.fullname)
     Surface(
@@ -86,7 +88,7 @@ internal fun InboxModeratorQueueItemCard(
                 authorTag = authorTag,
             )
             // ISSUE295_QUEUE_USES_THE_SHEET_V1
-            ModeratorQueueItemActions(item, inProgress = actionUiState.inProgress)
+            ModeratorQueueItemActions(item, inProgress = actionUiState.inProgress, onChangeFlair = onChangeFlair)
         }
     }
 }

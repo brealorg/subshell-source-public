@@ -56,6 +56,10 @@ internal data class RedditCommentDataDto(
     @SerialName("total_awards_received") val totalAwardsReceived: Int = 0,
     // THREADCOUNT01_THE_OPEN_THREAD_SHOWS_REDDITS_COMMENT_COUNT_V1: on the post (t3) of a thread read.
     @SerialName("num_comments") val numComments: Long? = null,
+    // REFINE05_A_LOCKED_OR_ARCHIVED_THREAD_SAYS_SO_BEFORE_A_REPLY_V1: on the post (t3) of a thread
+    // read; kept in memory only, never in the cache (the post's codec stays as it is).
+    val locked: Boolean = false,
+    val archived: Boolean = false,
     @SerialName("parent_id") val parentId: String? = null,
     // FOLLOWTHREAD02: a community's comment stream names the post of each comment.
     @SerialName("link_id") val linkId: String? = null,
@@ -93,6 +97,15 @@ internal fun List<RedditCommentListingDto>.threadPostCommentCount(): Int? =
         ?.numComments
         ?.coerceIn(0L, Int.MAX_VALUE.toLong())
         ?.toInt()
+
+/** REFINE05_A_LOCKED_OR_ARCHIVED_THREAD_SAYS_SO_BEFORE_A_REPLY_V1: null when the read held no post. */
+internal fun List<RedditCommentListingDto>.threadPostStatus(): RedditThreadPostStatus? =
+    firstOrNull()
+        ?.data
+        ?.children
+        ?.firstOrNull { thing -> thing.kind == "t3" }
+        ?.data
+        ?.let { post -> RedditThreadPostStatus(locked = post.locked, archived = post.archived) }
 
 internal fun List<RedditCommentListingDto>.suggestedCommentSort(): RedditCommentSort? =
     firstOrNull()
@@ -889,3 +902,6 @@ internal fun moreNodeWindowFromListedParents(
         ?: return null
     return node.moreChildIds.drop(start).filterNot(isInThread).take(batchSize).takeIf { it.isNotEmpty() }
 }
+
+/** Whether Reddit still takes comments on a thread's post, from the last whole read. */
+data class RedditThreadPostStatus(val locked: Boolean, val archived: Boolean)

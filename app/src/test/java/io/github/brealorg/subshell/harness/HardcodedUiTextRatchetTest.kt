@@ -48,7 +48,7 @@ class HardcodedUiTextRatchetTest {
     }
 
     private val excluded = listOf(
-        "DiagnosticsScreen", "RedditApiValuesEditor", "SensitiveMediaLab", "Terminal",
+        "RedditApiValuesEditor", "SensitiveMediaLab", "Terminal",
         "/data/", "/ui/error/", "UiText.kt", "Symbols.kt", "SettingsSearchIndex.kt",
     )
 

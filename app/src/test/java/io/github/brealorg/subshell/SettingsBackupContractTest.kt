@@ -110,6 +110,10 @@ class SettingsBackupContractTest {
         landscapeVideoGesturesEnabled = false,
         landscapeBrightnessGestureEnabled = false,
         landscapeVolumeGestureEnabled = true,
+        christmasSnow = false,
+        viewerSwipeClose = io.github.brealorg.subshell.ui.ViewerSwipeClose.DOWN_ONLY,
+        viewerCloseAnimation = io.github.brealorg.subshell.ui.ViewerCloseAnimation.SLIDE_AWAY,
+        viewerMotionSpeed = io.github.brealorg.subshell.ui.ViewerMotionSpeed.CALM,
     )
 
     @Test
@@ -141,6 +145,10 @@ class SettingsBackupContractTest {
                 SubshellSettings.LANDSCAPE_VIDEO_GESTURES_ENABLED,
                 SubshellSettings.LANDSCAPE_BRIGHTNESS_GESTURE_ENABLED,
                 SubshellSettings.LANDSCAPE_VOLUME_GESTURE_ENABLED,
+                SubshellSettings.CHRISTMAS_SNOW,
+                SubshellSettings.VIEWER_SWIPE_CLOSE,
+                SubshellSettings.VIEWER_CLOSE_ANIMATION,
+                SubshellSettings.VIEWER_MOTION_SPEED,
                 SubshellSettings.CODE_FONT,
                 SubshellSettings.VOTE_COLOR_PALETTE,
                 SubshellSettings.VOTE_CONTROL_MODE,

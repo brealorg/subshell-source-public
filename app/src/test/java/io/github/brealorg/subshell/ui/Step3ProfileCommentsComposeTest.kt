@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.ui
 
+import io.github.brealorg.subshell.data.account.CommentTargetLookup
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -98,7 +99,7 @@ class Step3ProfileCommentsComposeTest {
                     redditAccountHistoryState = history,
                     onResolveRedditProfileCommentTarget = { accountId, username, postId, onResolved ->
                         resolved += Triple(accountId, username, postId)
-                        onResolved(target)
+                        onResolved(CommentTargetLookup.Found(target))
                     },
                 )
             }

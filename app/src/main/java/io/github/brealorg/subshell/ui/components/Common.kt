@@ -1484,6 +1484,7 @@ fun PostCard(
                 beforeNavigation()
                 state.openSubreddit(post.community)
             },
+            beforeNavigation = beforeNavigation,
             overflowMenu = postOverflowMenu,
             modifier = swipeContentModifier,
         )
@@ -1758,6 +1759,7 @@ fun PostCard(
     if (muteSheetVisible) {
         CommunityMuteSheet(
             communityLabel = state.subredditLabel(post.community),
+            directVisitsShowPosts = state.mutedCommunityDirectViewMode == io.github.brealorg.subshell.ui.MutedCommunityDirectViewMode.SHOW_POSTS,
             nowEpochMillis = System.currentTimeMillis(),
             onDismiss = { muteSheetVisible = false },
             onMute = { expiresAtEpochMillis ->
@@ -1795,6 +1797,7 @@ private fun MetadataChip(
     label: String,
     modifier: Modifier = Modifier,
     tone: MetadataChipTone = MetadataChipTone.DEFAULT,
+    singleLine: Boolean = false,
 ) {
     val containerColor = when (tone) {
         MetadataChipTone.DEFAULT -> MaterialTheme.colorScheme.secondaryContainer
@@ -1817,6 +1820,8 @@ private fun MetadataChip(
             style = MaterialTheme.typography.labelSmall,
             color = contentColor,
             fontWeight = FontWeight.Bold,
+            maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+            overflow = if (singleLine) TextOverflow.Ellipsis else TextOverflow.Clip,
         )
     }
 }
@@ -1829,6 +1834,8 @@ internal fun PostFlairChip(
     richText: List<FlairRichTextSegment>,
     onClick: (() -> Unit)? = null,
     onClickLabel: String? = null,
+    // REFINE05_A_COMPACT_OR_LIST_CARD_SHOWS_THE_POST_FLAIR_V1: one line on a card's metadata line.
+    singleLine: Boolean = false,
 ) {
     // ISSUE294_FLAIR_OPENS_A_FLAIR_SEARCH_V1: the chip keeps its size; Compose
     // widens a small clickable's touch area to the minimum touch target when
@@ -1841,7 +1848,7 @@ internal fun PostFlairChip(
         Modifier
     }
     if (richText.isEmpty()) {
-        MetadataChip(redditFlairFallbackText(text).ifBlank { text }, modifier = clickModifier)
+        MetadataChip(redditFlairFallbackText(text).ifBlank { text }, modifier = clickModifier, singleLine = singleLine)
         return
     }
     Surface(

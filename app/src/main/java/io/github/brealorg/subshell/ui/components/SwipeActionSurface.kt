@@ -291,12 +291,14 @@ internal fun dispatchCommentSwipeAction(
     state: SubshellState,
     comment: Comment,
     action: CommentSwipeAction,
+    // REFINE05_A_PROFILE_OR_SAVED_COMMENT_IS_SHARED_COPIED_AND_SWIPED_V1: null is the open thread.
+    threadPostId: String? = null,
 ): Boolean {
     if (!commentSwipeActionEnabled(state, comment, action)) return false
     when (action) {
         CommentSwipeAction.NONE -> return false
-        CommentSwipeAction.UPVOTE -> state.vote(comment, 1)
-        CommentSwipeAction.DOWNVOTE -> state.vote(comment, -1)
+        CommentSwipeAction.UPVOTE -> if (threadPostId == null) state.vote(comment, 1) else state.vote(comment, 1, threadPostId)
+        CommentSwipeAction.DOWNVOTE -> if (threadPostId == null) state.vote(comment, -1) else state.vote(comment, -1, threadPostId)
     }
     return true
 }

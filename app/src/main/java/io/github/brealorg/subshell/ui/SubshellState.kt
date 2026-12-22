@@ -813,6 +813,9 @@ class SubshellState(
     initialMediaCaptionMode: MediaCaptionMode = MediaCaptionMode.OVERLAY,
     initialFullscreenCaptionMode: FullscreenCaptionMode = FullscreenCaptionMode.WITH_CONTROLS,
     initialViewerControlsHide: ViewerControlsHide = ViewerControlsHide.AFTER_2_5_SECONDS,
+    initialViewerSwipeClose: ViewerSwipeClose = ViewerSwipeClose.UP_AND_DOWN,
+    initialViewerCloseAnimation: ViewerCloseAnimation = ViewerCloseAnimation.FLY_TO_PLACE,
+    initialViewerMotionSpeed: ViewerMotionSpeed = ViewerMotionSpeed.NORMAL,
     initialSubredditLabelStyle: SubredditLabelStyle = SubredditLabelStyle.MODERN,
     initialOpenKeyboardOnSearch: Boolean = true,
     initialVideoAutoplay: VideoAutoplay = VideoAutoplay.ALWAYS,
@@ -833,6 +836,7 @@ class SubshellState(
     initialLandscapeVideoGesturesEnabled: Boolean = true,
     initialLandscapeBrightnessGestureEnabled: Boolean = true,
     initialLandscapeVolumeGestureEnabled: Boolean = true,
+    initialChristmasSnow: Boolean = true,
     initialSystemRemovesAnimations: Boolean = false,
     initialFeedPreviewState: FeedPreviewState = FeedPreviewState.CONTENT,
     initialDestination: MainDestination = MainDestination.HOME,
@@ -1169,6 +1173,9 @@ class SubshellState(
         initialMediaCaptionMode = initialMediaCaptionMode,
         initialFullscreenCaptionMode = initialFullscreenCaptionMode,
         initialViewerControlsHide = initialViewerControlsHide,
+        initialViewerSwipeClose = initialViewerSwipeClose,
+        initialViewerCloseAnimation = initialViewerCloseAnimation,
+        initialViewerMotionSpeed = initialViewerMotionSpeed,
         initialSubredditLabelStyle = initialSubredditLabelStyle,
         initialOpenKeyboardOnSearch = initialOpenKeyboardOnSearch,
         initialVideoAutoplay = initialVideoAutoplay,
@@ -1189,6 +1196,7 @@ class SubshellState(
         initialLandscapeVideoGesturesEnabled = initialLandscapeVideoGesturesEnabled,
         initialLandscapeBrightnessGestureEnabled = initialLandscapeBrightnessGestureEnabled,
         initialLandscapeVolumeGestureEnabled = initialLandscapeVolumeGestureEnabled,
+        initialChristmasSnow = initialChristmasSnow,
         initialSystemRemovesAnimations = initialSystemRemovesAnimations,
         initialFeedPreviewState = initialFeedPreviewState,
         persistPreference = persistPreference,
@@ -1457,6 +1465,9 @@ class SubshellState(
     var fullscreenCaptionMode by settings::fullscreenCaptionMode
     var viewerControlsHide by settings::viewerControlsHide
         private set
+    val viewerSwipeClose: ViewerSwipeClose get() = settings.viewerSwipeClose
+    val viewerCloseAnimation: ViewerCloseAnimation get() = settings.viewerCloseAnimation
+    val viewerMotionSpeed: ViewerMotionSpeed get() = settings.viewerMotionSpeed
     var subredditLabelStyle by settings::subredditLabelStyle
     var openKeyboardOnSearch by settings::openKeyboardOnSearch
     var videoAutoplay by settings::videoAutoplay
@@ -1502,6 +1513,8 @@ class SubshellState(
     var landscapeBrightnessGestureEnabled by settings::landscapeBrightnessGestureEnabled
         private set
     var landscapeVolumeGestureEnabled by settings::landscapeVolumeGestureEnabled
+        private set
+    var christmasSnow by settings::christmasSnow
         private set
     var systemRemovesAnimations by settings::systemRemovesAnimations
     val motionReduced: Boolean
@@ -3745,6 +3758,13 @@ class SubshellState(
         postComposerVisible = overlay is SubshellRoute.PostComposer
     }
 
+    /**
+     * SWIPECLOSE02_THE_SCREEN_BEHIND_SHOWS_THROUGH_V1: called just before a viewer opens over another
+     * screen (not when a gallery pages inside an open viewer), while that screen is still drawn, with
+     * the key of the place the media sits there (SWIPECLOSE02_THE_PICTURE_FLIES_BACK_TO_ITS_PLACE_V1).
+     */
+    internal var beforeViewerOpens: ((sourceKey: String) -> Unit)? = null
+
     // ISSUE19_INLINE_COMMENT_IMAGE_FULLSCREEN_V1
     internal fun openCommentMedia(
         commentId: String,
@@ -3752,6 +3772,9 @@ class SubshellState(
     ): Boolean {
         if (media.kind != io.github.brealorg.subshell.model.RemoteCommentMediaKind.IMAGE) {
             return false
+        }
+        if (routeStack.current !is SubshellRoute.CommentMedia) {
+            beforeViewerOpens?.invoke(io.github.brealorg.subshell.ui.screens.commentViewerSourceKey(media.uri))
         }
         pushRoute(
             SubshellRoute.CommentMedia(
@@ -4371,6 +4394,7 @@ class SubshellState(
         routeStack = if (routeStack.current is SubshellRoute.Media) {
             routeStack.replaceCurrent(route)
         } else {
+            beforeViewerOpens?.invoke(io.github.brealorg.subshell.ui.screens.postViewerSourceKey(post.id))
             refreshCurrentRouteSnapshot()
             routeStack.push(route)
         }
@@ -4599,6 +4623,18 @@ class SubshellState(
 
     internal fun clearSearchIndex(kind: SearchIndexKind? = null) {
         searchHistory.clearSearchIndex(kind)
+    }
+
+    /**
+     * REFINE05_A_COMMUNITY_THAT_DOES_NOT_EXIST_SAYS_SO_V1: "Search communities" on a community that
+     * does not exist: everywhere, communities, its name, loaded at once as a search link is.
+     */
+    internal fun searchCommunitiesFor(name: String) {
+        openSearch(refocus = false)
+        updateSearchArea(SearchArea.ALL_SUBSHELL)
+        updateSearchScope(SearchScope.COMMUNITIES)
+        updateSearchQuery(name)
+        if (submitSearch() != null) searchLoadRequestAccountId = activeAccountId
     }
 
     internal fun openSearchCommunity(
@@ -5101,9 +5137,10 @@ class SubshellState(
         postVotes.vote(post, direction)
     }
 
-    fun vote(comment: Comment, direction: Int) {
-        // Comments are voted in the open thread: its post is where the vote is read back.
-        postVotes.vote(comment, direction, threadPostId = selectedPost?.id)
+    fun vote(comment: Comment, direction: Int, threadPostId: String? = selectedPost?.id) {
+        // Comments are voted in the open thread: its post is where the vote is read back. A profile
+        // or saved comment names its own post (REFINE05_A_PROFILE_OR_SAVED_COMMENT_IS_SHARED_COPIED_AND_SWIPED_V1).
+        postVotes.vote(comment, direction, threadPostId = threadPostId)
     }
 
     fun synchronizePostVoteState(postVoteState: PostVoteUiState) {
@@ -6827,6 +6864,18 @@ class SubshellState(
         settings.updateViewerControlsHide(hide)
     }
 
+    fun updateViewerSwipeClose(choice: ViewerSwipeClose) {
+        settings.updateViewerSwipeClose(choice)
+    }
+
+    fun updateViewerCloseAnimation(choice: ViewerCloseAnimation) {
+        settings.updateViewerCloseAnimation(choice)
+    }
+
+    fun updateViewerMotionSpeed(choice: ViewerMotionSpeed) {
+        settings.updateViewerMotionSpeed(choice)
+    }
+
     fun updateSubredditLabelStyle(style: SubredditLabelStyle) {
         settings.updateSubredditLabelStyle(style)
     }
@@ -6914,6 +6963,10 @@ class SubshellState(
         settings.updateLandscapeVolumeGestureEnabled(enabled)
     }
 
+    fun updateChristmasSnow(enabled: Boolean) {
+        settings.updateChristmasSnow(enabled)
+    }
+
     fun updateFeedPreviewState(value: FeedPreviewState) {
         settings.updateFeedPreviewState(value)
     }
@@ -6997,6 +7050,9 @@ class SubshellState(
         mediaCaptionMode = mediaCaptionMode,
         fullscreenCaptionMode = fullscreenCaptionMode,
         viewerControlsHide = viewerControlsHide,
+        viewerSwipeClose = viewerSwipeClose,
+        viewerCloseAnimation = viewerCloseAnimation,
+        viewerMotionSpeed = viewerMotionSpeed,
         subredditLabelStyle = subredditLabelStyle,
         openKeyboardOnSearch = openKeyboardOnSearch,
         videoAutoplay = videoAutoplay,
@@ -7017,6 +7073,7 @@ class SubshellState(
         landscapeVideoGesturesEnabled = landscapeVideoGesturesEnabled,
         landscapeBrightnessGestureEnabled = landscapeBrightnessGestureEnabled,
         landscapeVolumeGestureEnabled = landscapeVolumeGestureEnabled,
+        christmasSnow = christmasSnow,
     )
 
     fun restoreSettings(settings: SubshellSettings) {
@@ -7117,6 +7174,9 @@ class SubshellState(
         mediaCaptionMode = settings.mediaCaptionMode
         fullscreenCaptionMode = settings.fullscreenCaptionMode
         viewerControlsHide = settings.viewerControlsHide
+        this.settings.viewerSwipeClose = settings.viewerSwipeClose
+        this.settings.viewerCloseAnimation = settings.viewerCloseAnimation
+        this.settings.viewerMotionSpeed = settings.viewerMotionSpeed
         subredditLabelStyle = settings.subredditLabelStyle
         openKeyboardOnSearch = settings.openKeyboardOnSearch
         videoAutoplay = settings.videoAutoplay
@@ -7137,6 +7197,7 @@ class SubshellState(
         landscapeVideoGesturesEnabled = settings.landscapeVideoGesturesEnabled
         landscapeBrightnessGestureEnabled = settings.landscapeBrightnessGestureEnabled
         landscapeVolumeGestureEnabled = settings.landscapeVolumeGestureEnabled
+        christmasSnow = settings.christmasSnow
         feedVideoMuted = settings.startVideosMuted
         if (!videoAutoplayAllowed) {
             feedAutoplayMediaId = null

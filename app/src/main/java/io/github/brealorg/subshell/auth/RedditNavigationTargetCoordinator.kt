@@ -3,6 +3,7 @@ package io.github.brealorg.subshell.auth
 import io.github.brealorg.subshell.data.error.LocalFailureKind
 import io.github.brealorg.subshell.data.error.FailureDetails
 import io.github.brealorg.subshell.data.RedditAccountHistoryKind
+import io.github.brealorg.subshell.data.account.CommentTargetLookup
 import io.github.brealorg.subshell.data.account.RedditAccountHistoryUiFailureKind
 import io.github.brealorg.subshell.data.auth.AuthenticatedRedditAccountHistoryCommentLoader
 import io.github.brealorg.subshell.data.auth.AuthenticatedRedditInboxFailureKind
@@ -78,7 +79,7 @@ internal class RedditNavigationTargetCoordinator(
         accountStableId: String,
         username: String,
         postId: String,
-        onResolved: (Post?) -> Unit,
+        onResolved: (CommentTargetLookup) -> Unit,
     ) = resolveHistoryCommentTarget(
         accountStableId = accountStableId,
         username = username,
@@ -108,7 +109,7 @@ internal class RedditNavigationTargetCoordinator(
         accountStableId: String,
         username: String,
         postId: String,
-        onResolved: (Post?) -> Unit,
+        onResolved: (CommentTargetLookup) -> Unit,
     ) = resolveHistoryCommentTarget(
         accountStableId = accountStableId,
         username = username,
@@ -142,7 +143,7 @@ internal class RedditNavigationTargetCoordinator(
         accountStableId: String,
         username: String,
         postId: String,
-        onResolved: (Post?) -> Unit,
+        onResolved: (CommentTargetLookup) -> Unit,
         historyMatches: (account: String, normalizedUsername: String) -> Boolean,
         markHistory: (
             account: String,
@@ -167,16 +168,20 @@ internal class RedditNavigationTargetCoordinator(
             normalizedUsername == null ||
             normalizedPostId == null
         ) {
-            onResolved(null)
+            // REFINE05_A_TAP_THAT_CANNOT_BE_READ_STILL_SAYS_SO_V1 (review 2026-12-22): no read, no
+            // history notice; the tap says the post cannot be opened, as F1 did.
+            onResolved(CommentTargetLookup.NotFound)
             return
         }
 
+        // Review 2026-12-22: no loader, or a history that has moved on (another account or profile),
+        // has nothing to say, before the read as after it.
         val loader = commentLoader
         if (
             loader == null ||
             !historyMatches(account, normalizedUsername)
         ) {
-            onResolved(null)
+            onResolved(CommentTargetLookup.Failed)
             return
         }
 
@@ -196,21 +201,21 @@ internal class RedditNavigationTargetCoordinator(
             }
 
             if (!historyMatches(account, normalizedUsername)) {
-                onResolved(null)
+                onResolved(CommentTargetLookup.Failed)
                 return@launch
             }
 
             when (result) {
                 is AuthenticatedRedditProfileCommentTargetResult.Loaded ->
-                    onResolved(result.post)
+                    onResolved(CommentTargetLookup.Found(result.post))
 
                 AuthenticatedRedditProfileCommentTargetResult.AuthorizationRequired -> {
                     markHistory(account, normalizedUsername, true, null, false, null)
-                    onResolved(null)
+                    onResolved(CommentTargetLookup.Failed)
                 }
 
                 AuthenticatedRedditProfileCommentTargetResult.NotFound ->
-                    onResolved(null)
+                    onResolved(CommentTargetLookup.NotFound)
 
                 is AuthenticatedRedditProfileCommentTargetResult.Failed -> {
                     markHistory(
@@ -221,7 +226,7 @@ internal class RedditNavigationTargetCoordinator(
                         result.retryable,
                         result.details,
                     )
-                    onResolved(null)
+                    onResolved(CommentTargetLookup.Failed)
                 }
             }
         }

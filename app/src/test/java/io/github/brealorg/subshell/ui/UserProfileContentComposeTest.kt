@@ -1,5 +1,6 @@
 package io.github.brealorg.subshell.ui
 
+import io.github.brealorg.subshell.data.account.CommentTargetLookup
 import android.app.Application
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.CompositionLocalProvider
@@ -161,9 +162,9 @@ class UserProfileContentComposeTest {
                         onAppendRedditSavedHistory = { _, _ -> },
                         onResolveRedditProfileCommentTarget = { accountId, user, postId, onResolved ->
                             onResolve(accountId, user, postId)
-                            onResolved(null)
+                            onResolved(CommentTargetLookup.NotFound)
                         },
-                        onResolveRedditSavedCommentTarget = { _, _, _, onResolved -> onResolved(null) },
+                        onResolveRedditSavedCommentTarget = { _, _, _, onResolved -> onResolved(CommentTargetLookup.NotFound) },
                         onAuthorizeRedditProfileHistory = { _, _ -> },
                         contentSafetyState = ContentSafetyUiState(),
                         onRefreshBlockedAccounts = {},

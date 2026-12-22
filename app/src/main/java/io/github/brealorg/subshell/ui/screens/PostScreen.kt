@@ -31,6 +31,7 @@ import io.github.brealorg.subshell.ui.ScreenMargin
 import io.github.brealorg.subshell.ui.components.RouteTopBar
 import io.github.brealorg.subshell.ui.components.rememberRouteTopBarScrollBehavior
 import io.github.brealorg.subshell.ui.error.LocalViewportErrorHostState
+import io.github.brealorg.subshell.ui.components.LocalModeratorQuickActions
 import io.github.brealorg.subshell.ui.noticeCopied
 import io.github.brealorg.subshell.ui.shortAge
 import io.github.brealorg.subshell.ui.symbols.Symbols
@@ -537,7 +538,21 @@ fun PostScreen(
     // COMPOSERAUDIT01_SIGNED_OUT_REPLIES_ASK_TO_SIGN_IN_V1 (code review 2026-11-28, owner): signed
     // out, the shipped app keeps no comment of its own, so Send did nothing; Reply asks to sign in.
     var signInToCommentVisible by rememberSaveable(post.id) { mutableStateOf(false) }
+    // REFINE05_A_LOCKED_OR_ARCHIVED_THREAD_SAYS_SO_BEFORE_A_REPLY_V1: Reply was offered and the reader
+    // learnt it was locked only after sending. Known from the last whole read (memory only); a
+    // moderator may still comment in a locked thread.
+    val threadClosed = threadClosedReason(
+        thread = redditCommentsState,
+        accountStableId = accountStableId,
+        postId = post.id,
+        canModerate = LocalModeratorQuickActions.current?.canModerate?.invoke(post.community) == true,
+    )
+    val closedNotices = LocalViewportErrorHostState.current
     fun openComposer(comment: Comment?) {
+        if (threadClosed != null) {
+            closedNotices.noticeInfo(UiText.Resource(threadClosed.titleRes), UiText.Resource(threadClosed.messageRes))
+            return
+        }
         if (!state.commentsCanBeWritten) {
             signInToCommentVisible = true
             return
@@ -3086,11 +3101,20 @@ fun PostScreen(
     }
     // The "N new" badge said how many and did nothing; a tap goes to the next one, in thread order.
     var newCommentStepId by remember(post.id, state.postVisitId) { mutableStateOf<String?>(null) }
+    // NEWBADGE01_THE_BADGE_LOADS_A_NEW_COMMENT_THAT_IS_NOT_LOADED_V1: a new comment in a reply node
+    // not loaded yet is waited for while the node loads (below), then gone to.
+    var newCommentAwaitedId by remember(post.id, state.postVisitId) { mutableStateOf<String?>(null) }
     val stepToNextNewComment: () -> Unit = {
-        val ordered = commentIdsInThreadOrder(viewportSortedComments, newIds)
-        threadFindStep(ordered.indexOf(newCommentStepId), ordered.size, forward = true)?.let { next ->
-            newCommentStepId = ordered[next]
-            revealAndScrollToComment(ordered[next], "new_comments")
+        val targets = newCommentStepTargets(viewportSortedComments, newIds)
+        threadFindStep(targets.indexOfFirst { it.id == newCommentStepId }, targets.size, forward = true)?.let { next ->
+            val target = targets[next]
+            newCommentStepId = target.id
+            if (target.holder == null) {
+                newCommentAwaitedId = null
+                revealAndScrollToComment(target.id, "new_comments")
+            } else {
+                newCommentAwaitedId = target.id
+            }
         }
     }
     var threadFindLoads by remember(post.id, state.postVisitId, sort.name) { mutableIntStateOf(0) }
@@ -3203,6 +3227,27 @@ fun PostScreen(
             loadMore(node, false)
             // A started load changes threadFindLoadBusy and ends this effect.
             delay(THREAD_FIND_REFUSED_LOAD_RETRY_MS)
+        }
+    }
+    // NEWBADGE01_THE_BADGE_LOADS_A_NEW_COMMENT_THAT_IS_NOT_LOADED_V1: the node loads through the same
+    // path as automatic loading; once the comment is in the thread, it is gone to. A node that
+    // failed waits for its Retry row, and a comment that is no longer listed is not waited for.
+    LaunchedEffect(newCommentAwaitedId, viewportSortedComments, threadFindLoadBusy, failedMoreNodeIds) {
+        val awaited = newCommentAwaitedId ?: return@LaunchedEffect
+        val target = newCommentStepTargets(viewportSortedComments, setOf(awaited)).firstOrNull()
+        val holder = target?.holder
+        when {
+            target == null -> newCommentAwaitedId = null
+            holder == null -> {
+                newCommentAwaitedId = null
+                revealAndScrollToComment(awaited, "new_comments")
+            }
+            holder.id in failedMoreNodeIds -> newCommentAwaitedId = null
+            !threadFindLoadBusy -> repeat(NEW_COMMENT_LOAD_TRIES) {
+                loadMore(holder, false)
+                // A started load changes threadFindLoadBusy and ends this effect.
+                delay(THREAD_FIND_REFUSED_LOAD_RETRY_MS)
+            }
         }
     }
     val threadFindStillLoading = threadFindNextNode != null && (threadFindLoadBusy || !threadFindRateLimited)
@@ -3859,6 +3904,7 @@ fun PostScreen(
                             onToggleComment = toggleComment,
                             findHighlight = threadFindHighlight(row.comment.id),
                             onReply = { comment -> openComposer(comment) },
+                            replyShown = threadClosed == null,
                             onDelete = { comment ->
                                 onResetCommentDeleteState()
                                 deletingCommentId = comment.id
@@ -3970,6 +4016,8 @@ fun PostScreen(
                                 composerTopInRootPx = coordinates.positionInRoot().y.toInt()
                             },
                     )
+                } else if (threadClosed != null) {
+                    ThreadClosedNote(threadClosed, Modifier.fillMaxWidth())
                 } else {
                     CommentComposerLauncher(
                         onClick = { openComposer(null) },
@@ -4219,6 +4267,8 @@ private fun CommentRow(
     // REFINE04_A_FILTERED_USER_IS_FOLDED_IN_COMMENTS_V1: folded because the Users list names the author.
     hiddenByUserFilter: Boolean = false,
     replyTargetCommentId: String? = null,
+    // REFINE05_A_LOCKED_OR_ARCHIVED_THREAD_SAYS_SO_BEFORE_A_REPLY_V1
+    replyShown: Boolean = true,
 ) {
     val focused = comment.id == focusedCommentId
     val replyTarget = comment.id == replyTargetCommentId
@@ -4863,6 +4913,7 @@ private fun CommentRow(
                     voteActionsEnabled = state.commentVoteControlEnabled(comment),
                     replyEnabled = state.localMutationsAllowed ||
                         state.activeAccountIsAuthenticated,
+                    replyShown = replyShown,
                     moderatorReportTarget = moderatorReportTargetOrNull(
                         if (comment.id.startsWith("t1_")) comment.id else "t1_${comment.id}",
                         post.community,
@@ -5208,6 +5259,7 @@ private fun CommentActionRow(
     onReport: () -> Unit,
     voteActionsEnabled: Boolean,
     replyEnabled: Boolean,
+    replyShown: Boolean = true,
     moderatorReportTarget: ModeratorReportTarget? = null,
     moderatorTargetAuthor: String? = null,
     moderatorTargetPostTitle: String? = null,
@@ -5222,13 +5274,15 @@ private fun CommentActionRow(
             onUpvote = onUpvote,
             onDownvote = onDownvote,
         )
-        SmallCommentAction(
-            icon = Symbols.Reply,
-            label = stringResource(R.string.feed_reply),
-            contentDescription = stringResource(R.string.feed_reply),
-            enabled = replyEnabled,
-            onClick = onReply,
-        )
+        if (replyShown) {
+            SmallCommentAction(
+                icon = Symbols.Reply,
+                label = stringResource(R.string.feed_reply),
+                contentDescription = stringResource(R.string.feed_reply),
+                enabled = replyEnabled,
+                onClick = onReply,
+            )
+        }
     }
     var moreMenuExpanded by remember { mutableStateOf(false) }
     var ownCommentSheetVisible by remember { mutableStateOf(false) }
@@ -5532,3 +5586,44 @@ internal data class CommentThreadChrome(val card: Boolean) {
 
 internal fun commentThreadChrome(colours: CommentThreadColours): CommentThreadChrome =
     CommentThreadChrome(card = colours != CommentThreadColours.OFF)
+
+/** REFINE05_A_LOCKED_OR_ARCHIVED_THREAD_SAYS_SO_BEFORE_A_REPLY_V1: why a thread takes no new comment. */
+internal enum class ThreadClosed(@androidx.annotation.StringRes val titleRes: Int, @androidx.annotation.StringRes val messageRes: Int) {
+    LOCKED(R.string.post_thread_locked_title, R.string.post_thread_locked_message),
+    ARCHIVED(R.string.post_thread_archived_title, R.string.post_thread_archived_message),
+}
+
+/** Null while unknown (the thread was not read whole yet) or open; a moderator's locked thread is open. */
+internal fun threadClosedReason(
+    thread: RedditCommentsUiState,
+    accountStableId: String,
+    postId: String,
+    canModerate: Boolean,
+): ThreadClosed? {
+    if (thread.accountStableId != accountStableId) return null
+    if (thread.postId?.removePrefix("t3_") != postId.removePrefix("t3_")) return null
+    val status = thread.postStatus ?: return null
+    return when {
+        status.archived -> ThreadClosed.ARCHIVED
+        status.locked && !canModerate -> ThreadClosed.LOCKED
+        else -> null
+    }
+}
+
+@Composable
+private fun ThreadClosedNote(reason: ThreadClosed, modifier: Modifier = Modifier) {
+    Box(modifier = modifier.background(MaterialTheme.colorScheme.background)) {
+        Row(
+            modifier = Modifier.padding(horizontal = ScreenMargin, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Symbols.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = stringResource(reason.messageRes),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}

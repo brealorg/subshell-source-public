@@ -24,10 +24,37 @@ internal const val PredictiveMediaBackMinBackdropAlpha = 0.3f
 internal fun Modifier.predictiveMediaBackdrop(
     state: PredictiveRouteBackState,
     reduceMotion: Boolean,
+    swipeDown: SwipeDownToCloseState? = null,
 ): Modifier = drawBehind {
     val progress = if (reduceMotion) 0f else state.progress.value
-    val alpha = 1f - (1f - PredictiveMediaBackMinBackdropAlpha) * progress
+    // SWIPECLOSE02: the swipe and the flights set the black themselves, down to none.
+    val alpha = minOf(1f - (1f - PredictiveMediaBackMinBackdropAlpha) * progress, swipeDown?.scrim ?: 1f)
     drawRect(Color.Black.copy(alpha = alpha))
+}
+
+/** The back gesture's commit: the flight starts where the gesture left the media. */
+@androidx.compose.runtime.Composable
+internal fun PredictiveRouteBackState.closeWith(
+    swipe: SwipeDownToCloseState,
+    reduceMotion: Boolean,
+    close: () -> Unit,
+): () -> Unit {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    return {
+        if (!reduceMotion) {
+            val shift = io.github.brealorg.subshell.ui.app.predictiveBackShiftDirection(swipeEdge) *
+                with(density) { 16.dp.toPx() }
+            swipe.adoptPredictiveBack(progress.value, shift)
+        }
+        close()
+    }
+}
+
+/** The media's shape when the viewer knows it (videos); otherwise the place it opened from decides. */
+internal fun viewerContentAspect(post: io.github.brealorg.subshell.model.Post): Float? {
+    val width = post.videoWidth ?: return null
+    val height = post.videoHeight ?: return null
+    return if (width > 0 && height > 0) width.toFloat() / height else null
 }
 
 /** The media itself, shrinking away from the swipe edge while the gesture runs. */

@@ -703,8 +703,12 @@ fun SearchScreen(
     )
     val filteredCount = filteredSearchResults.filteredCount
     val filteredSummaryVisible = filteredSearchResults.summaryVisible
-    val languageHiddenCount = languageHiddenCommunities +
+    // REFINE05_POSTS_HIDDEN_BY_LANGUAGE_ARE_NOT_NOTHING_FOUND_V1: the language row sat above
+    // "No Reddit posts found"; while they are hidden the line says they are filtered.
+    val languageHiddenPosts =
         matchingPostResults.count { post -> state.showsPost(post) && state.languageHidesSearchPost(post) }
+    val languageHiddenCount = languageHiddenCommunities + languageHiddenPosts
+    val postsHiddenByFilters = searchPostsHiddenByFilters(filteredCount, languageHiddenPosts, languageRevealed)
     val languageSummaryVisible = submittedResultsActive && languageHiddenCount > 0
     val postResults = filteredSearchResults.posts
     val draftUserResults = if (
@@ -1819,7 +1823,7 @@ fun SearchScreen(
                                                 live = authenticatedRedditSearch,
                                                 submitted = liveSearchSubmitted,
                                                 inProgress = activeRedditFeedState.inProgress,
-                                                filtered = filteredCount > 0,
+                                                filtered = postsHiddenByFilters,
                                             )
                                         }
                                     }
@@ -1901,7 +1905,7 @@ fun SearchScreen(
                                             live = authenticatedRedditSearch,
                                             submitted = liveSearchSubmitted,
                                             inProgress = activeRedditFeedState.inProgress,
-                                            filtered = filteredCount > 0,
+                                            filtered = postsHiddenByFilters,
                                         )
                                     }
                                 }
@@ -1925,7 +1929,25 @@ fun SearchScreen(
                                 WorkspaceSectionHeading(stringResource(R.string.all_communities))
                             }
                             if (submittedCommunityResults.isEmpty()) {
-                                item("no-communities") { NoResults(submittedQuery) }
+                                item("no-communities") {
+                                    // REFINE05_COMMUNITY_SEARCH_SAYS_SEARCHING_FAILED_OR_NONE_V1: it said
+                                    // "No local results" while Reddit was still answering, and on a failure.
+                                    if (submittedCommunitySearchEligible) {
+                                        LiveCommunitySearchStatus(
+                                            query = submittedQuery,
+                                            state = redditCommunityDiscoveryState.takeIf {
+                                                it.matches(
+                                                    accountStableId = state.activeAccountId,
+                                                    searchQuery = submittedQuery,
+                                                    searchSort = CommunityDiscoverySort.RELEVANCE,
+                                                    autocompleteIncludeOver18 = null,
+                                                )
+                                            },
+                                        )
+                                    } else {
+                                        NoResults(submittedQuery)
+                                    }
+                                }
                             }
                             items(
                                 submittedCommunityResults,
@@ -2341,6 +2363,24 @@ private data class SearchUserResult(
     val metadata: String,
     val avatarImageUri: String?,
 )
+
+/** REFINE05_POSTS_HIDDEN_BY_LANGUAGE_ARE_NOT_NOTHING_FOUND_V1 */
+internal fun searchPostsHiddenByFilters(filteredCount: Int, languageHiddenPosts: Int, languageRevealed: Boolean): Boolean =
+    filteredCount > 0 || (!languageRevealed && languageHiddenPosts > 0)
+
+@Composable
+internal fun LiveCommunitySearchStatus(
+    query: String,
+    state: RedditCommunityDiscoveryUiState?,
+) {
+    val message = when {
+        state == null || state.loading -> UiText.Resource(R.string.search_communities_searching, query)
+        state.failureKind != null -> io.github.brealorg.subshell.ui.error.redditCommunitySearchFailureMessage(state.failureDetails)
+        state.loaded -> UiText.Resource(R.string.search_communities_none_found, query)
+        else -> UiText.Resource(R.string.search_communities_searching, query)
+    }
+    SearchWorkspaceHint(message.asString())
+}
 
 @Composable
 private fun LivePeopleSearchStatus(

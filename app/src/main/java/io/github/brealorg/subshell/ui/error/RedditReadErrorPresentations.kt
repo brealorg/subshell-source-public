@@ -407,6 +407,13 @@ internal fun redditWikiHttpFailureMessage(httpStatusCode: Int?, details: Failure
     else -> UiText.Resource(R.string.error_read_reddit_rejected_this_wiki_request)
 }
 
+internal fun redditCommunitySearchFailureMessage(details: FailureDetails?): UiText =
+    if (details.isRedditBlockPage()) {
+        UiText.Resource(R.string.error_read_submit_the_search_again_to_retry, REDDIT_BLOCK_PAGE_MESSAGE)
+    } else {
+        UiText.Resource(R.string.error_read_couldn_t_load_reddit_communities_submit)
+    }
+
 internal fun redditPeopleSearchFailureMessage(details: FailureDetails?): UiText =
     if (details.isRedditBlockPage()) {
         UiText.Resource(R.string.error_read_submit_the_search_again_to_retry, REDDIT_BLOCK_PAGE_MESSAGE)

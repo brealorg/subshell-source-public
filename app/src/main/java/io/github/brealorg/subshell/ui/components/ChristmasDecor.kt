@@ -19,6 +19,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -44,6 +45,11 @@ private const val LAST_CHRISTMAS_DAY = 27
  */
 internal fun isChristmasTime(today: LocalDate): Boolean =
     today.month == Month.DECEMBER && today.dayOfMonth <= LAST_CHRISTMAS_DAY
+
+/** CHRISTMAS02_SNOW_HAS_A_SWITCH_V1 (owner 2026-12-22): Settings › Appearance › Snow while refreshing. */
+internal val LocalChristmasSnow = staticCompositionLocalOf { true }
+
+internal const val CHRISTMAS_SNOW_TAG = "christmas-snow"
 
 /** The phone's date; tests set it. */
 internal val LocalToday = staticCompositionLocalOf<() -> LocalDate> { LocalDate::now }
@@ -110,7 +116,7 @@ internal fun snowHasEnded(seconds: Float, stoppedAt: Float?): Boolean =
  */
 @Composable
 internal fun BoxScope.ChristmasSnow(refreshing: Boolean, topPadding: Dp) {
-    if (!christmasNow() || LocalReduceMotion.current) return
+    if (!christmasNow() || LocalReduceMotion.current || !LocalChristmasSnow.current) return
     val stillRefreshing by rememberUpdatedState(refreshing)
     var snowing by remember { mutableStateOf(false) }
     var seconds by remember { mutableFloatStateOf(0f) }
@@ -137,7 +143,8 @@ internal fun BoxScope.ChristmasSnow(refreshing: Boolean, topPadding: Dp) {
             .align(Alignment.TopCenter)
             .padding(top = topPadding)
             .fillMaxWidth()
-            .height(260.dp),
+            .height(260.dp)
+            .testTag(CHRISTMAS_SNOW_TAG),
     ) {
         snowflakesAt(seconds, stoppedAt).forEach { drawSnowflake(it, colour) }
     }

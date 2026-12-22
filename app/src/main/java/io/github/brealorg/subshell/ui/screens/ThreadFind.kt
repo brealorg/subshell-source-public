@@ -1,6 +1,7 @@
 package io.github.brealorg.subshell.ui.screens
 
 import io.github.brealorg.subshell.ui.UiText
+import io.github.brealorg.subshell.ui.knownMoreCommentIds
 import io.github.brealorg.subshell.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -112,6 +113,9 @@ internal const val THREAD_FIND_MAX_LOADS = 40
 internal const val THREAD_FIND_RATE_LIMIT_POLL_MS = 10_000L
 internal const val THREAD_FIND_REFUSED_LOAD_RETRY_MS = 2_000L
 
+/** How often the "N new" badge asks again for a node the screen refused to load. */
+internal const val NEW_COMMENT_LOAD_TRIES = 5
+
 /** How much of a thread is loaded: real comments, and nodes still to load. */
 internal data class ThreadFindCoverage(val loadedComments: Int, val unloadedNodes: Int)
 
@@ -162,12 +166,24 @@ internal fun threadFindCoverageLabel(
  */
 internal enum class ThreadFindStop { WAITING_FOR_REDDIT, AT_LIMIT, PART_FAILED }
 
-/** REFINE02_A_NEW_COMMENTS_BADGE_STEPS_TO_THEM_V1: [ids] in the order the thread shows them. */
-internal fun commentIdsInThreadOrder(comments: List<Comment>, ids: Set<String>): List<String> {
+/** A new comment the "N new" badge steps to, and the reply node not loaded yet that holds it. */
+internal data class NewCommentStepTarget(val id: String, val holder: Comment? = null)
+
+/**
+ * REFINE02_A_NEW_COMMENTS_BADGE_STEPS_TO_THEM_V1: [ids] in the order the thread shows them.
+ * NEWBADGE01_THE_BADGE_LOADS_A_NEW_COMMENT_THAT_IS_NOT_LOADED_V1 (Pixel 6 phone round 2026-12-21):
+ * the badge also counts new comments Reddit lists in a reply node that is not loaded yet; they
+ * stand at the node's place, with the node as [NewCommentStepTarget.holder].
+ */
+internal fun newCommentStepTargets(comments: List<Comment>, ids: Set<String>): List<NewCommentStepTarget> {
     if (ids.isEmpty()) return emptyList()
-    val ordered = mutableListOf<String>()
+    val ordered = mutableListOf<NewCommentStepTarget>()
     fun visit(comment: Comment) {
-        if (!comment.isMoreRepliesNode && comment.id in ids) ordered += comment.id
+        if (comment.isMoreRepliesNode) {
+            comment.knownMoreCommentIds().filter(ids::contains).forEach { id -> ordered += NewCommentStepTarget(id, comment) }
+            return
+        }
+        if (comment.id in ids) ordered += NewCommentStepTarget(comment.id)
         comment.children.forEach(::visit)
     }
     comments.forEach(::visit)

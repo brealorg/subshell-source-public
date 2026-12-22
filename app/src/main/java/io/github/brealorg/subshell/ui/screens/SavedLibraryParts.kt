@@ -341,34 +341,76 @@ internal fun SavedEntryCaption(view: SavedLibraryView, item: RedditSavedHistoryU
 
 /** A saved comment has no thread around it here, so its row carries what its menu does there. */
 @Composable
-internal fun SavedCommentMenu(item: RedditSavedHistoryUiItem.CommentItem, state: SubshellState) {
+internal fun SavedCommentMenu(item: RedditSavedHistoryUiItem.CommentItem, state: SubshellState) =
+    CommentCardMenu(item.comment, state, savedItem = item)
+
+/**
+ * REFINE05_A_PROFILE_OR_SAVED_COMMENT_IS_SHARED_COPIED_AND_SWIPED_V1: a comment on a profile or in
+ * Saved could not be shared or copied without opening its thread; its menu has both, as there.
+ */
+@Composable
+internal fun CommentCardMenu(
+    comment: io.github.brealorg.subshell.model.ProfileCommentFixture,
+    state: SubshellState,
+    savedItem: RedditSavedHistoryUiItem.CommentItem? = null,
+) {
     var open by remember { mutableStateOf(false) }
-    val saved = state.savedItemIsSaved(item)
+    var copying by remember { mutableStateOf(false) }
+    val saved = savedItem?.let(state::savedItemIsSaved) == true
+    val link = io.github.brealorg.subshell.ui.canonicalRedditCommentUrl(comment.postId, comment.id)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val notices = io.github.brealorg.subshell.ui.error.LocalViewportErrorHostState.current
+    if (copying && link != null) {
+        io.github.brealorg.subshell.ui.components.CopySheet(
+            content = io.github.brealorg.subshell.ui.components.commentCopySheetContent(body = comment.body, redditLink = link),
+            onDismiss = { copying = false },
+        )
+    }
     Box {
         IconButton(onClick = { open = true }) {
             Icon(Symbols.MoreVert, contentDescription = stringResource(R.string.feed_comment_options))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            if (saved) {
+            if (link != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.feed_share_comment)) },
+                    leadingIcon = { Icon(Symbols.Share, contentDescription = null) },
+                    onClick = {
+                        open = false
+                        io.github.brealorg.subshell.ui.shareCommentLink(context, comment.postTitle, link, notices)
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(io.github.brealorg.subshell.ui.components.COPY_MENU_ENTRY_LABEL)) },
+                    leadingIcon = { Icon(Symbols.ContentCopy, contentDescription = null) },
+                    onClick = {
+                        open = false
+                        copying = true
+                    },
+                )
+            }
+            if (savedItem != null && saved) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.saved_add_to_folder)) },
                     leadingIcon = { Icon(Symbols.Folder, contentDescription = null) },
                     onClick = {
                         open = false
-                        state.savedFolderChoice = item
+                        state.savedFolderChoice = savedItem
                     },
                 )
             }
-            DropdownMenuItem(
-                text = { Text(stringResource(if (saved) R.string.all_unsave_comment else R.string.all_save_comment)) },
-                leadingIcon = {
-                    Icon(if (saved) Symbols.BookmarkFilled else Symbols.Bookmark, contentDescription = null)
-                },
-                onClick = {
-                    open = false
-                    state.setSaved(item, !saved)
-                },
-            )
+            if (savedItem != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(if (saved) R.string.all_unsave_comment else R.string.all_save_comment)) },
+                    leadingIcon = {
+                        Icon(if (saved) Symbols.BookmarkFilled else Symbols.Bookmark, contentDescription = null)
+                    },
+                    onClick = {
+                        open = false
+                        state.setSaved(savedItem, !saved)
+                    },
+                )
+            }
         }
     }
 }
